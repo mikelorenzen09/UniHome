@@ -8,6 +8,7 @@ public class ApplicationTierApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(ApplicationTierApplication.class, args);
+        System.out.println("fuck u");
     }
 
 }
