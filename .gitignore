@@ -1,0 +1,28 @@
+# ---------- Java / Maven / Gradle ----------
+target/
+build/
+.gradle/
+*.class
+*.jar
+!**/.mvn/wrapper/maven-wrapper.jar
+
+# ---------- .NET / Blazor ----------
+bin/
+obj/
+*.user
+*.suo
+appsettings.Development.local.json
+
+# ---------- IDEs ----------
+.idea/
+*.iml
+.vs/
+.vscode/
+*.swp
+
+# ---------- OS ----------
+.DS_Store
+Thumbs.db
+
+# ---------- Logs ----------
+*.log
