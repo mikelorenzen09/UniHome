@@ -6,7 +6,7 @@ Blazor Server (presentation) → REST → Spring Boot (application tier) → gRP
 
 | Folder | What | Run from |
 | --- | --- | --- |
-| `presentation/` | Blazor Server app | Rider / Visual Studio |
+| `presentation-tier/` | Blazor Server app | Rider / Visual Studio |
 | `application-tier/` | Spring Boot: REST controller, application service, gRPC client | IntelliJ |
 | `data-tier/` | Spring Boot: gRPC server, service, repository | IntelliJ |
 | `database/` | `create-database.sql` (tables + test data) | pgAdmin |
@@ -15,19 +15,19 @@ Blazor Server (presentation) → REST → Spring Boot (application tier) → gRP
 
 | What | Value |
 | --- | --- |
-| Blazor Server | https://localhost:7000 |
+| Blazor Server | https://localhost:7236 (http://localhost:5283) |
 | Application tier REST | http://localhost:8080 |
 | Data tier gRPC | localhost:9090 |
 | PostgreSQL | localhost:5432 |
-| Database name | TODO |
-| Database user / password | TODO |
+| Database name | unihome |
+| Database user / password | postgres / agree on one password for the group |
 
 ## How to run (in this order)
 
 1. **PostgreSQL**: make sure it is running. First time only: run `database/create-database.sql` in pgAdmin.
 2. **Data tier**: open `data-tier/` in IntelliJ and run the main application class.
 3. **Application tier**: open `application-tier/` in IntelliJ and run the main application class.
-4. **Presentation**: open `presentation/` in Rider and run it, then open the Blazor URL in the browser.
+4. **Presentation**: open `presentation-tier/` in Rider and run it, then open the Blazor URL in the browser.
 
 ## Rules
 

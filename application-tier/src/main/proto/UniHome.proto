@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package unihome;
+option java_package = "dk.via.unihome.grpc";
+option java_multiple_files = true;
+
+service ListingService {
+  rpc CreateListing(CreateListingRequest) returns (Listing);
+  rpc GetListings(GetListingsRequest) returns (GetListingsResponse);
+}
+
+message Listing {
+  int64 id = 1;
+  string name = 2;
+  string description = 3;
+}
+
+message CreateListingRequest {
+  string name = 1;
+  string description = 2;
+}
+
+message GetListingsRequest {}
+
+message GetListingsResponse {
+  repeated Listing listings = 1;
+}
