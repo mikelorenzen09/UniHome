@@ -7,10 +7,11 @@ option java_multiple_files = true;
 service ListingService {
   rpc CreateListing(CreateListingRequest) returns (Listing);
   rpc GetListings(GetListingsRequest) returns (GetListingsResponse);
+  rpc GetListing(GetListingRequest) returns (Listing);
 }
 
 message Listing {
-  int64 id = 1;
+  string id = 1;
   string name = 2;
   string description = 3;
 }
@@ -24,4 +25,8 @@ message GetListingsRequest {}
 
 message GetListingsResponse {
   repeated Listing listings = 1;
+}
+
+message GetListingRequest {
+  string id = 1;
 }
