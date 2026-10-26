@@ -1,5 +1,6 @@
 package dk.via.unihome.applicationtier.listing;
 
+import dk.via.unihome.applicationtier.client.ListingClient;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -7,9 +8,10 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class ListingService {
 
-    private final ListingGrpcClient grpcClient;
+    private final ListingClient listingClient;
 
     public ListingDto createListing(CreateListingDto dto) {
-        return grpcClient.createListing(dto);
+        var listing = listingClient.createListing(dto.getName(), dto.getDescription());
+        return new ListingDto(listing.getId(), listing.getName(), listing.getDescription());
     }
 }
