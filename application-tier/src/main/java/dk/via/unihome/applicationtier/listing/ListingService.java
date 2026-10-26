@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -14,14 +15,15 @@ public class ListingService {
     private final ListingClient listingClient;
 
     public ListingDto createListing(CreateListingDto dto) {
-        var listing = listingClient.createListing(dto.getName(), dto.getDescription());
-        return toDto(listing);
+        return toDto(listingClient.createListing(dto.getName(), dto.getDescription()));
     }
 
     public List<ListingDto> getListings() {
-        return listingClient.getListings().stream()
-                .map(ListingService::toDto)
-                .toList();
+        return listingClient.getListings().stream().map(ListingService::toDto).toList();
+    }
+
+    public Optional<ListingDto> getListing(String id) {
+        return listingClient.getListing(id).map(ListingService::toDto);
     }
 
     private static ListingDto toDto(Listing listing) {
