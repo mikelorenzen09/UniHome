@@ -26,3 +26,7 @@ Thumbs.db
 
 # ---------- Logs ----------
 *.log
+
+# ---------- Postman (local workspace files) ----------
+.postman/
+postman/
