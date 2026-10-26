@@ -42,20 +42,20 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
     LOG.info("{} listing(s) retrieved", listings.size());
     responseObserver.onCompleted();
   }
-@Override
-public void getListing(GetListingRequest request, StreamObserver<Listing> responseObserver) {
-  var listing = listingService.getListingById(request.getId());
-  if (listing == null) {
-    responseObserver.onError(
-        Status.NOT_FOUND
-            .withDescription("Listing with id [%s] not found".formatted(request.getId()))
-            .asRuntimeException());
-    return;
+  @Override
+  public void getListing(GetListingRequest request, StreamObserver<Listing> responseObserver) {
+    var listing = listingService.getListingById(request.getId());
+    if (listing == null) {
+      responseObserver.onError(
+          Status.NOT_FOUND
+              .withDescription("Listing with id [%s] not found".formatted(request.getId()))
+              .asRuntimeException());
+      return;
+    }
+    responseObserver.onNext(ListingMapper.toProto(listing));
+    LOG.info("Listing [{}] retrieved", listing);
+    responseObserver.onCompleted();
   }
-  responseObserver.onNext(ListingMapper.toProto(listing));
-  LOG.info("Listing [{}] retrieved", listing);
-  responseObserver.onCompleted();
-}
 
   private static class ListingMapper {
     static Listing toProto(ListingRecord listingRecord) {
