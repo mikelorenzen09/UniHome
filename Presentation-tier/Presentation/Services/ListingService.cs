@@ -9,4 +9,10 @@ public class ListingService(HttpClient http)
     {
         return await http.GetFromJsonAsync<List<Listing>>("api/listings") ?? [];
     }
+
+    public async Task CreateListingAsync(CreateListingRequest listing)
+    {
+        var response = await http.PostAsJsonAsync("api/listings", listing);
+        response.EnsureSuccessStatusCode();
+    }
 }
