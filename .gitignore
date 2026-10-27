@@ -1,4 +1,5 @@
 # ---------- Java / Maven / Gradle ----------
+MavenProject/
 target/
 build/
 .gradle/
