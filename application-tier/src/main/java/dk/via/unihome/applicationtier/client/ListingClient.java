@@ -1,9 +1,12 @@
 package dk.via.unihome.applicationtier.client;
 
 import dk.via.unihome.grpc.*;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 // Wraps the generated stub, so the REST layer doesn't have to build request messages.
 @Service
@@ -31,10 +34,17 @@ public class ListingClient
     return response.getListingsList();
   }
 
-  public Listing getListing(String id)
+  public Optional<Listing> getListing(String id)
   {
     GetListingRequest request = GetListingRequest.newBuilder().setId(id)
         .build();
-    return stub.getListing(request);
+    try {
+      return Optional.of(stub.getListing(request));
+    } catch (StatusRuntimeException exception) {
+      if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
+        return Optional.empty();
+      }
+      throw exception;
+    }
   }
 }
