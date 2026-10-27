@@ -14,19 +14,16 @@
     <div class="alert alert-danger" role="alert">@errorMessage</div>
 }
 
-<EditForm Model="listing" OnValidSubmit="SaveAsync" FormName="create-listing" class="col-md-8 col-lg-6">
-    <DataAnnotationsValidator/>
+<EditForm Model="listing" OnSubmit="SaveAsync" FormName="create-listing" class="col-md-8 col-lg-6">
 
     <div class="mb-3">
         <label for="name" class="form-label">Name</label>
         <InputText id="name" class="form-control" @bind-Value="listing.Name"/>
-        <ValidationMessage For="() => listing.Name"/>
     </div>
 
     <div class="mb-3">
         <label for="description" class="form-label">Description</label>
         <InputTextArea id="description" class="form-control" rows="4" @bind-Value="listing.Description"/>
-        <ValidationMessage For="() => listing.Description"/>
     </div>
 
     <button type="submit" class="btn btn-primary" disabled="@saving">
@@ -42,6 +39,17 @@
 
     private async Task SaveAsync()
     {
+        if (string.IsNullOrWhiteSpace(listing.Name) || string.IsNullOrWhiteSpace(listing.Description))
+        {
+            errorMessage = "Name and description are required";
+            return;
+        }
+        if (listing.Name.Length > 120)
+        {
+            errorMessage = "Name can be at most 120 characters";
+            return;
+        }
+
         saving = true;
         errorMessage = null;
         try
@@ -58,5 +66,4 @@
             saving = false;
         }
     }
-
 }
