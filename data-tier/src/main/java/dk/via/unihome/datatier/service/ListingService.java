@@ -1,32 +1,48 @@
 package dk.via.unihome.datatier.service;
 
+import dk.via.unihome.datatier.model.ListingEntity;
+import dk.via.unihome.datatier.model.ListingRecord;
+import dk.via.unihome.datatier.repository.ListingRepository;
 import org.springframework.stereotype.Service;
 
-import dk.via.unihome.datatier.model.ListingRecord;
-
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class ListingService {
 
-  private final Map<String, ListingRecord> listingMap = new ConcurrentHashMap<>();
+  private final ListingRepository listingRepository;
 
+  public ListingService(ListingRepository listingRepository) {
+    this.listingRepository = listingRepository;
+  }
 
   public ListingRecord createListing(String name, String description) {
-    var id = UUID.randomUUID().toString();
-    var listing = new ListingRecord(id, name, description);
-    listingMap.put(id, listing);
-    return listing;
+    var entity = new ListingEntity();
+    entity.setName(name);
+    entity.setDescription(description);
+    return toRecord(listingRepository.save(entity));
   }
 
   public List<ListingRecord> getListings() {
-    return List.copyOf(listingMap.values());
+    return listingRepository.findAll().stream()
+        .map(ListingService::toRecord)
+        .toList();
   }
 
   public ListingRecord getListingById(String id) {
-    return listingMap.get(id);
+    UUID uuid;
+    try {
+      uuid = UUID.fromString(id);
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
+    return listingRepository.findById(uuid)
+        .map(ListingService::toRecord)
+        .orElse(null);
+  }
+
+  private static ListingRecord toRecord(ListingEntity entity) {
+    return new ListingRecord(entity.getId().toString(), entity.getName(), entity.getDescription());
   }
 }
