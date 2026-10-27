@@ -1,10 +1,14 @@
 using Presentation.Components;
+using Presentation.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+builder.Services.AddHttpClient<ListingService>(client =>
+    client.BaseAddress = new Uri(builder.Configuration["ApplicationTier:BaseUrl"]!));
 
 var app = builder.Build();
 
