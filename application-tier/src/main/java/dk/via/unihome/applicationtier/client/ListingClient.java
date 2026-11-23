@@ -1,6 +1,6 @@
 package dk.via.unihome.applicationtier.client;
 
-import dk.via.unihome.grpc.*;
+import dk.via.unihome.generated.*;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import org.springframework.stereotype.Service;
