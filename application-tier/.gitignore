@@ -31,5 +31,5 @@ build/
 
 ### VS Code ###
 .vscode/
-# Generated from UniHome.proto (java_package dk.via.unihome.grpc)
-/src/main/java/dk/via/unihome/grpc/
+# Generated from UniHome.proto (package dk.via.unihome.generated)
+/src/main/java/dk/via/unihome/generated/

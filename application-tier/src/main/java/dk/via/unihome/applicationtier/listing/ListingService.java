@@ -1,7 +1,7 @@
 package dk.via.unihome.applicationtier.listing;
 
 import dk.via.unihome.applicationtier.client.ListingClient;
-import dk.via.unihome.grpc.Listing;
+import dk.via.unihome.generated.Listing;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
