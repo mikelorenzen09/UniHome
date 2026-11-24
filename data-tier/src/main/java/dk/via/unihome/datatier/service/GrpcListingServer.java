@@ -1,12 +1,12 @@
 package dk.via.unihome.datatier.service;
 
 import dk.via.unihome.datatier.model.ListingRecord;
-import dk.via.unihome.grpc.CreateListingRequest;
-import dk.via.unihome.grpc.GetListingRequest;
-import dk.via.unihome.grpc.GetListingsRequest;
-import dk.via.unihome.grpc.GetListingsResponse;
-import dk.via.unihome.grpc.Listing;
-import dk.via.unihome.grpc.ListingServiceGrpc;
+import dk.via.unihome.generated.CreateListingRequest;
+import dk.via.unihome.generated.GetListingRequest;
+import dk.via.unihome.generated.GetListingsRequest;
+import dk.via.unihome.generated.GetListingsResponse;
+import dk.via.unihome.generated.Listing;
+import dk.via.unihome.generated.ListingServiceGrpc;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import org.slf4j.Logger;

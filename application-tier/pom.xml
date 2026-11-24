@@ -56,6 +56,7 @@
                     <sourceDirectories>
                         <sourceDirectory>./src/main/proto</sourceDirectory>
                     </sourceDirectories>
+                    <outputDirectory>./src/main/java</outputDirectory>
                     <!-- Lets the project build before the first .proto file is added -->
                     <failOnMissingSources>false</failOnMissingSources>
                 </configuration>

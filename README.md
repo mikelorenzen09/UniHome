@@ -86,7 +86,7 @@ Note: the data-tier tests (`ListingServiceTest`) use the real `uni_home` databas
 ## Rules
 
 - The `.proto` file exists in both Spring Boot projects. Only the gRPC owner edits it, and every change goes into both copies in the same commit.
-- Rebuild (Maven compile) both Spring Boot projects after changing the `.proto` file. Generated classes are not committed: the data tier puts them in `src/main/java/dk/via/unihome/grpc/` (git-ignored), the application tier in `target/`.
+- Rebuild (Maven compile) both Spring Boot projects after changing the `.proto` file. Generated classes are not committed: both tiers put them in `src/main/java/dk/via/unihome/generated/` (git-ignored), like the course examples.
 - One branch per person/feature, merge to `main` through a pull request. `main` must always run.
 - Don't commit personal settings (passwords, Postman workspace files).
 

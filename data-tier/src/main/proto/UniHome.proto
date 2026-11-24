@@ -1,8 +1,7 @@
 syntax = "proto3";
 
-package unihome;
-option java_package = "dk.via.unihome.grpc";
 option java_multiple_files = true;
+package dk.via.unihome.generated; // generated code, ignored by git
 
 service ListingService {
   rpc CreateListing(CreateListingRequest) returns (Listing);
