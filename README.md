@@ -11,7 +11,7 @@ The proof of concept covers one use case end to end: **listings** (create, list 
 | `Presentation-tier/` | Blazor Server app: listings page, calls the REST API | Rider / Visual Studio |
 | `application-tier/` | Spring Boot: REST controller, application service, gRPC client | IntelliJ |
 | `data-tier/` | Spring Boot: gRPC server, service, JPA repository | IntelliJ |
-| `database/` | `create-database.sql` (the `listing` table + sample data) | PostgreSQL (`psql`) |
+| `database/` | `unihome-eer.sql` (database setup and examples) | PostgreSQL (`psql`) |
 
 ## Ports and settings (do not change without telling the group)
 
@@ -26,21 +26,24 @@ The proof of concept covers one use case end to end: **listings** (create, list 
 
 The database settings live in `data-tier/src/main/resources/application.properties`. If your local password differs, don't commit it: override it in IntelliJ instead (Run configuration ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ Program arguments: `--spring.datasource.password=yourpassword`).
 
-## Database setup (first time, and every time `create-database.sql` changes)
+## Database setup
 
-Open **SQL Shell (psql)** (or a terminal with `psql` on the PATH) and log in as `postgres`.
+Create the `uni_home` PostgreSQL database once, then connect to it and run the
+single setup script from the project directory:
 
-1. Create the database (first time only):
-   ```sql
-   CREATE DATABASE uni_home;
-   ```
-2. Run the script from the project folder:
-   ```
-   psql -U postgres -d uni_home -f database/create-database.sql
-   ```
-   Inside SQL Shell you can instead connect with `\c uni_home` and run `\i 'C:/path/to/UniHome/database/create-database.sql'` (use forward slashes).
+```powershell
+psql -U postgres -d uni_home -v ON_ERROR_STOP=1 -f database/unihome-eer.sql
+```
 
-The script is safe to run again: it only creates the table if it is missing and skips sample rows that already exist. Hibernate never creates or changes tables (`spring.jpa.hibernate.ddl-auto=none`), so the data tier fails on the first request if the script has not been run.
+The script creates the existing application's `public.listing` table and the
+`unihome_eer` schema, applies the account rules and adds examples only when the
+EER schema is new. It can be rerun without duplicating the examples. Back up an
+existing development database before applying schema changes. A case-insensitive
+email index requires existing emails not to differ only by letter case.
+
+For an older prototype schema, the script adds the `password` column and copies
+existing `password_hash` values literally. Do not use this migration on a database
+containing real password hashes. Hibernate does not create or change tables.
 
 ## How to run (in this order)
 
@@ -98,7 +101,7 @@ Note: the data-tier tests (`ListingServiceTest`) use the real `uni_home` databas
 | Connection refused on 8080 / Blazor shows "Cannot load listings" | Application tier is not running |
 | REST returns `500` | Usually the data tier is down: check the application tier console |
 | Password authentication failed | Database user/password differs from your local PostgreSQL |
-| `relation "listing" does not exist` | `database/create-database.sql` has not been run on `uni_home` |
+| `relation "listing" does not exist` | `database/unihome-eer.sql` has not been run on `uni_home` |
 | `database "uni_home" does not exist` | Database not created yet (see Database setup) |
 | Generated gRPC classes not found | Project not rebuilt after changing the `.proto` file |
 | A deleted class still runs (e.g. an old test console) | Stale build output: Build ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ Rebuild Project (or `mvnw clean package`) |
@@ -106,28 +109,10 @@ Note: the data-tier tests (`ListingServiceTest`) use the real `uni_home` databas
 
 ## EER account database setup
 
-The current listing proof of concept still uses `public.listing`. The account
-schema is separate and does not replace it. On a fresh development database, run:
-
-```powershell
-psql -U postgres -d uni_home -v ON_ERROR_STOP=1 -f database/create-database.sql
-psql -U postgres -d uni_home -v ON_ERROR_STOP=1 -f database/unihome-eer.sql
-psql -U postgres -d uni_home -v ON_ERROR_STOP=1 -f database/account-constraints.sql
-```
-
-`unihome-eer.sql` creates the schema once and deliberately stops if it already
-exists. Do not rerun it over an existing schema. If it is already installed, run
-`add-password-column.sql` followed by `account-constraints.sql`. The password
-migration preserves the old column and copies its values to the new column.
-It is only for this plaintext prototype, not a database containing real hashes.
-
-```powershell
-psql -U postgres -d uni_home -v ON_ERROR_STOP=1 -f database/add-password-column.sql
-psql -U postgres -d uni_home -v ON_ERROR_STOP=1 -f database/account-constraints.sql
-``` That script rejects role changes and adds a
-case-insensitive email index. If an existing database contains emails that differ
-only by case, resolve the duplicate accounts before adding the index. The example
-accounts contain placeholder passwords and cannot be used to sign in.
+The one setup script also creates the account tables and constraints. The example
+accounts use placeholder passwords and cannot be used to sign in. The existing
+listing proof of concept still reads `public.listing`, separately from the EER
+listing table.
 
 ## Local registration and login
 
