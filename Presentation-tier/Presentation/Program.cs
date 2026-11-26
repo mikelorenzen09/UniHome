@@ -1,5 +1,10 @@
 using Presentation.Components;
 using Presentation.Services;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Antiforgery;
+using System.Net.Http.Json;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -8,6 +13,22 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddHttpClient<ListingService>(client =>
+    client.BaseAddress = new Uri(builder.Configuration["ApplicationTier:BaseUrl"]!));
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+{
+    options.ExpireTimeSpan = TimeSpan.FromDays(36500);
+    options.SlidingExpiration = false;
+    options.LoginPath = "/login";
+    options.AccessDeniedPath = "/access-denied";
+});
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("Tenant", policy => policy.RequireRole("TENANT"));
+    options.AddPolicy("Landlord", policy => policy.RequireRole("LANDLORD"));
+});
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddHttpClient("auth", client =>
     client.BaseAddress = new Uri(builder.Configuration["ApplicationTier:BaseUrl"]!));
 
 var app = builder.Build();
@@ -23,10 +44,61 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
+
+app.MapPost("/auth/register", async (HttpContext context, IAntiforgery antiforgery, IHttpClientFactory clients) =>
+{
+    await antiforgery.ValidateRequestAsync(context);
+    var form = await context.Request.ReadFormAsync();
+    if (form["password"] != form["confirmPassword"])
+        return Results.Redirect("/register?error=password");
+    var request = new { email = form["email"].ToString(), password = form["password"].ToString(),
+        firstName = form["firstName"].ToString(), lastName = form["lastName"].ToString(),
+        phone = form["phone"].ToString(), role = form["role"].ToString() };
+    try
+    {
+        var response = await clients.CreateClient("auth").PostAsJsonAsync("api/auth/register", request);
+        if (response.StatusCode == System.Net.HttpStatusCode.Conflict) return Results.Redirect("/register?error=email");
+        return Results.Redirect(response.IsSuccessStatusCode ? "/login?registered=yes" : "/register?error=details");
+    }
+    catch (HttpRequestException) { return Results.Redirect("/register?error=connection"); }
+});
+
+app.MapPost("/auth/login", async (HttpContext context, IAntiforgery antiforgery, IHttpClientFactory clients) =>
+{
+    await antiforgery.ValidateRequestAsync(context);
+    var form = await context.Request.ReadFormAsync();
+    try
+    {
+        var response = await clients.CreateClient("auth").PostAsJsonAsync("api/auth/login",
+            new { email = form["email"].ToString(), password = form["password"].ToString() });
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) return Results.Redirect("/login?error=invalid");
+        if (!response.IsSuccessStatusCode) return Results.Redirect("/login?error=connection");
+        var user = await response.Content.ReadFromJsonAsync<LoginUser>();
+        if (user is null) return Results.Redirect("/login?error=connection");
+        var claims = new[] { new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new Claim(ClaimTypes.Name, user.FirstName), new Claim(ClaimTypes.Email, user.Email),
+            new Claim(ClaimTypes.Role, user.Role) };
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
+        await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal,
+            new AuthenticationProperties { IsPersistent = true });
+        return Results.Redirect("/listings");
+    }
+    catch (HttpRequestException) { return Results.Redirect("/login?error=connection"); }
+});
+
+app.MapPost("/auth/logout", async (HttpContext context, IAntiforgery antiforgery) =>
+{
+    await antiforgery.ValidateRequestAsync(context);
+    await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    return Results.Redirect("/listings");
+});
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+record LoginUser(int Id, string Email, string FirstName, string LastName, string Role);

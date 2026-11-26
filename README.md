@@ -1,6 +1,6 @@
-# UniHome – SEP3 3-Tier Architecture
+# UniHome ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“ SEP3 3-Tier Architecture
 
-Blazor Server (presentation) → REST → Spring Boot (application tier) → gRPC → Spring Boot (data tier) → PostgreSQL
+Blazor Server (presentation) ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ REST ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ Spring Boot (application tier) ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ gRPC ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ Spring Boot (data tier) ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ PostgreSQL
 
 The proof of concept covers one use case end to end: **listings** (create, list all, get by id), stored permanently in PostgreSQL.
 
@@ -24,7 +24,7 @@ The proof of concept covers one use case end to end: **listings** (create, list 
 | Database name | `uni_home` |
 | Database user / password | `postgres` / agree on one password for the group |
 
-The database settings live in `data-tier/src/main/resources/application.properties`. If your local password differs, don't commit it: override it in IntelliJ instead (Run configuration → Program arguments: `--spring.datasource.password=yourpassword`).
+The database settings live in `data-tier/src/main/resources/application.properties`. If your local password differs, don't commit it: override it in IntelliJ instead (Run configuration ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ Program arguments: `--spring.datasource.password=yourpassword`).
 
 ## Database setup (first time, and every time `create-database.sql` changes)
 
@@ -57,8 +57,8 @@ Each tier needs the one below it, so start them bottom-up.
 
 | Method | URL | Body | Response |
 | --- | --- | --- | --- |
-| `GET` | `/api/listings` | – | `200` + list of listings |
-| `GET` | `/api/listings/{id}` | – | `200` + listing, or `404` if the id does not exist |
+| `GET` | `/api/listings` | ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“ | `200` + list of listings |
+| `GET` | `/api/listings/{id}` | ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“ | `200` + listing, or `404` if the id does not exist |
 | `POST` | `/api/listings` | `{ "name": "...", "description": "..." }` | `201` + created listing, or `400` if name/description is missing |
 
 A listing in JSON: `{ "id": "<uuid>", "name": "...", "description": "..." }` (camelCase).
@@ -101,5 +101,44 @@ Note: the data-tier tests (`ListingServiceTest`) use the real `uni_home` databas
 | `relation "listing" does not exist` | `database/create-database.sql` has not been run on `uni_home` |
 | `database "uni_home" does not exist` | Database not created yet (see Database setup) |
 | Generated gRPC classes not found | Project not rebuilt after changing the `.proto` file |
-| A deleted class still runs (e.g. an old test console) | Stale build output: Build → Rebuild Project (or `mvnw clean package`) |
+| A deleted class still runs (e.g. an old test console) | Stale build output: Build ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ Rebuild Project (or `mvnw clean package`) |
 | Fields arrive empty in Blazor | JSON field names do not match (use camelCase) |
+
+## EER account database setup
+
+The current listing proof of concept still uses `public.listing`. The account
+schema is separate and does not replace it. On a fresh development database, run:
+
+```powershell
+psql -U postgres -d uni_home -v ON_ERROR_STOP=1 -f database/create-database.sql
+psql -U postgres -d uni_home -v ON_ERROR_STOP=1 -f database/unihome-eer.sql
+psql -U postgres -d uni_home -v ON_ERROR_STOP=1 -f database/account-constraints.sql
+```
+
+`unihome-eer.sql` creates the schema once and deliberately stops if it already
+exists. Do not rerun it over an existing schema. If it is already installed, run
+`add-password-column.sql` followed by `account-constraints.sql`. The password
+migration preserves the old column and copies its values to the new column.
+It is only for this plaintext prototype, not a database containing real hashes.
+
+```powershell
+psql -U postgres -d uni_home -v ON_ERROR_STOP=1 -f database/add-password-column.sql
+psql -U postgres -d uni_home -v ON_ERROR_STOP=1 -f database/account-constraints.sql
+``` That script rejects role changes and adds a
+case-insensitive email index. If an existing database contains emails that differ
+only by case, resolve the duplicate accounts before adding the index. The example
+accounts contain placeholder passwords and cannot be used to sign in.
+
+## Local registration and login
+
+Register using an email, name, password, and one role. The role cannot be
+changed later. After registering, sign in from the Login page. Logout is manual.
+The browser remembers a signed-in user, but clearing browser data, a browser
+cookie lifetime limit, or changes to the app's encryption keys may require login again.
+
+**Local prototype only:** At the team's request, passwords are stored as plain
+text in the `password` column and compared directly. Anyone with database
+access can read them. Do not use real or reused passwords, expose this setup on a
+network, or deploy it. Password hashing and protected backend authorization must
+be added before shared or public use. The create-listing page is landlord-only, but the existing
+listing creation API is not yet protected. The example placeholder accounts cannot sign in.
