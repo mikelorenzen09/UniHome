@@ -1,10 +1,4 @@
--- UniHome consolidated setup for PostgreSQL. Connect to the intended database first.
--- Run with a database user allowed to create schemas and tables.
--- Existing databases are preserved; backups are recommended before any migration.
--- The application still uses public.listing. Other tables are in unihome_eer.
--- Passwords are plain text for this local prototype. Do not use real passwords.
--- Existing legacy password_hash values are copied literally; do not use this
--- migration for databases containing actual hashes.
+
 BEGIN;
 CREATE TEMP TABLE unihome_setup_state ON COMMIT DROP AS
  SELECT to_regnamespace('unihome_eer') IS NULL AS fresh;
@@ -169,12 +163,5 @@ INSERT INTO unihome_eer.announcement(listing_id,landlord_id,title,content) VALUE
  END IF;
 END;
 $seed$;
-
--- Business rules requiring transactional application logic or additional database policy:
--- enforce participant roles and listing ownership, building-only feed access for current tenants,
--- no overlapping confirmed leases, recheck terms/availability and atomically record booking + first simulated payment,
--- reject future or duplicate payments, protect booked terms/periods, prorate last rent/utilities,
--- return simulated deposit at end, and generate one canonical event timestamp per availability transition.
--- Example rows are fictional. This file does not connect existing APIs to this separate schema.
 
 COMMIT;
