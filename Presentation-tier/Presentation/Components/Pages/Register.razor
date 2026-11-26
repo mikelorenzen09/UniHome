@@ -1,0 +1,24 @@
+@page "/register"
+
+<PageTitle>Register</PageTitle>
+<h1>Register</h1>
+@if (Error == "password") { <p>Passwords do not match.</p> }
+@if (Error == "email") { <p>This email is already registered.</p> }
+@if (Error == "details") { <p>Please check your details.</p> }
+@if (Error == "connection") { <p>Could not connect. Please try again.</p> }
+<form method="post" action="/auth/register">
+    <AntiforgeryToken />
+    <p><label>First name <input name="firstName" maxlength="255" required /></label></p>
+    <p><label>Last name <input name="lastName" maxlength="255" required /></label></p>
+    <p><label>Email <input type="email" name="email" maxlength="255" required /></label></p>
+    <p><label>Phone (optional) <input type="tel" name="phone" maxlength="40" /></label></p>
+    <p><label>Password <input type="password" name="password" maxlength="255" required /></label></p>
+    <p><label>Confirm password <input type="password" name="confirmPassword" maxlength="255" required /></label></p>
+    <p><label>Role <select name="role" required>
+        <option value="">Choose a role</option><option value="TENANT">Tenant</option><option value="LANDLORD">Landlord</option>
+    </select></label></p>
+    <p>Your role cannot be changed after registration.</p>
+    <button type="submit">Register</button>
+</form>
+<p><a href="/login">Already have an account?</a></p>
+@code { [SupplyParameterFromQuery] public string? Error { get; set; } }

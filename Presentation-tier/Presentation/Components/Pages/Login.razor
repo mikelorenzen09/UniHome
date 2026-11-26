@@ -1,0 +1,18 @@
+@page "/login"
+
+<PageTitle>Login</PageTitle>
+<h1>Login</h1>
+@if (Registered == "yes") { <p>Your account is ready. Please log in.</p> }
+@if (Error == "invalid") { <p>Invalid email or password.</p> }
+@if (Error == "connection") { <p>Could not connect. Please try again.</p> }
+<form method="post" action="/auth/login">
+    <AntiforgeryToken />
+    <p><label>Email <input type="email" name="email" maxlength="255" required /></label></p>
+    <p><label>Password <input type="password" name="password" maxlength="255" required /></label></p>
+    <button type="submit">Login</button>
+</form>
+<p><a href="/register">Create an account</a></p>
+@code {
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string? Registered { get; set; }
+}
