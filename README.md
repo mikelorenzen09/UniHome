@@ -1,8 +1,8 @@
-# UniHome ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“ SEP3 3-Tier Architecture
+# UniHome - SEP3 3-Tier Architecture
 
-Blazor Server (presentation) ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ REST ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ Spring Boot (application tier) ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ gRPC ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ Spring Boot (data tier) ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ PostgreSQL
+Blazor Server (presentation) -> REST -> Spring Boot (application tier) -> gRPC -> Spring Boot (data tier) -> PostgreSQL
 
-The proof of concept covers one use case end to end: **listings** (create, list all, get by id), stored permanently in PostgreSQL.
+The proof of concept covers one use case end to end: **listings** (create, list all, and get by ID), stored permanently in PostgreSQL.
 
 ## Folder structure
 
@@ -13,7 +13,7 @@ The proof of concept covers one use case end to end: **listings** (create, list 
 | `data-tier/` | Spring Boot: gRPC server, service, JPA repository | IntelliJ |
 | `database/` | `unihome-eer.sql` (database setup and examples) | PostgreSQL (`psql`) |
 
-## Ports and settings (do not change without telling the group)
+## Ports and settings
 
 | What | Value |
 | --- | --- |
@@ -22,28 +22,21 @@ The proof of concept covers one use case end to end: **listings** (create, list 
 | Data tier gRPC | localhost:9090 |
 | PostgreSQL | localhost:5432 |
 | Database name | `uni_home` |
-| Database user / password | `postgres` / agree on one password for the group |
+| Database user / password | `postgres` / use your locally configured password |
 
-The database settings live in `data-tier/src/main/resources/application.properties`. If your local password differs, don't commit it: override it in IntelliJ instead (Run configuration ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ Program arguments: `--spring.datasource.password=yourpassword`).
+The database settings live in `data-tier/src/main/resources/application.properties`. If your local password differs, do not commit it. Override it in IntelliJ instead (Run configuration > Program arguments: `--spring.datasource.password=yourpassword`).
 
 ## Database setup
 
-Create the `uni_home` PostgreSQL database once, then connect to it and run the
-single setup script from the project directory:
+Create the `uni_home` PostgreSQL database once, then connect to it and run the single setup script from the project directory:
 
 ```powershell
 psql -U postgres -d uni_home -v ON_ERROR_STOP=1 -f database/unihome-eer.sql
 ```
 
-The script creates the existing application's `public.listing` table and the
-`unihome_eer` schema, applies the account rules and adds examples only when the
-EER schema is new. It can be rerun without duplicating the examples. Back up an
-existing development database before applying schema changes. A case-insensitive
-email index requires existing emails not to differ only by letter case.
+The script creates the existing application's `public.listing` table and the `unihome_eer` schema, applies the account rules, and adds examples only when the EER schema is new. It can be rerun without duplicating the examples. Back up an existing development database before applying schema changes. A case-insensitive email index requires existing emails not to differ only by letter case.
 
-For an older prototype schema, the script adds the `password` column and copies
-existing `password_hash` values literally. Do not use this migration on a database
-containing real password hashes. Hibernate does not create or change tables.
+For an older prototype schema, the script adds the `password` column and copies existing `password_hash` values literally. Do not use this migration on a database containing real password hashes. Hibernate does not create or change tables.
 
 ## How to run (in this order)
 
@@ -60,8 +53,8 @@ Each tier needs the one below it, so start them bottom-up.
 
 | Method | URL | Body | Response |
 | --- | --- | --- | --- |
-| `GET` | `/api/listings` | ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“ | `200` + list of listings |
-| `GET` | `/api/listings/{id}` | ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“ | `200` + listing, or `404` if the id does not exist |
+| `GET` | `/api/listings` | - | `200` + list of listings |
+| `GET` | `/api/listings/{id}` | - | `200` + listing, or `404` if the ID does not exist |
 | `POST` | `/api/listings` | `{ "name": "...", "description": "..." }` | `201` + created listing, or `400` if name/description is missing |
 
 A listing in JSON: `{ "id": "<uuid>", "name": "...", "description": "..." }` (camelCase).
@@ -76,7 +69,7 @@ Defined in `UniHome.proto`, service `ListingService`:
 | `GetListings` | `GetListingsRequest {}` | `GetListingsResponse { repeated Listing listings }` |
 | `GetListing` | `GetListingRequest { id }` | `Listing`, or status `NOT_FOUND` |
 
-Ids are UUID strings.
+IDs are UUID strings.
 
 ## Testing by hand
 
@@ -91,7 +84,7 @@ Note: the data-tier tests (`ListingServiceTest`) use the real `uni_home` databas
 - The `.proto` file exists in both Spring Boot projects. Only the gRPC owner edits it, and every change goes into both copies in the same commit.
 - Rebuild (Maven compile) both Spring Boot projects after changing the `.proto` file. Generated classes are not committed: both tiers put them in `src/main/java/dk/via/unihome/generated/` (git-ignored), like the course examples.
 - One branch per person/feature, merge to `main` through a pull request. `main` must always run.
-- Don't commit personal settings (passwords, Postman workspace files).
+- Do not commit personal settings (passwords, Postman workspace files).
 
 ## Common errors
 
@@ -104,26 +97,15 @@ Note: the data-tier tests (`ListingServiceTest`) use the real `uni_home` databas
 | `relation "listing" does not exist` | `database/unihome-eer.sql` has not been run on `uni_home` |
 | `database "uni_home" does not exist` | Database not created yet (see Database setup) |
 | Generated gRPC classes not found | Project not rebuilt after changing the `.proto` file |
-| A deleted class still runs (e.g. an old test console) | Stale build output: Build ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ Rebuild Project (or `mvnw clean package`) |
+| A deleted class still runs (e.g. an old test console) | Stale build output: Build > Rebuild Project (or `mvnw clean package`) |
 | Fields arrive empty in Blazor | JSON field names do not match (use camelCase) |
 
 ## EER account database setup
 
-The one setup script also creates the account tables and constraints. The example
-accounts use placeholder passwords and cannot be used to sign in. The existing
-listing proof of concept still reads `public.listing`, separately from the EER
-listing table.
+The one setup script also creates the account tables and constraints. The example accounts use placeholder passwords and cannot be used to sign in. The existing listing proof of concept still reads `public.listing`, separately from the EER listing table.
 
 ## Local registration and login
 
-Register using an email, name, password, and one role. The role cannot be
-changed later. After registering, sign in from the Login page. Logout is manual.
-The browser remembers a signed-in user, but clearing browser data, a browser
-cookie lifetime limit, or changes to the app's encryption keys may require login again.
+Register using an email, name, password, and one role. The role cannot be changed later. After registering, sign in from the Login page. Logout is manual. The browser remembers a signed-in user, but clearing browser data, a browser cookie lifetime limit, or changes to the app's encryption keys may require login again.
 
-**Local prototype only:** At the team's request, passwords are stored as plain
-text in the `password` column and compared directly. Anyone with database
-access can read them. Do not use real or reused passwords, expose this setup on a
-network, or deploy it. Password hashing and protected backend authorization must
-be added before shared or public use. The create-listing page is landlord-only, but the existing
-listing creation API is not yet protected. The example placeholder accounts cannot sign in.
+**Local prototype only:** At the team's request, passwords are stored as plain text in the `password` column and compared directly. Anyone with database access can read them. Do not use real or reused passwords, expose this setup on a network, or deploy it. Password hashing and protected backend authorization must be added before shared or public use. The create-listing page is landlord-only, but the existing listing creation API is not yet protected. The example placeholder accounts cannot sign in.
