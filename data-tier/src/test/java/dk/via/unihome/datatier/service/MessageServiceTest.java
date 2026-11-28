@@ -13,10 +13,10 @@ import static org.junit.jupiter.api.Assertions.*;
 // Each test runs in a transaction that is rolled back, so nothing is left in the uni_home database.
 @SpringBootTest(properties = "spring.grpc.server.port=0")
 @Transactional
-class ChatServiceTest {
+class MessageServiceTest {
 
   @Autowired
-  private ChatService chat;
+  private MessageService chat;
 
   @Autowired
   private JdbcTemplate jdbc;
@@ -92,14 +92,15 @@ class ChatServiceTest {
     chat.sendMessage(lease, tenant, "Hi");
 
     var tenantContacts = chat.getContacts(tenant);
-    assertEquals(landlord, tenantContacts.getFirst().getContactId());
-    assertEquals(0, tenantContacts.getFirst().getUnreadCount());
+    assertEquals(landlord, tenantContacts.getFirst().contactId());
+    assertEquals(lease, tenantContacts.getFirst().conversationId());
+    assertEquals(0, tenantContacts.getFirst().unreadCount());
 
     var landlordContacts = chat.getContacts(landlord);
-    assertEquals(tenant, landlordContacts.getFirst().getContactId());
-    assertEquals(1, landlordContacts.getFirst().getUnreadCount());
-    assertEquals("Hi", landlordContacts.getFirst().getLastMessage());
-    assertNotNull(landlordContacts.getFirst().getLastMessageAt());
+    assertEquals(tenant, landlordContacts.getFirst().contactId());
+    assertEquals(1, landlordContacts.getFirst().unreadCount());
+    assertEquals("Hi", landlordContacts.getFirst().lastMessage());
+    assertNotNull(landlordContacts.getFirst().lastMessageAt());
   }
 
   @Test
@@ -120,7 +121,8 @@ class ChatServiceTest {
   void blankAndTooLongMessagesAreRejected() {
     var blank = assertThrows(ChatException.class, () -> chat.sendMessage(lease, tenant, "   "));
     assertEquals(ChatException.Reason.INVALID_CONTENT, blank.reason());
-    assertThrows(ChatException.class, () -> chat.sendMessage(lease, tenant, "x".repeat(ChatService.MAX_LENGTH + 1)));
+    assertThrows(ChatException.class,
+        () -> chat.sendMessage(lease, tenant, "x".repeat(MessageContentPolicy.MAX_LENGTH + 1)));
   }
 
   private int account(String role) {

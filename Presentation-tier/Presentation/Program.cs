@@ -15,10 +15,14 @@ builder.Services.AddRazorComponents()
 builder.Services.AddHttpClient<ListingService>(client =>
     client.BaseAddress = new Uri(builder.Configuration["ApplicationTier:BaseUrl"]!));
 
-// Chat: REST client, per-server registry of open chat widgets, and the RabbitMQ subscriber.
-builder.Services.AddHttpClient<ChatService>(client =>
+// Chat: REST client, per-tab chat state, the shared event registry, and the RabbitMQ subscriber.
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddHttpClient<IChatApi, ChatApiClient>(client =>
     client.BaseAddress = new Uri(builder.Configuration["ApplicationTier:BaseUrl"]!));
+builder.Services.AddScoped<ChatSession>();
 builder.Services.AddSingleton<ChatNotifier>();
+builder.Services.AddSingleton<IChatEvents>(sp => sp.GetRequiredService<ChatNotifier>());
+builder.Services.AddSingleton<IChatEventSink>(sp => sp.GetRequiredService<ChatNotifier>());
 builder.Services.AddHostedService<ChatEventSubscriber>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>

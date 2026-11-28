@@ -5,8 +5,9 @@ using RabbitMQ.Client.Events;
 
 namespace Presentation.Services;
 
-// Subscribes this Blazor server to the chat fanout exchange with its own temporary queue.
-public sealed class ChatEventSubscriber(ChatNotifier notifier, IConfiguration config,
+// Subscribes this Blazor server to the chat fanout exchange with its own temporary queue,
+// and hands each event to IChatEventSink.
+public sealed class ChatEventSubscriber(IChatEventSink sink, IConfiguration config,
     ILogger<ChatEventSubscriber> log) : BackgroundService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -49,7 +50,7 @@ public sealed class ChatEventSubscriber(ChatNotifier notifier, IConfiguration co
                     try
                     {
                         var e = JsonSerializer.Deserialize<MessageSentEvent>(delivery.Body.Span, Json);
-                        if (e is not null) await notifier.PublishAsync(e);
+                        if (e is not null) await sink.DeliverAsync(e);
                     }
                     catch (JsonException ex)
                     {
@@ -60,7 +61,7 @@ public sealed class ChatEventSubscriber(ChatNotifier notifier, IConfiguration co
                 await channel.BasicConsumeAsync(queue.QueueName, autoAck: true, consumer, stoppingToken);
                 log.LogInformation("Listening for chat events on queue {Queue}", queue.QueueName);
 
-                await notifier.ResyncAllAsync();
+                await sink.ResyncAllAsync();
                 await closed.Task.WaitAsync(stoppingToken);
                 log.LogWarning("RabbitMQ connection closed; live chat updates paused");
             }

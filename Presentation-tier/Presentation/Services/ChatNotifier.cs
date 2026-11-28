@@ -3,39 +3,35 @@ using Presentation.Models;
 
 namespace Presentation.Services;
 
-// One instance per Blazor server. Each open ChatWidget (one per browser tab) registers here.
-public sealed class ChatNotifier(ILogger<ChatNotifier> log)
+// In-memory registry of the chat listeners on this Blazor server (one per open browser tab).
+public sealed class ChatNotifier(ILogger<ChatNotifier> log) : IChatEvents, IChatEventSink
 {
-    private sealed record Listener(Func<MessageSentEvent, Task> OnMessage, Func<Task> OnResync);
+    private readonly ConcurrentDictionary<int, ConcurrentDictionary<Guid, IChatListener>> listeners = new();
 
-    private readonly ConcurrentDictionary<int, ConcurrentDictionary<Guid, Listener>> listeners = new();
-
-    public IDisposable Subscribe(int userId, Func<MessageSentEvent, Task> onMessage, Func<Task> onResync)
+    public IDisposable Subscribe(int userId, IChatListener listener)
     {
         var id = Guid.NewGuid();
-        listeners.GetOrAdd(userId, _ => new()).TryAdd(id, new Listener(onMessage, onResync));
+        listeners.GetOrAdd(userId, _ => new()).TryAdd(id, listener);
         return new Subscription(() =>
         {
             if (listeners.TryGetValue(userId, out var forUser)) forUser.TryRemove(id, out _);
         });
     }
 
-    // Called by ChatEventSubscriber for each RabbitMQ delivery.
-    public async Task PublishAsync(MessageSentEvent e)
+    public async Task DeliverAsync(MessageSentEvent message)
     {
-        foreach (var userId in new[] { e.RecipientId, e.SenderId }.Distinct())
+        foreach (var userId in new[] { message.RecipientId, message.SenderId }.Distinct())
         {
             if (!listeners.TryGetValue(userId, out var forUser)) continue;
             foreach (var listener in forUser.Values)
-                await SafeAsync(() => listener.OnMessage(e));
+                await SafeAsync(() => listener.OnMessageAsync(message));
         }
     }
 
-    // Called after (re)connecting to RabbitMQ: events may have been missed, so reload from the database.
     public async Task ResyncAllAsync()
     {
         foreach (var listener in listeners.Values.SelectMany(forUser => forUser.Values))
-            await SafeAsync(listener.OnResync);
+            await SafeAsync(listener.OnResyncAsync);
     }
 
     private async Task SafeAsync(Func<Task> action)
