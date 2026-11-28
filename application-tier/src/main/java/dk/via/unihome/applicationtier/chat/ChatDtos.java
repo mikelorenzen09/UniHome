@@ -19,8 +19,13 @@ public final class ChatDtos {
   public record UnreadCountDto(int count) {
   }
 
-  // Published to RabbitMQ after a message is stored; read by the presentation tier.
+  // Published after a message is stored; read by the presentation tier.
   public record MessageSentEvent(int messageId, int leaseId, int senderId, int recipientId,
                                  String content, String sentAt) {
+
+    public static MessageSentEvent from(ChatMessageDto message) {
+      return new MessageSentEvent(message.id(), message.leaseId(), message.senderId(), message.recipientId(),
+          message.content(), message.sentAt());
+    }
   }
 }
