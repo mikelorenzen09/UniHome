@@ -33,6 +33,12 @@
             <artifactId>spring-boot-starter-grpc-client</artifactId>
         </dependency>
 
+        <!-- RabbitMQ publisher for chat notifications (read by the presentation tier) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>

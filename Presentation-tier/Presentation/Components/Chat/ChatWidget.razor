@@ -1,0 +1,264 @@
+@implements IAsyncDisposable
+@using System.Security.Claims
+@using Presentation.Models
+@using Presentation.Services
+@inject ChatService Chat
+@inject ChatNotifier Notifier
+
+<button type="button" class="chat-fab" @onclick="ToggleAsync" aria-label="Chat" title="Chat">
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+        <path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2z"/>
+    </svg>
+    @if (unread > 0)
+    {
+        <span class="chat-badge">@(unread > 99 ? "99+" : unread.ToString())</span>
+    }
+</button>
+
+@if (open)
+{
+    <section class="chat-panel" aria-label="Chat">
+        @if (active is null)
+        {
+            <header class="chat-header">Messages</header>
+            <div class="chat-body">
+                @if (error is not null)
+                {
+                    <p class="chat-note">@error</p>
+                }
+                else if (contacts.Count == 0)
+                {
+                    <p class="chat-note">No contacts yet. You can message people you share a lease with.</p>
+                }
+                @foreach (var contact in contacts)
+                {
+                    <button type="button" class="chat-contact" @onclick="() => OpenThreadAsync(contact)">
+                        <span class="chat-name">@contact.FirstName @contact.LastName</span>
+                        @if (contact.UnreadCount > 0)
+                        {
+                            <span class="chat-count">@contact.UnreadCount</span>
+                        }
+                        <small>@contact.UnitName · @contact.ListingTitle</small>
+                        @if (contact.LastMessage is not null)
+                        {
+                            <small class="chat-preview">@contact.LastMessage</small>
+                        }
+                    </button>
+                }
+            </div>
+        }
+        else
+        {
+            <header class="chat-header">
+                <button type="button" class="chat-back" @onclick="BackAsync" aria-label="Back">←</button>
+                @active.FirstName @active.LastName
+            </header>
+            <div class="chat-body chat-thread">
+                @* Rendered newest-first in a column-reverse container, so the view starts at the latest message. *@
+                @foreach (var message in Enumerable.Reverse(thread))
+                {
+                    <div class="chat-bubble @(message.SenderId == userId ? "mine" : "theirs")"><span class="chat-text">@message.Content</span><time>@message.SentAt.ToLocalTime().ToString("dd/MM HH:mm")</time></div>
+                }
+                @if (loadingThread)
+                {
+                    <p class="chat-note">Loading…</p>
+                }
+                else if (thread.Count == 0 && error is null)
+                {
+                    <p class="chat-note">No messages yet. Say hello!</p>
+                }
+            </div>
+            @if (error is not null)
+            {
+                <p class="chat-note">@error</p>
+            }
+            <form class="chat-input" @onsubmit="SendAsync">
+                <input @bind="draft" @bind:event="oninput" maxlength="2000" placeholder="Write a message…" aria-label="Message" />
+                <button type="submit" disabled="@(sending || string.IsNullOrWhiteSpace(draft))">Send</button>
+            </form>
+        }
+    </section>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private int userId;
+    private int unread;
+    private bool open;
+    private bool sending;
+    private bool loadingThread;
+    private string draft = "";
+    private string? error;
+    private List<ChatContact> contacts = [];
+    private ChatContact? active;
+    private List<ChatMessage> thread = [];
+    private readonly HashSet<int> seenEvents = [];
+    private IDisposable? subscription;
+    private readonly CancellationTokenSource cts = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState is null) return;
+        var user = (await AuthState).User;
+        if (!int.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out userId)) return;
+
+        subscription = Notifier.Subscribe(userId, OnMessageAsync, ResyncAsync);
+        await LoadUnreadAsync();
+        _ = ResyncEveryMinuteAsync(cts.Token);
+    }
+
+    private async Task ToggleAsync()
+    {
+        open = !open;
+        active = null;
+        error = null;
+        if (open) await LoadContactsAsync();
+    }
+
+    private async Task LoadContactsAsync()
+    {
+        try
+        {
+            contacts = await Chat.GetContactsAsync(userId);
+            error = null;
+        }
+        catch (HttpRequestException)
+        {
+            error = "Chat is unavailable right now.";
+        }
+    }
+
+    private async Task LoadUnreadAsync()
+    {
+        try { unread = await Chat.GetUnreadCountAsync(userId); }
+        catch (HttpRequestException) { /* keep the last known value; the next resync retries */ }
+    }
+
+    private async Task OpenThreadAsync(ChatContact contact)
+    {
+        active = contact;
+        thread = [];
+        error = null;
+        loadingThread = true;
+        var leaseId = contact.LeaseId;
+        // Other UI events can run while we wait; stop if the user has opened another conversation.
+        bool StillOpen() => active?.LeaseId == leaseId;
+        try
+        {
+            var loaded = await Chat.GetMessagesAsync(userId, leaseId);
+            if (!StillOpen()) return;
+            // Keep any live message that arrived while loading.
+            thread = loaded.UnionBy(thread, m => m.Id).OrderBy(m => m.SentAt).ThenBy(m => m.Id).ToList();
+            loadingThread = false;
+            if (contact.UnreadCount > 0) await Chat.MarkReadAsync(userId, leaseId);
+            if (!StillOpen()) return;
+            unread = await Chat.GetUnreadCountAsync(userId);
+        }
+        catch (HttpRequestException)
+        {
+            if (StillOpen()) error = "Could not load the conversation.";
+        }
+        finally
+        {
+            if (StillOpen()) loadingThread = false;
+        }
+    }
+
+    private async Task BackAsync()
+    {
+        active = null;
+        loadingThread = false;
+        await LoadContactsAsync();
+    }
+
+    private async Task SendAsync()
+    {
+        var text = draft.Trim();
+        if (active is null || text.Length == 0 || sending) return;
+        var leaseId = active.LeaseId;
+        sending = true;
+        draft = "";
+        try
+        {
+            var saved = await Chat.SendMessageAsync(userId, leaseId, text);
+            if (saved is not null && active?.LeaseId == leaseId) AddToThread(saved);
+            error = null;
+        }
+        catch (HttpRequestException)
+        {
+            draft = text;
+            error = "Message not sent. Please try again.";
+        }
+        finally
+        {
+            sending = false;
+        }
+    }
+
+    // Called by ChatNotifier when a RabbitMQ event about this user arrives.
+    private Task OnMessageAsync(MessageSentEvent e) => InvokeAsync(async () =>
+    {
+        if (!seenEvents.Add(e.MessageId)) return; // duplicate delivery
+
+        if (active?.LeaseId == e.LeaseId)
+        {
+            AddToThread(new ChatMessage(e.MessageId, e.LeaseId, e.SenderId, e.RecipientId, e.Content, e.SentAt, false));
+            if (e.RecipientId == userId)
+            {
+                try { await Chat.MarkReadAsync(userId, e.LeaseId); }
+                catch (HttpRequestException) { /* stays unread; the badge will show it */ }
+            }
+        }
+        else if (e.RecipientId == userId)
+        {
+            unread++;
+            var i = contacts.FindIndex(c => c.LeaseId == e.LeaseId);
+            if (i >= 0)
+            {
+                contacts[i] = contacts[i] with
+                {
+                    UnreadCount = contacts[i].UnreadCount + 1, LastMessage = e.Content, LastMessageAt = e.SentAt
+                };
+            }
+            else if (open)
+            {
+                await LoadContactsAsync(); // a conversation we have not loaded yet
+            }
+        }
+        StateHasChanged();
+    });
+
+    // The database is the source of truth: reload the badge, and the list if it is visible.
+    private Task ResyncAsync() => InvokeAsync(async () =>
+    {
+        await LoadUnreadAsync();
+        if (open && active is null) await LoadContactsAsync();
+        StateHasChanged();
+    });
+
+    private async Task ResyncEveryMinuteAsync(CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(60));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token)) await ResyncAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void AddToThread(ChatMessage message)
+    {
+        if (thread.All(m => m.Id != message.Id)) thread.Add(message);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        subscription?.Dispose();
+        cts.Cancel();
+        cts.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

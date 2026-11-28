@@ -15,6 +15,12 @@ builder.Services.AddRazorComponents()
 builder.Services.AddHttpClient<ListingService>(client =>
     client.BaseAddress = new Uri(builder.Configuration["ApplicationTier:BaseUrl"]!));
 
+// Chat: REST client, per-server registry of open chat widgets, and the RabbitMQ subscriber.
+builder.Services.AddHttpClient<ChatService>(client =>
+    client.BaseAddress = new Uri(builder.Configuration["ApplicationTier:BaseUrl"]!));
+builder.Services.AddSingleton<ChatNotifier>();
+builder.Services.AddHostedService<ChatEventSubscriber>();
+
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
 {
     options.ExpireTimeSpan = TimeSpan.FromDays(36500);

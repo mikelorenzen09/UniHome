@@ -127,6 +127,44 @@ CREATE TRIGGER keep_account_role
 BEFORE UPDATE OF role ON unihome_eer.account
 FOR EACH ROW EXECUTE FUNCTION unihome_eer.keep_account_role();
 
+-- Chat: fast history paging and unread counts.
+CREATE INDEX IF NOT EXISTS message_lease_sent_idx ON unihome_eer.message (lease_id, sent_at, message_id);
+CREATE INDEX IF NOT EXISTS message_unread_idx ON unihome_eer.message (lease_id, sender_id) WHERE NOT is_read;
+CREATE INDEX IF NOT EXISTS lease_tenant_idx ON unihome_eer.lease (tenant_id);
+CREATE INDEX IF NOT EXISTS listing_landlord_idx ON unihome_eer.listing (landlord_id);
+
+-- Chat: keep messages a reasonable size.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'message_content_length') THEN
+        ALTER TABLE unihome_eer.message
+            ADD CONSTRAINT message_content_length CHECK (length(content) <= 2000);
+    END IF;
+END;
+$$;
+
+-- Chat: only the lease's tenant or the landlord of the leased unit may send.
+CREATE OR REPLACE FUNCTION unihome_eer.check_message_sender()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM unihome_eer.lease le
+        JOIN unihome_eer.rental_period rp ON rp.period_id = le.period_id
+        JOIN unihome_eer.unit u ON u.unit_id = rp.unit_id
+        JOIN unihome_eer.listing li ON li.listing_id = u.listing_id
+        WHERE le.lease_id = NEW.lease_id
+          AND NEW.sender_id IN (le.tenant_id, li.landlord_id)) THEN
+        RAISE EXCEPTION 'Account % is not part of lease %', NEW.sender_id, NEW.lease_id;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS check_message_sender ON unihome_eer.message;
+CREATE TRIGGER check_message_sender
+BEFORE INSERT OR UPDATE OF lease_id, sender_id ON unihome_eer.message
+FOR EACH ROW EXECUTE FUNCTION unihome_eer.check_message_sender();
+
 -- Examples are added only when the EER schema is newly created.
 DO $seed$
 BEGIN
