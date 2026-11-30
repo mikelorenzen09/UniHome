@@ -1,39 +1,45 @@
-<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">Presentation</a>
+@rendermode InteractiveServer
+
+<nav class="site-nav" aria-label="Main navigation" @onkeydown="CloseOnEscape">
+    <button class="menu-toggle" type="button" @onclick="ToggleMenu"
+            aria-expanded="@(menuOpen ? "true" : "false")" aria-controls="main-nav-links">
+        <span class="menu-lines" aria-hidden="true"></span> @(menuOpen ? "Close" : "Menu")
+    </button>
+    <div class="nav-panel @(menuOpen ? "is-open" : "")" id="main-nav-links" @onclick="CloseMenu">
+        <div class="primary-links">
+            <NavLink href="listings" Match="NavLinkMatch.All">Browse homes</NavLink>
+            <AuthorizeView Roles="LANDLORD">
+                <NavLink href="listings/create">Create listing</NavLink>
+            </AuthorizeView>
+        </div>
+        <div class="account-links">
+            <AuthorizeView>
+                <Authorized>
+                    <span class="member">@context.User.Identity?.Name</span>
+                    <form method="post" action="/auth/logout">
+                        <AntiforgeryToken/>
+                        <button class="account-action" type="submit">Log out</button>
+                    </form>
+                </Authorized>
+                <NotAuthorized>
+                    <NavLink href="login">Sign in</NavLink>
+                    <a class="account-action" href="register">Create account</a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
     </div>
-</div>
+</nav>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler"/>
+@code {
+    private bool menuOpen;
 
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
-            </NavLink>
-        </div>
+    private void ToggleMenu() => menuOpen = !menuOpen;
 
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="listings" Match="NavLinkMatch.All">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Listings
-            </NavLink>
-        </div>
+    // clicking a link inside the open menu closes it
+    private void CloseMenu() => menuOpen = false;
 
-        <AuthorizeView Roles="LANDLORD">
-            <div class="nav-item px-3">
-                <NavLink class="nav-link" href="listings/create">Create listing</NavLink>
-            </div>
-        </AuthorizeView>
-        <AuthorizeView>
-            <Authorized>
-                <p>Hello, @context.User.Identity?.Name (@context.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value)</p>
-                <form method="post" action="/auth/logout"><AntiforgeryToken /><button type="submit">Logout</button></form>
-            </Authorized>
-            <NotAuthorized>
-                <div class="nav-item px-3"><NavLink class="nav-link" href="login">Login</NavLink></div>
-                <div class="nav-item px-3"><NavLink class="nav-link" href="register">Register</NavLink></div>
-            </NotAuthorized>
-        </AuthorizeView>
-    </nav>
-</div>
+    private void CloseOnEscape(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") menuOpen = false;
+    }
+}

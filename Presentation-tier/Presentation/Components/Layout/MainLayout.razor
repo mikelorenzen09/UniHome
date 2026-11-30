@@ -1,20 +1,23 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
 
-<div class="page">
-    <div class="sidebar">
+@* the full current URL is needed because <base href="/"> would turn "#main" into "/#main" *@
+<a href="@(Navigation.Uri.Split('#')[0])#main" class="site-skip" data-enhance-nav="false">Skip to content</a>
+<header class="site-header">
+    <div class="site-header-inner">
+        <a class="site-brand" href="/" aria-label="UniHome home">
+            <span class="site-brand-symbol" aria-hidden="true"><span></span></span>
+            <span>UniHome</span>
+        </a>
         <NavMenu/>
     </div>
+</header>
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
-
-        <article class="content px-4">
-            @Body
-        </article>
-    </main>
-</div>
+<main id="main" tabindex="-1">
+    <article class="content">
+        @Body
+    </article>
+</main>
 
 @* Chat icon (bottom right), only for signed-in users. Interactive so new messages appear live. *@
 <AuthorizeView>
