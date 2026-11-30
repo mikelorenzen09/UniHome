@@ -87,3 +87,45 @@ message CreateAccountRequest {
   string role = 6;
 }
 message FindAccountRequest { string email = 1; }
+
+service ChatService {
+  rpc GetContacts(GetContactsRequest) returns (GetContactsResponse);
+  rpc GetUnreadCount(GetUnreadCountRequest) returns (GetUnreadCountResponse);
+  rpc GetMessages(GetMessagesRequest) returns (GetMessagesResponse);
+  rpc SendMessage(SendMessageRequest) returns (ChatMessage);
+  rpc MarkConversationRead(MarkConversationReadRequest) returns (MarkConversationReadResponse);
+}
+
+// One conversation per lease, between the tenant and the landlord of the leased unit.
+message ChatContact {
+  int32 lease_id = 1;          // conversation id
+  int32 contact_id = 2;        // the other participant's account id
+  string first_name = 3;
+  string last_name = 4;
+  string role = 5;             // TENANT or LANDLORD
+  string listing_title = 6;
+  string unit_name = 7;
+  int32 unread_count = 8;
+  string last_message = 9;     // "" when the conversation is empty
+  string last_message_at = 10; // ISO-8601 UTC, "" when empty
+}
+
+message ChatMessage {
+  int32 id = 1;
+  int32 lease_id = 2;
+  int32 sender_id = 3;
+  int32 recipient_id = 4;
+  string content = 5;
+  string sent_at = 6;          // ISO-8601 UTC
+  bool read = 7;
+}
+
+message GetContactsRequest { int32 user_id = 1; }
+message GetContactsResponse { repeated ChatContact contacts = 1; }
+message GetUnreadCountRequest { int32 user_id = 1; }
+message GetUnreadCountResponse { int32 count = 1; }
+message GetMessagesRequest { int32 lease_id = 1; int32 user_id = 2; int32 limit = 3; int32 before_id = 4; }
+message GetMessagesResponse { repeated ChatMessage messages = 1; } // oldest first
+message SendMessageRequest { int32 lease_id = 1; int32 sender_id = 2; string content = 3; }
+message MarkConversationReadRequest { int32 lease_id = 1; int32 user_id = 2; }
+message MarkConversationReadResponse { int32 marked = 1; }

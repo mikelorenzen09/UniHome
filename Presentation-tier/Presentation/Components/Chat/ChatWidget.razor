@@ -1,0 +1,48 @@
+@implements IDisposable
+@using Presentation.Services
+@inject ChatSession Chat
+
+@* Chat icon with unread badge, and the panel with either the contact list or one conversation. *@
+@if (ready)
+{
+    <button type="button" class="chat-fab" @onclick="Chat.ToggleAsync" aria-label="Chat" title="Chat">
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+            <path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2z"/>
+        </svg>
+        @if (Chat.Unread > 0)
+        {
+            <span class="chat-badge">@(Chat.Unread > 99 ? "99+" : Chat.Unread.ToString())</span>
+        }
+    </button>
+
+    @if (Chat.IsOpen)
+    {
+        <section class="chat-panel" aria-label="Chat">
+            @if (Chat.Active is null)
+            {
+                <ChatContactList Contacts="Chat.Contacts" Error="@Chat.Error" OnSelect="Chat.OpenAsync" />
+            }
+            else
+            {
+                <ChatThread @key="Chat.Active.LeaseId" Contact="Chat.Active" Messages="Chat.Thread"
+                            CurrentUserId="Chat.UserId" IsLoading="Chat.IsLoadingThread" IsSending="Chat.IsSending"
+                            Error="@Chat.Error" OnBack="Chat.BackAsync" Send="Chat.SendAsync" />
+            }
+        </section>
+    }
+}
+
+@code {
+    private bool ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Chat.Changed += OnChatChanged;
+        ready = await Chat.StartAsync();
+    }
+
+    // ChatSession can change from other threads (live events), so render through the component's dispatcher.
+    private Task OnChatChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Chat.Changed -= OnChatChanged;
+}
