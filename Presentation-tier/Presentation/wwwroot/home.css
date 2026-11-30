@@ -1,0 +1,84 @@
+/* Homepage. The hero is full width, so the layout padding is removed on this page only. */
+main > .content:has(> .home-landing) { max-width: none; padding: 0; }
+
+.home-landing { --home-ink: #142e29; --home-paper: #f7f4ed; color: var(--home-ink); background: var(--home-paper); font-family: var(--home-sans, "DM Sans", "Segoe UI", Arial, sans-serif); }
+.home-inner { width: min(100%, 1440px); margin-inline: auto; padding-inline: clamp(1.15rem, 5.8vw, 6rem); }
+
+.home-hero { position: relative; isolation: isolate; display: flex; min-height: clamp(500px, 66svh, 720px); overflow: hidden; background: #263e32; }
+.home-hero-photo { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 56%; }
+.home-hero::before { content: ""; position: absolute; z-index: -1; inset: 0;
+    background: linear-gradient(90deg, rgba(10,24,21,.78) 0%, rgba(10,24,21,.59) 34%, rgba(10,24,21,.12) 72%, rgba(10,24,21,.05)),
+                linear-gradient(0deg, rgba(13,24,19,.29), transparent 54%); }
+.hero-inner { display: flex; align-items: flex-end; padding-top: clamp(4rem, 8vw, 8rem); padding-bottom: clamp(3.4rem, 6.6vw, 6.6rem); }
+.hero-copy { width: min(100%, 625px); }
+.home-landing .hero-copy h1 { margin: 0; color: #fffaf0; font-family: var(--home-display, "Instrument Serif", Georgia, serif);
+    font-size: clamp(3.6rem, 6.9vw, 7.1rem); font-weight: 400; line-height: .96; letter-spacing: -.028em; text-wrap: balance; }
+.hero-copy h1 em { display: block; font-weight: 400; }
+.hero-copy > p { max-width: 45ch; margin: 1.2rem 0 1.55rem; color: #fffaf0; font-size: clamp(1rem, 1.35vw, 1.17rem); line-height: 1.52; }
+
+.hero-search { display: flex; align-items: stretch; gap: .35rem; width: min(100%, 480px); padding: .32rem; border: 1px solid #eae2cf; background: var(--home-paper); border-radius: 7px; color: var(--home-ink); box-shadow: 0 6px 30px #14231c26; }
+.hero-search-field { position: relative; display: flex; flex-direction: column; justify-content: center; flex: 1; min-width: 0; margin: 0; padding: .45rem .3rem .45rem 2.5rem; cursor: text; }
+.hero-city-label { font-size: .69rem; letter-spacing: .055em; font-weight: 700; text-transform: uppercase; color: #445c51; }
+.hero-search-field input { width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--home-ink); font: 500 1rem/1.4 var(--home-sans, "DM Sans", "Segoe UI", Arial, sans-serif); }
+.hero-search-field input::placeholder { color: #43584d; opacity: 1; }
+.hero-search-field:focus-within { border-radius: 4px; box-shadow: inset 0 0 0 2px #466c58; }
+.hero-search-field input:focus-visible { outline: 0; }
+.map-pin { position: absolute; left: .82rem; top: 50%; width: 13px; height: 13px; border: 1.6px solid #385649; border-radius: 50% 50% 50% 0; transform: translateY(-63%) rotate(-45deg); }
+.map-pin::after { content: ""; position: absolute; left: 3px; top: 3px; width: 4px; height: 4px; border: 1px solid #385649; border-radius: 50%; }
+.hero-search button { display: inline-flex; align-items: center; justify-content: center; gap: .75rem; flex: none; border: 0; border-radius: 4px; padding: .6rem 1.16rem; color: #fffdf7; background: var(--home-ink); font-size: .92rem; font-weight: 650; }
+.hero-search button:hover { background: #2b5143; }
+
+.home-arrow { display: inline-block; position: relative; width: 15px; height: 9px; flex: none; }
+.home-arrow::before { content: ""; position: absolute; width: 14px; height: 1.5px; top: 4px; left: 0; background: currentColor; }
+.home-arrow::after { content: ""; position: absolute; right: 0; top: 1px; width: 7px; height: 7px; border-top: 1.5px solid currentColor; border-right: 1.5px solid currentColor; transform: rotate(45deg); }
+
+.home-listings { padding-block: clamp(2.4rem, 5.1vw, 5rem) clamp(3.2rem, 7vw, 7rem); }
+.home-section-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; padding-bottom: 1.2rem; border-bottom: 1px solid #cdcec2; margin-bottom: 1.55rem; }
+.home-landing .home-section-heading h2 { font: 400 clamp(2.25rem, 3.65vw, 3.9rem)/1.1 var(--home-display, "Instrument Serif", Georgia, serif); letter-spacing: -.025em; margin: 0; }
+.home-view-link, .home-view-link:hover { display: inline-flex; gap: .7rem; align-items: center; min-height: 44px; font-size: .94rem; color: var(--home-ink); font-weight: 650; text-underline-offset: .27rem; }
+
+.home-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1rem, 2.3vw, 2.3rem); }
+.home-property { min-width: 0; }
+.home-property-link, .home-property-link:hover { display: block; color: var(--home-ink); text-decoration: none; }
+.home-property-copy { padding-top: .95rem; }
+
+/* 3:2 picture box until listings have photos; shows a faint UniHome arch */
+.home-photo-placeholder { display: grid; place-items: center; width: 100%; aspect-ratio: 3/2; border-radius: 5px; background: #e3e5da; }
+.home-photo-placeholder span { position: relative; width: 46px; height: 52px; border-radius: 24px 24px 4px 4px; background: #cdd2c3; }
+.home-photo-placeholder span::before, .home-photo-placeholder span::after { content: ""; position: absolute; bottom: 0; width: 6px; border-radius: 6px 6px 0 0; background: #e3e5da; }
+.home-photo-placeholder span::before { left: 12px; height: 24px; }
+.home-photo-placeholder span::after { left: 28px; height: 38px; }
+
+.home-location { display: flex; gap: .48rem; flex-wrap: wrap; font-size: .82rem; font-weight: 650; margin: 0 0 .3rem; color: #4a6254; }
+.home-location span { color: #8c988c; }
+.home-landing .home-property h3 { margin: 0; font: 400 clamp(1.45rem, 2.12vw, 2.05rem)/1.16 var(--home-display, "Instrument Serif", Georgia, serif); letter-spacing: -.018em; }
+.home-property-link:hover h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+.home-monthly { margin: .53rem 0 0; font-size: .88rem; color: #4b5d51; }
+.home-monthly strong { color: var(--home-ink); font-weight: 650; }
+.home-state { color: #4b5d51; }
+
+@media (max-width: 700px) {
+    .home-hero { min-height: clamp(435px, 70svh, 565px); }
+    .hero-inner { padding-top: 4rem; padding-bottom: 2.15rem; }
+    .home-hero-photo { object-position: 63% center; }
+    .home-hero::before { background: linear-gradient(0deg, rgba(10,23,18,.84) 0%, rgba(10,23,18,.64) 44%, rgba(10,23,18,.15) 100%); }
+    .home-landing .hero-copy h1 { font-size: clamp(3.3rem, 13vw, 4.4rem); }
+    .hero-copy > p { font-size: 1rem; max-width: 40ch; }
+    .hero-search button { gap: .42rem; padding: .65rem .78rem; }
+    .hero-search-field { padding-left: 2rem; }
+    .map-pin { left: .55rem; }
+    .home-grid { grid-template-columns: 1fr; gap: 2.1rem; }
+    .home-section-heading { margin-bottom: 1.08rem; padding-bottom: .65rem; }
+    .home-view-link { min-height: 36px; }
+}
+
+@media (max-width: 360px) {
+    .hero-search { flex-direction: column; }
+    .hero-search button { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .hero-copy { animation: home-entry .45s ease-out both; }
+    .hero-search button { transition: background .18s ease; }
+    @keyframes home-entry { from { opacity: .85; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+}

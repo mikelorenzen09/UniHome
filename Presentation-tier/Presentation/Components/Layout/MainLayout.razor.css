@@ -1,79 +1,78 @@
-.page {
+.site-header {
     position: relative;
-    display: flex;
-    flex-direction: column;
+    z-index: 4;
+    color: #142e29;
+    background: #f7f4ed;
+    border-bottom: 1px solid #dad8cc;
 }
 
-main {
-    flex: 1;
-}
-
-.sidebar {
-    background-image: linear-gradient(180deg, rgb(5, 39, 103) 0%, #3a0647 70%);
-}
-
-.top-row {
-    background-color: #f7f7f7;
-    border-bottom: 1px solid #d6d5d5;
-    justify-content: flex-end;
-    height: 3.5rem;
+.site-header-inner {
     display: flex;
     align-items: center;
+    min-height: 76px;
+    max-width: 1440px;
+    margin: auto;
+    padding: 0 clamp(1.15rem, 5.8vw, 6rem);
+    gap: clamp(1.7rem, 5vw, 5rem);
 }
 
-    .top-row ::deep a, .top-row ::deep .btn-link {
-        white-space: nowrap;
-        margin-left: 1.5rem;
-        text-decoration: none;
-    }
-
-    .top-row ::deep a:hover, .top-row ::deep .btn-link:hover {
-        text-decoration: underline;
-    }
-
-    .top-row ::deep a:first-child {
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-@media (max-width: 640.98px) {
-    .top-row {
-        justify-content: space-between;
-    }
-
-    .top-row ::deep a, .top-row ::deep .btn-link {
-        margin-left: 0;
-    }
+.site-brand {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    gap: .6rem;
+    min-height: 44px;
+    color: #142e29;
+    text-decoration: none;
+    font-family: var(--home-display);
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -.034em;
 }
 
-@media (min-width: 641px) {
-    .page {
-        flex-direction: row;
-    }
+/* green arch with three cream strokes */
+.site-brand-symbol {
+    position: relative;
+    width: 23px;
+    height: 26px;
+    overflow: hidden;
+    border-radius: 12px 12px 2px 2px;
+    background: #1b4737;
+}
 
-    .sidebar {
-        width: 250px;
-        height: 100vh;
-        position: sticky;
-        top: 0;
-    }
+.site-brand-symbol::before, .site-brand-symbol::after, .site-brand-symbol span {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    width: 3px;
+    background: #f7f4ed;
+    border-radius: 3px 3px 0 0;
+}
 
-    .top-row {
-        position: sticky;
-        top: 0;
-        z-index: 1;
-    }
+.site-brand-symbol::before { left: 5px; height: 12px; }
+.site-brand-symbol span { left: 10px; height: 17px; }
+.site-brand-symbol::after { left: 15px; height: 21px; }
 
-    .top-row.auth ::deep a:first-child {
-        flex: 1;
-        text-align: right;
-        width: 0;
-    }
+.site-skip {
+    position: fixed;
+    left: 1rem;
+    top: .5rem;
+    z-index: 9;
+    padding: .6rem 1rem;
+    background: #fff;
+    color: #142e29;
+    transform: translateY(-170%);
+}
 
-    .top-row, article {
-        padding-left: 2rem !important;
-        padding-right: 1.5rem !important;
-    }
+.site-skip:focus { transform: none; }
+
+main:focus { outline: none; }
+
+.content {
+    max-width: 1440px;
+    margin-inline: auto;
+    padding: 1.1rem clamp(1.15rem, 5.8vw, 6rem) 3rem;
 }
 
 #blazor-error-ui {
@@ -96,3 +95,8 @@ main {
         right: 0.75rem;
         top: 0.5rem;
     }
+
+@media (max-width: 700px) {
+    .site-header-inner { min-height: 62px; justify-content: space-between; }
+    .site-brand { font-size: 1.74rem; }
+}
