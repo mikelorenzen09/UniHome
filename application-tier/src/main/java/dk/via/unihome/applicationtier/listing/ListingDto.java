@@ -1,12 +1,8 @@
 package dk.via.unihome.applicationtier.listing;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
+import java.util.List;
 
-@Getter
-@AllArgsConstructor
-public class ListingDto {
-    private final String id;
-    private final String name;
-    private final String description;
+// JSON returned by the listing endpoints. Amounts are in DKK.
+public record ListingDto(int id, int landlordId, String type, String title, String description,
+                         String street, String postalCode, String city, List<UnitDto> units) {
 }

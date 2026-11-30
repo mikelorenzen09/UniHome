@@ -1,6 +1,8 @@
 package dk.via.unihome.datatier.model;
 
+import java.util.List;
 
-
-public record ListingRecord(String id, String name, String description) {
+// Plain data passed between the service and the gRPC layer, so the gRPC layer never sees JPA entities
+public record ListingRecord(int id, int landlordId, String type, String title, String description,
+                            String street, String postalCode, String city, List<UnitRecord> units) {
 }

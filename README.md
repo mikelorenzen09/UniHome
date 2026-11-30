@@ -53,11 +53,24 @@ Each tier needs the one below it, so start them bottom-up.
 
 | Method | URL | Body | Response |
 | --- | --- | --- | --- |
-| `GET` | `/api/listings` | - | `200` + list of listings |
+| `GET` | `/api/listings` | - | `200` + list of published listings |
 | `GET` | `/api/listings/{id}` | - | `200` + listing, or `404` if the ID does not exist |
-| `POST` | `/api/listings` | `{ "name": "...", "description": "..." }` | `201` + created listing, or `400` if name/description is missing |
+| `POST` | `/api/listings` | create-listing JSON (below) | `201` + created listing; `400` + every field to correct; `403` if the account is not a landlord; `503` if the save could not be confirmed |
 
-A listing in JSON: `{ "id": "<uuid>", "name": "...", "description": "..." }` (camelCase).
+FR06 create-listing JSON (camelCase, amounts in DKK, dates `YYYY-MM-DD`, end date exclusive). Blazor fills `landlordId` from the login cookie:
+
+```json
+{ "landlordId": 1, "type": "BUILDING", "title": "...", "description": "...",
+  "street": "...", "postalCode": "8700", "city": "Horsens", "country": "Denmark",
+  "units": [ { "name": "2-room apartment", "sizeM2": 45, "furnished": true, "numberOfRooms": 2,
+               "monthlyRent": 6500, "fixedUtilities": 450, "deposit": 13000,
+               "quantity": 3, "apartmentNumbers": ["1", "2", "3"],
+               "periods": [ { "startDate": "2027-01-01", "endDate": "2027-12-31" } ] } ] }
+```
+
+A unit is one **apartment type**: `quantity` identical apartments (rented whole) that share the details and rental periods, told apart by `apartmentNumbers`. A standalone `APARTMENT` is one unit with quantity 1 and at most one (optional) number; a `BUILDING` has one or more apartment types.
+
+Rules (application tier): `APARTMENT` has exactly one unit, `BUILDING` at least one; number of rooms 1-100; for a building, `quantity` 1-100 and exactly that many apartment numbers, each 1-20 characters without commas and unique in the building; rent > 0, utilities and deposit >= 0 (max 2 decimals); each unit needs at least one period, starting today or later, ending after its start, not overlapping; Danish postal code (1000-9999) and country Denmark. A `400` body looks like `{ "message": "...", "errors": [ { "field": "units[0].apartmentNumbers", "message": "..." } ] }`. Responses add `monthlyTotal` (rent + fixed utilities, per apartment) per unit.
 
 ### gRPC (data tier, called by the application tier)
 
@@ -65,19 +78,19 @@ Defined in `UniHome.proto`, service `ListingService`:
 
 | RPC | Request | Response |
 | --- | --- | --- |
-| `CreateListing` | `CreateListingRequest { name, description }` | `Listing` |
+| `CreateListing` | `CreateListingRequest { landlord_id, Listing listing }` | `Listing`, or `PERMISSION_DENIED` if the account is not a landlord |
 | `GetListings` | `GetListingsRequest {}` | `GetListingsResponse { repeated Listing listings }` |
 | `GetListing` | `GetListingRequest { id }` | `Listing`, or status `NOT_FOUND` |
 
-IDs are UUID strings.
+A `Listing` holds `repeated Unit units`, and each `Unit` holds `quantity`, `repeated string apartment_numbers` and `repeated RentalPeriod periods`, matching the `unihome_eer.listing`, `unit` and `rental_period` tables (`unit.apartment_numbers` stores the numbers as `'1, 2, 3'`). IDs are integers, amounts are whole øre (`int64`, 3500.00 DKK = 350000), dates are `"YYYY-MM-DD"` strings. The data tier saves a listing with all its units and periods in one save call.
 
 ## Testing by hand
 
 - **REST**: Postman against `http://localhost:8080/api/listings` (application tier and data tier must run).
 - **gRPC**: BloomRPC or Postman (gRPC request) against `localhost:9090`, importing `data-tier/src/main/proto/UniHome.proto` (only the data tier must run).
-- **Database**: `SELECT * FROM listing;` in `psql`.
+- **Database**: `SELECT * FROM unihome_eer.listing;` in `psql`.
 
-Note: the data-tier tests (`ListingServiceTest`) use the real `uni_home` database, so each run adds a "Test room" and a "Test flat" row. Remove them before a demo with `DELETE FROM listing WHERE name IN ('Test room', 'Test flat');`.
+Note: the data-tier tests (`ListingServiceTest`) use the real database and the example accounts from `unihome-eer.sql`, so each run adds "Test apartment", "Test building" and "Test flat" listings for `landlord@example.test`.
 
 ## Rules
 

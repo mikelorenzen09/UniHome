@@ -1,58 +1,114 @@
 package dk.via.unihome.datatier.service;
 
 import dk.via.unihome.datatier.model.ListingRecord;
+import dk.via.unihome.datatier.model.RentalPeriodRecord;
+import dk.via.unihome.datatier.model.UnitRecord;
+import dk.via.unihome.datatier.repository.AccountRepository;
+import dk.via.unihome.datatier.repository.ListingRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import java.time.LocalDate;
 import java.util.List;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+// Uses the example accounts and listings from database/unihome-eer.sql
 @SpringBootTest(properties = "spring.grpc.server.port=0")
 class ListingServiceTest {
 
   @Autowired
   private ListingService listingService;
 
-  @Test
-  void createdListingCanBeFoundById() {
-    ListingRecord created = listingService.createListing("Test room", "Created by ListingServiceTest");
+  @Autowired
+  private AccountRepository accountRepository;
 
-    ListingRecord found = listingService.getListingById(created.id());
+  @Autowired
+  private ListingRepository listingRepository;
+
+  private int accountId(String email) {
+    return accountRepository.findByEmailIgnoreCase(email).orElseThrow().getId();
+  }
+
+  private static UnitRecord unit(String name, long rentOre, List<String> numbers, LocalDate start, LocalDate end) {
+    return new UnitRecord(0, name, 20, true, 2, rentOre, 40000, rentOre, Math.max(1, numbers.size()), numbers,
+        List.of(new RentalPeriodRecord(0, start, end)));
+  }
+
+  private static ListingRecord draft(String type, String title, List<UnitRecord> units) {
+    return new ListingRecord(0, 0, type, title, "Created by ListingServiceTest",
+        "Testvej 1", "8700", "Horsens", units);
+  }
+
+  @Test
+  void createdApartmentCanBeFoundById() {
+    var start = LocalDate.now().plusMonths(1);
+    var created = listingService.createListing(accountId("landlord@example.test"),
+        draft("APARTMENT", "Test apartment", List.of(unit("Entire apartment", 650050, List.of(), start, start.plusYears(1)))));
+
+    var found = listingService.getListingById(created.id());
 
     assertNotNull(found);
-    assertEquals(created.id(), found.id());
-    assertEquals("Test room", found.name());
-    assertEquals("Created by ListingServiceTest", found.description());
-    assertDoesNotThrow(() -> UUID.fromString(created.id()));
+    assertEquals("Test apartment", found.title());
+    assertEquals("APARTMENT", found.type());
+    assertEquals(1, found.units().size());
+    assertEquals(650050, found.units().get(0).monthlyRentOre(), "6500.50 DKK survives the round trip");
+    assertEquals(start, found.units().get(0).periods().get(0).startDate());
+  }
+
+  @Test
+  void createdBuildingKeepsApartmentTypesWithQuantityAndNumbers() {
+    var start = LocalDate.now().plusMonths(2);
+    var created = listingService.createListing(accountId("landlord@example.test"),
+        draft("BUILDING", "Test building", List.of(
+            unit("2-room apartment", 650000, List.of("1", "2", "3"), start, start.plusMonths(6)),
+            unit("Ground floor", 600000, List.of("st. tv"), start.plusMonths(1), start.plusYears(1)))));
+
+    var found = listingService.getListingById(created.id());
+
+    assertEquals(2, found.units().size());
+    assertEquals(3, found.units().get(0).quantity());
+    assertEquals(List.of("1", "2", "3"), found.units().get(0).apartmentNumbers());
+    assertEquals(List.of("st. tv"), found.units().get(1).apartmentNumbers());
+    assertEquals(start.plusMonths(1), found.units().get(1).periods().get(0).startDate());
   }
 
   @Test
   void createdListingAppearsInAllListings() {
-    ListingRecord created = listingService.createListing("Test flat", "Should be in the list");
+    var start = LocalDate.now().plusMonths(1);
+    var created = listingService.createListing(accountId("landlord@example.test"),
+        draft("APARTMENT", "Test flat", List.of(unit("Entire apartment", 500000, List.of(), start, start.plusYears(1)))));
 
-    List<ListingRecord> all = listingService.getListings();
-
-    assertTrue(all.stream().anyMatch(listing -> listing.id().equals(created.id())));
+    assertTrue(listingService.getListings().stream().anyMatch(listing -> listing.id() == created.id()));
   }
 
   @Test
-  void testDataFromSqlScriptIsThere() {
-    ListingRecord found = listingService.getListingById("00000000-0000-0000-0000-000000000001");
+  void tenantCannotCreateListingAndNothingIsSaved() {
+    long before = listingRepository.count();
+    var start = LocalDate.now().plusMonths(1);
+    var draft = draft("APARTMENT", "Should not exist",
+        List.of(unit("Entire apartment", 500000, List.of(), start, start.plusYears(1))));
 
-    assertNotNull(found);
-    assertEquals("Room near campus", found.name());
+    assertThrows(NotALandlordException.class,
+        () -> listingService.createListing(accountId("tenant@example.test"), draft));
+    assertThrows(NotALandlordException.class,
+        () -> listingService.createListing(-1, draft));
+    assertEquals(before, listingRepository.count());
+  }
+
+  @Test
+  void exampleBuildingFromSqlScriptIsThere() {
+    var building = listingService.getListings().stream()
+        .filter(listing -> listing.title().equals("Example Student Building"))
+        .findFirst().orElseThrow();
+
+    assertEquals("BUILDING", building.type());
+    assertEquals(2, building.units().size());
   }
 
   @Test
   void unknownIdReturnsNull() {
-    assertNull(listingService.getListingById(UUID.randomUUID().toString()));
-  }
-
-  @Test
-  void invalidIdReturnsNull() {
-    assertNull(listingService.getListingById("abc"));
+    assertNull(listingService.getListingById(-1));
   }
 }

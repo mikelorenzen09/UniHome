@@ -9,8 +9,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.net.URI;
 import java.util.List;
 
 @RestController
@@ -21,19 +22,27 @@ public class ListingController {
     private final ListingService listingService;
 
     @PostMapping
-    public ResponseEntity<ListingDto> createListing(
-            @RequestBody CreateListingDto request
-    ) {
-        if (request.getName() == null || request.getName().isBlank()
-                || request.getDescription() == null || request.getDescription().isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "name and description are required"
-            );
-        }
+    public ResponseEntity<?> createListing(@RequestBody CreateListingDto request) {
+        try {
+            ListingDto created = listingService.createListing(request);
 
-        ListingDto created = listingService.createListing(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+            // build location URI for the new listing, e.g. /api/listings/8
+            URI location = ServletUriComponentsBuilder
+                    .fromCurrentRequest()
+                    .path("/{id}")
+                    .buildAndExpand(created.id())
+                    .toUri();
+            return ResponseEntity.created(location).body(created);
+        } catch (InvalidListingException e) {
+            return ResponseEntity.badRequest()
+                    .body(new ErrorResponseDto("Some details must be corrected.", e.getErrors()));
+        } catch (NotALandlordException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponseDto("Only landlords can publish listings.", List.of()));
+        } catch (SaveNotConfirmedException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(new ErrorResponseDto("The listing could not be confirmed as saved.", List.of()));
+        }
     }
 
     @GetMapping
@@ -42,7 +51,7 @@ public class ListingController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ListingDto> getListing(@PathVariable String id) {
+    public ResponseEntity<ListingDto> getListing(@PathVariable int id) {
         return listingService.getListing(id)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());

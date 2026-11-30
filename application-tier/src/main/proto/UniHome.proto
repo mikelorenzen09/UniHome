@@ -9,15 +9,49 @@ service ListingService {
   rpc GetListing(GetListingRequest) returns (Listing);
 }
 
-message Listing {
-  string id = 1;
+enum ListingType {
+  LISTING_TYPE_UNSPECIFIED = 0;
+  APARTMENT = 1;   // exactly one unit with quantity 1
+  BUILDING = 2;    // one or more apartment types, each rented as whole apartments
+}
+
+message RentalPeriod {
+  int32 id = 1;              // 0 when creating
+  string start_date = 2;     // "YYYY-MM-DD"
+  string end_date = 3;       // "YYYY-MM-DD", after start_date
+}
+
+// One apartment type: "quantity" identical apartments sharing the same details and periods
+message Unit {
+  int32 id = 1;              // 0 when creating
   string name = 2;
-  string description = 3;
+  int32 size_m2 = 3;
+  bool furnished = 4;
+  int32 number_of_rooms = 5;
+  int64 monthly_rent_ore = 6;        // amounts in øre: 3500.00 DKK = 350000
+  int64 fixed_utilities_ore = 7;
+  int64 deposit_ore = 8;
+  repeated RentalPeriod periods = 9;
+  int32 quantity = 10;                       // how many identical apartments
+  repeated string apartment_numbers = 11;    // one per apartment, e.g. "1", "2", "st. tv"
+}
+
+message Listing {
+  int32 id = 1;              // 0 when creating
+  int32 landlord_id = 2;
+  ListingType type = 3;
+  string title = 4;
+  string description = 5;
+  reserved 6;                // was english_description (removed)
+  string street = 7;
+  string postal_code = 8;
+  string city = 9;
+  repeated Unit units = 10;
 }
 
 message CreateListingRequest {
-  string name = 1;
-  string description = 2;
+  int32 landlord_id = 1;     // the signed-in landlord
+  Listing listing = 2;       // ids are ignored; the database assigns them
 }
 
 message GetListingsRequest {}
@@ -27,7 +61,7 @@ message GetListingsResponse {
 }
 
 message GetListingRequest {
-  string id = 1;
+  int32 id = 1;
 }
 
 service AccountService {

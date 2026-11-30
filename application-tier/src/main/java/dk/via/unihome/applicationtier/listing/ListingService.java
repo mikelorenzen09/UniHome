@@ -1,32 +1,14 @@
 package dk.via.unihome.applicationtier.listing;
 
-import dk.via.unihome.applicationtier.client.ListingClient;
-import dk.via.unihome.generated.Listing;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
 import java.util.List;
 import java.util.Optional;
 
-@Service
-@RequiredArgsConstructor
-public class ListingService {
+public interface ListingService {
 
-    private final ListingClient listingClient;
+    // Throws InvalidListingException (ALT*1), NotALandlordException (ALT*2) or SaveNotConfirmedException (ALT*3)
+    ListingDto createListing(CreateListingDto dto);
 
-    public ListingDto createListing(CreateListingDto dto) {
-        return toDto(listingClient.createListing(dto.getName(), dto.getDescription()));
-    }
+    List<ListingDto> getListings();
 
-    public List<ListingDto> getListings() {
-        return listingClient.getListings().stream().map(ListingService::toDto).toList();
-    }
-
-    public Optional<ListingDto> getListing(String id) {
-        return listingClient.getListing(id).map(ListingService::toDto);
-    }
-
-    private static ListingDto toDto(Listing listing) {
-        return new ListingDto(listing.getId(), listing.getName(), listing.getDescription());
-    }
+    Optional<ListingDto> getListing(int id);
 }
