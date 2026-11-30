@@ -16,6 +16,13 @@
     </main>
 </div>
 
+@* Chat icon (bottom right), only for signed-in users. Interactive so new messages appear live. *@
+<AuthorizeView>
+    <Authorized>
+        <ChatWidget @rendermode="new InteractiveServerRenderMode(prerender: false)" />
+    </Authorized>
+</AuthorizeView>
+
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
     <a href="." class="reload">Reload</a>

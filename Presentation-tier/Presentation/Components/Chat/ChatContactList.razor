@@ -1,0 +1,34 @@
+@using Presentation.Models
+
+<header class="chat-header">Messages</header>
+<div class="chat-body">
+    @if (Error is not null)
+    {
+        <p class="chat-note">@Error</p>
+    }
+    else if (Contacts.Count == 0)
+    {
+        <p class="chat-note">No contacts yet. You can message people you share a lease with.</p>
+    }
+    @foreach (var contact in Contacts)
+    {
+        <button type="button" class="chat-contact" @onclick="() => OnSelect.InvokeAsync(contact)">
+            <span class="chat-name">@contact.FirstName @contact.LastName</span>
+            @if (contact.UnreadCount > 0)
+            {
+                <span class="chat-count">@contact.UnreadCount</span>
+            }
+            <small>@contact.UnitName · @contact.ListingTitle</small>
+            @if (contact.LastMessage is not null)
+            {
+                <small class="chat-preview">@contact.LastMessage</small>
+            }
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ChatContact> Contacts { get; set; } = [];
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback<ChatContact> OnSelect { get; set; }
+}
