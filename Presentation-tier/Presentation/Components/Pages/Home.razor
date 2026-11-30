@@ -1,7 +1,110 @@
-﻿@page "/"
+@page "/"
+@attribute [StreamRendering]
+@using System.Globalization
+@using Presentation.Models
+@using Presentation.Services
+@inject ListingService ListingService
 
-<PageTitle>Home</PageTitle>
+<PageTitle>UniHome · Student housing in Denmark</PageTitle>
 
-<h1>Hello, world!</h1>
+<div class="home-landing">
+    <section class="home-hero" aria-labelledby="home-title">
+        <img class="home-hero-photo" src="/images/editorial/courtyard-evening.jpg" alt=""
+             srcset="/images/editorial/courtyard-evening-small.jpg 768w, /images/editorial/courtyard-evening.jpg 1600w"
+             sizes="100vw" width="1600" height="682" fetchpriority="high"/>
+        <div class="home-inner hero-inner">
+            <div class="hero-copy">
+                <h1 id="home-title">Student housing <em>in Denmark.</em></h1>
+                <p>Find a room or apartment for your studies. Compare rental periods, deposits and the full monthly cost.</p>
+                <form class="hero-search" action="/listings" method="get" role="search" aria-label="Search homes by city">
+                    <label class="hero-search-field" for="home-city">
+                        <span class="map-pin" aria-hidden="true"></span>
+                        <span class="hero-city-label">City</span>
+                        <input id="home-city" type="search" name="city" list="home-cities" placeholder="e.g. Aarhus" autocomplete="off" enterkeyhint="search"/>
+                    </label>
+                    <button type="submit">Find homes <span class="home-arrow" aria-hidden="true"></span></button>
+                </form>
+                <datalist id="home-cities">
+                    @foreach (var city in cities)
+                    {
+                        <option value="@city"></option>
+                    }
+                </datalist>
+            </div>
+        </div>
+    </section>
 
-Welcome to your new app.
+    <section class="home-inner home-listings" aria-labelledby="home-listings-title">
+        <div class="home-section-heading">
+            <h2 id="home-listings-title">Rooms &amp; apartments</h2>
+            <a class="home-view-link" href="listings">View all homes <span class="home-arrow" aria-hidden="true"></span></a>
+        </div>
+
+        @if (errorMessage != null)
+        {
+            <p class="home-state" role="status">@errorMessage</p>
+        }
+        else if (homes == null)
+        {
+            <p class="home-state" role="status">Loading homes…</p>
+        }
+        else if (homes.Count == 0)
+        {
+            <p class="home-state">There are no published homes yet.</p>
+        }
+        else
+        {
+            <div class="home-grid">
+                @foreach (var home in homes)
+                {
+                    <article class="home-property" @key="home.Id">
+                        <a class="home-property-link" href="listings">
+                            @* picture placeholder until listings have photos *@
+                            <div class="home-photo-placeholder" aria-hidden="true"><span></span></div>
+                            <div class="home-property-copy">
+                                <p class="home-location">@home.City <span aria-hidden="true">/</span> @TypeLabel(home)</p>
+                                <h3>@home.Title</h3>
+                            </div>
+                        </a>
+                        @if (home.Units.Count > 0)
+                        {
+                            <p class="home-monthly">@(home.Units.Count > 1 ? "From " : "")<strong>@LowestMonthlyTotal(home) DKK</strong> per month, including utilities</p>
+                        }
+                    </article>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    private static readonly CultureInfo DisplayNumbers = CultureInfo.GetCultureInfo("en-GB");
+
+    private List<Listing>? homes;
+    private List<string> cities = [];
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var listings = await ListingService.GetListingsAsync();
+            homes = listings.Take(3).ToList();
+            cities = listings.Select(l => l.City)
+                .Where(city => !string.IsNullOrWhiteSpace(city))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "We couldn’t load the current homes. Check that the application tier is running.";
+        }
+    }
+
+    private static string TypeLabel(Listing listing) => listing.Type == "BUILDING" ? "Building" : "Apartment";
+
+    // the cheapest monthly total (rent + utilities) of the listing's units
+    private static string LowestMonthlyTotal(Listing listing) =>
+        listing.Units.Min(u => u.MonthlyTotal).ToString("#,0.##", DisplayNumbers);
+}
