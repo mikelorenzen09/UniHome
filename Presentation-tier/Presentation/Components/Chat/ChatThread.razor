@@ -1,0 +1,52 @@
+@using Presentation.Models
+
+<header class="chat-header">
+    <button type="button" class="chat-back" @onclick="OnBack" aria-label="Back">←</button>
+    @Contact.FirstName @Contact.LastName
+</header>
+<div class="chat-body chat-thread">
+    @* Rendered newest-first in a column-reverse container, so the view starts at the latest message. *@
+    @foreach (var message in Enumerable.Reverse(Messages))
+    {
+        <div class="chat-bubble @(message.SenderId == CurrentUserId ? "mine" : "theirs")"><span class="chat-text">@message.Content</span><time>@message.SentAt.ToLocalTime().ToString("dd/MM HH:mm")</time></div>
+    }
+    @if (IsLoading)
+    {
+        <p class="chat-note">Loading…</p>
+    }
+    else if (Messages.Count == 0 && Error is null)
+    {
+        <p class="chat-note">No messages yet. Say hello!</p>
+    }
+</div>
+@if (Error is not null)
+{
+    <p class="chat-note">@Error</p>
+}
+<form class="chat-input" @onsubmit="SubmitAsync">
+    <input @bind="draft" @bind:event="oninput" maxlength="2000" placeholder="Write a message…" aria-label="Message" />
+    <button type="submit" disabled="@(IsSending || string.IsNullOrWhiteSpace(draft))">Send</button>
+</form>
+
+@code {
+    [Parameter, EditorRequired] public ChatContact Contact { get; set; } = default!;
+    [Parameter] public IReadOnlyList<ChatMessage> Messages { get; set; } = [];
+    [Parameter] public int CurrentUserId { get; set; }
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public bool IsSending { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    // Returns true when the message was stored; otherwise the text is put back in the box.
+    [Parameter, EditorRequired] public Func<string, Task<bool>> Send { get; set; } = default!;
+
+    private string draft = "";
+
+    private async Task SubmitAsync()
+    {
+        var text = draft;
+        if (string.IsNullOrWhiteSpace(text) || IsSending) return;
+        draft = "";
+        if (!await Send(text)) draft = text;
+    }
+}
