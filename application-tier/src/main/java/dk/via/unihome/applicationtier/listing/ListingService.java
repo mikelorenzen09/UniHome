@@ -11,4 +11,10 @@ public interface ListingService {
     List<ListingDto> getListings();
 
     Optional<ListingDto> getListing(int id);
+
+    boolean saveListing(int tenantId, int listingId);
+
+    void unsaveListing(int tenantId, int listingId);
+
+    List<ListingDto> getSavedListings(int tenantId);
 }

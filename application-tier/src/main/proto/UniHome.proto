@@ -7,6 +7,9 @@ service ListingService {
   rpc CreateListing(CreateListingRequest) returns (Listing);
   rpc GetListings(GetListingsRequest) returns (GetListingsResponse);
   rpc GetListing(GetListingRequest) returns (Listing);
+  rpc SaveListing(SavedListingRequest) returns (SavedListingResponse);
+  rpc UnsaveListing(SavedListingRequest) returns (SavedListingResponse);
+  rpc GetSavedListings(GetSavedListingsRequest) returns (GetListingsResponse);
 }
 
 enum ListingType {
@@ -62,6 +65,17 @@ message GetListingsResponse {
 
 message GetListingRequest {
   int32 id = 1;
+}
+
+message SavedListingRequest {
+  int32 tenant_id = 1;
+  int32 listing_id = 2;
+}
+
+message SavedListingResponse {}
+
+message GetSavedListingsRequest {
+  int32 tenant_id = 1;
 }
 
 service AccountService {

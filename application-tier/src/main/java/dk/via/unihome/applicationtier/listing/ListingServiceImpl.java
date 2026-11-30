@@ -51,6 +51,33 @@ public class ListingServiceImpl implements ListingService {
         return listingClient.getListing(id).map(ListingServiceImpl::toDto);
     }
 
+    @Override
+    public boolean saveListing(int tenantId, int listingId) {
+        try {
+            listingClient.saveListing(tenantId, listingId);
+            return true;
+        } catch (StatusRuntimeException e) {
+            if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotATenantException();
+            if (e.getStatus().getCode() == Status.Code.NOT_FOUND) return false;
+            throw e;
+        }
+    }
+
+    @Override
+    public void unsaveListing(int tenantId, int listingId) {
+        listingClient.unsaveListing(tenantId, listingId);
+    }
+
+    @Override
+    public List<ListingDto> getSavedListings(int tenantId) {
+        try {
+            return listingClient.getSavedListings(tenantId).stream().map(ListingServiceImpl::toDto).toList();
+        } catch (StatusRuntimeException e) {
+            if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotATenantException();
+            throw e;
+        }
+    }
+
     private static Listing toProto(CreateListingDto dto) {
         var listing = Listing.newBuilder()
                 .setType(ListingType.valueOf(dto.type()))

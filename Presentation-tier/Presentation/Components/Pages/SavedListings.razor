@@ -1,0 +1,57 @@
+@page "/saved-listings"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "TENANT")]
+@rendermode InteractiveServer
+@using Presentation.Models
+@using Presentation.Services
+@inject SavedListingService SavedListingService
+
+<PageTitle>Saved listings</PageTitle>
+
+<h1>Saved listings</h1>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
+else if (listings == null)
+{
+    <p>
+        <em>Loading...</em>
+    </p>
+}
+else if (listings.Count == 0)
+{
+    <p>No saved listings found</p>
+}
+else
+{
+    <ListingTable Listings="listings">
+        <Action>
+            <SaveListingButton ListingId="context.Id" Title="@context.Title" Saved="true"
+                               SavedChanged="saved => Removed(context, saved)"/>
+        </Action>
+    </ListingTable>
+}
+
+@code {
+    private List<Listing>? listings;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            listings = await SavedListingService.GetSavedListingsAsync();
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "Cannot load saved listings, see if application tier is running";
+        }
+    }
+
+    // unsaving removes the row straight away
+    private void Removed(Listing listing, bool saved)
+    {
+        if (!saved) listings?.Remove(listing);
+    }
+}
