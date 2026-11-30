@@ -38,7 +38,8 @@ main > .content:has(> .home-landing) { max-width: none; padding: 0; }
 .home-view-link, .home-view-link:hover { display: inline-flex; gap: .7rem; align-items: center; min-height: 44px; font-size: .94rem; color: var(--home-ink); font-weight: 650; text-underline-offset: .27rem; }
 
 .home-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1rem, 2.3vw, 2.3rem); }
-.home-property { min-width: 0; }
+.home-property { position: relative; min-width: 0; }
+.home-save { position: absolute; top: .65rem; right: .65rem; }
 .home-property-link, .home-property-link:hover { display: block; color: var(--home-ink); text-decoration: none; }
 .home-property-copy { padding-top: .95rem; }
 

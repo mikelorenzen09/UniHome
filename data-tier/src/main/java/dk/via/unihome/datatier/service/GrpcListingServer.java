@@ -7,10 +7,13 @@ import dk.via.unihome.generated.CreateListingRequest;
 import dk.via.unihome.generated.GetListingRequest;
 import dk.via.unihome.generated.GetListingsRequest;
 import dk.via.unihome.generated.GetListingsResponse;
+import dk.via.unihome.generated.GetSavedListingsRequest;
 import dk.via.unihome.generated.Listing;
 import dk.via.unihome.generated.ListingServiceGrpc;
 import dk.via.unihome.generated.ListingType;
 import dk.via.unihome.generated.RentalPeriod;
+import dk.via.unihome.generated.SavedListingRequest;
+import dk.via.unihome.generated.SavedListingResponse;
 import dk.via.unihome.generated.Unit;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
@@ -21,6 +24,7 @@ import org.springframework.grpc.server.service.GrpcService;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 
 @GrpcService
 public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase {
@@ -75,6 +79,53 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
     }
     responseObserver.onNext(ListingMapper.toProto(listing));
     LOG.info("Listing [{}] retrieved", listing.id());
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void saveListing(SavedListingRequest request, StreamObserver<SavedListingResponse> responseObserver) {
+    boolean saved;
+    try {
+      saved = listingService.saveListing(request.getTenantId(), request.getListingId());
+    } catch (NotATenantException e) {
+      responseObserver.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    }
+    if (!saved) {
+      responseObserver.onError(
+          Status.NOT_FOUND
+              .withDescription("Listing with id [%d] not found".formatted(request.getListingId()))
+              .asRuntimeException());
+      return;
+    }
+    responseObserver.onNext(SavedListingResponse.getDefaultInstance());
+    LOG.info("Listing [{}] saved by tenant [{}]", request.getListingId(), request.getTenantId());
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void unsaveListing(SavedListingRequest request, StreamObserver<SavedListingResponse> responseObserver) {
+    listingService.unsaveListing(request.getTenantId(), request.getListingId());
+    responseObserver.onNext(SavedListingResponse.getDefaultInstance());
+    LOG.info("Listing [{}] unsaved by tenant [{}]", request.getListingId(), request.getTenantId());
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void getSavedListings(GetSavedListingsRequest request, StreamObserver<GetListingsResponse> responseObserver) {
+    List<ListingRecord> listings;
+    try {
+      listings = listingService.getSavedListings(request.getTenantId());
+    } catch (NotATenantException e) {
+      responseObserver.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    }
+    var response = GetListingsResponse.newBuilder();
+    for (var listing : listings) {
+      response.addListings(ListingMapper.toProto(listing));
+    }
+    responseObserver.onNext(response.build());
+    LOG.info("{} saved listing(s) retrieved for tenant [{}]", listings.size(), request.getTenantId());
     responseObserver.onCompleted();
   }
 

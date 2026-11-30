@@ -43,6 +43,28 @@ public class ListingClient
     return response.getListingsList();
   }
 
+  // Throws StatusRuntimeException: PERMISSION_DENIED if the account isn't a tenant, NOT_FOUND for an unknown listing
+  public void saveListing(int tenantId, int listingId)
+  {
+    SavedListingRequest request = SavedListingRequest.newBuilder()
+        .setTenantId(tenantId).setListingId(listingId).build();
+    withTimeout().saveListing(request);
+  }
+
+  public void unsaveListing(int tenantId, int listingId)
+  {
+    SavedListingRequest request = SavedListingRequest.newBuilder()
+        .setTenantId(tenantId).setListingId(listingId).build();
+    withTimeout().unsaveListing(request);
+  }
+
+  // Throws StatusRuntimeException: PERMISSION_DENIED if the account isn't a tenant
+  public List<Listing> getSavedListings(int tenantId)
+  {
+    GetSavedListingsRequest request = GetSavedListingsRequest.newBuilder().setTenantId(tenantId).build();
+    return withTimeout().getSavedListings(request).getListingsList();
+  }
+
   public Optional<Listing> getListing(int id)
   {
     GetListingRequest request = GetListingRequest.newBuilder().setId(id)

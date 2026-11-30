@@ -11,6 +11,9 @@
             <AuthorizeView Roles="LANDLORD">
                 <NavLink href="listings/create">Create listing</NavLink>
             </AuthorizeView>
+            <AuthorizeView Roles="TENANT">
+                <NavLink href="saved-listings">Saved listings</NavLink>
+            </AuthorizeView>
         </div>
         <div class="account-links">
             <AuthorizeView>

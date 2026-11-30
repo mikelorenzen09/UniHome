@@ -4,14 +4,19 @@ import dk.via.unihome.datatier.model.ListingEntity;
 import dk.via.unihome.datatier.model.ListingRecord;
 import dk.via.unihome.datatier.model.RentalPeriodEntity;
 import dk.via.unihome.datatier.model.RentalPeriodRecord;
+import dk.via.unihome.datatier.model.SavedListingEntity;
 import dk.via.unihome.datatier.model.UnitEntity;
 import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.datatier.repository.AccountRepository;
 import dk.via.unihome.datatier.repository.ListingRepository;
+import dk.via.unihome.datatier.repository.SavedListingRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -22,10 +27,13 @@ public class ListingService {
 
   private final ListingRepository listingRepository;
   private final AccountRepository accountRepository;
+  private final SavedListingRepository savedListingRepository;
 
-  public ListingService(ListingRepository listingRepository, AccountRepository accountRepository) {
+  public ListingService(ListingRepository listingRepository, AccountRepository accountRepository,
+                        SavedListingRepository savedListingRepository) {
     this.listingRepository = listingRepository;
     this.accountRepository = accountRepository;
+    this.savedListingRepository = savedListingRepository;
   }
 
   public ListingRecord createListing(int landlordId, ListingRecord draft) {
@@ -81,6 +89,42 @@ public class ListingService {
     return listingRepository.findByIdAndStatus(id, PUBLISHED)
         .map(ListingService::toRecord)
         .orElse(null);
+  }
+
+  public boolean saveListing(int tenantId, int listingId) {
+    requireTenant(tenantId);
+    if (getListingById(listingId) == null) return false;
+    if (savedListingRepository.existsByTenantIdAndListingIdAndUnitIdIsNull(tenantId, listingId)) return true;
+    try {
+      savedListingRepository.saveAndFlush(new SavedListingEntity(tenantId, listingId));
+    } catch (DataIntegrityViolationException e) {
+      // A second click saved it a moment earlier: the unique index refused the duplicate, which is fine
+    }
+    return true;
+  }
+
+  @Transactional
+  public void unsaveListing(int tenantId, int listingId) {
+    savedListingRepository.deleteByTenantIdAndListingIdAndUnitIdIsNull(tenantId, listingId);
+  }
+
+  public List<ListingRecord> getSavedListings(int tenantId) {
+    requireTenant(tenantId);
+    var listingIds = savedListingRepository.findByTenantIdAndUnitIdIsNullOrderByIdDesc(tenantId).stream()
+        .map(SavedListingEntity::getListingId)
+        .toList();
+    return listingRepository.findAllById(listingIds).stream()
+        .filter(listing -> PUBLISHED.equals(listing.getStatus()))
+        // newest first
+        .sorted(Comparator.comparingInt(listing -> listingIds.indexOf(listing.getId())))
+        .map(ListingService::toRecord)
+        .toList();
+  }
+
+  private void requireTenant(int accountId) {
+    accountRepository.findById(accountId)
+        .filter(account -> "TENANT".equals(account.getRole()))
+        .orElseThrow(() -> new NotATenantException(accountId));
   }
 
   // Convert entities to plain records, so the gRPC layer never sees JPA entities.

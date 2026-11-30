@@ -4,6 +4,7 @@
 @using Presentation.Models
 @using Presentation.Services
 @inject ListingService ListingService
+@inject SavedListingService SavedListings
 
 <PageTitle>UniHome · Student housing in Denmark</PageTitle>
 
@@ -66,6 +67,10 @@
                                 <h3>@home.Title</h3>
                             </div>
                         </a>
+                        <div class="home-save">
+                            <SaveListingButton @rendermode="InteractiveServer" ListingId="home.Id" Title="@home.Title"
+                                               Saved="savedIds.Contains(home.Id)" IconOnly="true"/>
+                        </div>
                         @if (home.Units.Count > 0)
                         {
                             <p class="home-monthly">@(home.Units.Count > 1 ? "From " : "")<strong>@LowestMonthlyTotal(home) DKK</strong> per month, including utilities</p>
@@ -82,6 +87,7 @@
 
     private List<Listing>? homes;
     private List<string> cities = [];
+    private List<int> savedIds = [];
     private string? errorMessage;
 
     protected override async Task OnInitializedAsync()
@@ -89,6 +95,7 @@
         try
         {
             var listings = await ListingService.GetListingsAsync();
+            savedIds = await SavedListings.GetSavedIdsAsync();
             homes = listings.Take(3).ToList();
             cities = listings.Select(l => l.City)
                 .Where(city => !string.IsNullOrWhiteSpace(city))

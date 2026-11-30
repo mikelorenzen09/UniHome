@@ -56,6 +56,11 @@ Each tier needs the one below it, so start them bottom-up.
 | `GET` | `/api/listings` | - | `200` + list of published listings |
 | `GET` | `/api/listings/{id}` | - | `200` + listing, or `404` if the ID does not exist |
 | `POST` | `/api/listings` | create-listing JSON (below) | `201` + created listing; `400` + every field to correct; `403` if the account is not a landlord; `503` if the save could not be confirmed |
+| `GET` | `/api/saved-listings` | - | `200` + the tenant's saved published listings, newest save first; `403` if the account is not a tenant |
+| `PUT` | `/api/saved-listings/{listingId}` | - | `204` (also when already saved); `403` if the account is not a tenant; `404` if the listing does not exist |
+| `DELETE` | `/api/saved-listings/{listingId}` | - | `204` (also when not saved) |
+
+The saved-listings endpoints identify the caller by the `X-User-Id` header, which Blazor sets from the login cookie (same as the chat API).
 
 FR06 create-listing JSON (camelCase, amounts in DKK, dates `YYYY-MM-DD`, end date exclusive). Blazor fills `landlordId` from the login cookie:
 
@@ -81,6 +86,9 @@ Defined in `UniHome.proto`, service `ListingService`:
 | `CreateListing` | `CreateListingRequest { landlord_id, Listing listing }` | `Listing`, or `PERMISSION_DENIED` if the account is not a landlord |
 | `GetListings` | `GetListingsRequest {}` | `GetListingsResponse { repeated Listing listings }` |
 | `GetListing` | `GetListingRequest { id }` | `Listing`, or status `NOT_FOUND` |
+| `SaveListing` | `SavedListingRequest { tenant_id, listing_id }` | `SavedListingResponse {}`, `PERMISSION_DENIED` if not a tenant, or `NOT_FOUND` |
+| `UnsaveListing` | `SavedListingRequest { tenant_id, listing_id }` | `SavedListingResponse {}` |
+| `GetSavedListings` | `GetSavedListingsRequest { tenant_id }` | `GetListingsResponse`, or `PERMISSION_DENIED` if not a tenant |
 
 A `Listing` holds `repeated Unit units`, and each `Unit` holds `quantity`, `repeated string apartment_numbers` and `repeated RentalPeriod periods`, matching the `unihome_eer.listing`, `unit` and `rental_period` tables (`unit.apartment_numbers` stores the numbers as `'1, 2, 3'`). IDs are integers, amounts are whole øre (`int64`, 3500.00 DKK = 350000), dates are `"YYYY-MM-DD"` strings. The data tier saves a listing with all its units and periods in one save call.
 
