@@ -1,0 +1,124 @@
+package dk.via.unihome.applicationtier.listing;
+
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ListingValidatorTest {
+
+  private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
+  private final ListingValidator validator = new ListingValidator();
+
+  // An apartment type with one apartment per number (at least one apartment)
+  private static CreateUnitDto apartments(String name, String rent, List<String> numbers, CreateRentalPeriodDto... periods) {
+    return new CreateUnitDto(name, 45, true, 2, new BigDecimal(rent), new BigDecimal("400"), new BigDecimal("3500"),
+        Math.max(1, numbers.size()), numbers, List.of(periods));
+  }
+
+  private static CreateListingDto listing(String type, String postalCode, String country, List<CreateUnitDto> units) {
+    return new CreateListingDto(1, type, "Nordhavn House", "Apartments near campus", "Examplevej 1", postalCode,
+        "Horsens", country, units);
+  }
+
+  private static List<String> fields(List<FieldErrorDto> errors) {
+    return errors.stream().map(FieldErrorDto::field).toList();
+  }
+
+  private static CreateRentalPeriodDto period(String start, String end) {
+    return new CreateRentalPeriodDto(start, end);
+  }
+
+  @Test
+  void validBuildingHasNoErrors() {
+    var errors = validator.validate(listing("BUILDING", "8700", "Denmark", List.of(
+        apartments("2-room apartment", "6500", List.of("1", "2", "3"),
+            period("2026-12-01", "2027-06-01"), period("2027-06-01", "2027-12-01")),
+        apartments("Ground floor", "6200.50", List.of("st. tv"), period("2027-01-01", "2028-01-01")))), TODAY);
+
+    assertEquals(List.of(), errors);
+  }
+
+  @Test
+  void reportsEveryProblemAtOnce() {
+    var bad = new CreateListingDto(1, "APARTMENT", " ", "Desc", "Street", "87", "Horsens", "Sweden",
+        List.of(apartments("Flat", "0", List.of(), period("2026-11-01", "2026-10-01"))));
+
+    var fields = fields(validator.validate(bad, TODAY));
+
+    assertTrue(fields.containsAll(List.of("title", "postalCode", "country", "units[0].monthlyRent",
+        "units[0].periods[0].startDate", "units[0].periods[0].endDate")), fields.toString());
+  }
+
+  @Test
+  void apartmentMustHaveExactlyOneUnit() {
+    var errors = validator.validate(listing("APARTMENT", "8700", "DK", List.of(
+        apartments("A", "5000", List.of(), period("2027-01-01", "2028-01-01")),
+        apartments("B", "5000", List.of(), period("2027-01-01", "2028-01-01")))), TODAY);
+
+    assertEquals(List.of("units"), fields(errors));
+  }
+
+  @Test
+  void standaloneApartmentIsOneApartment() {
+    var unit = new CreateUnitDto("Flat", 45, true, 2, new BigDecimal("6000"), BigDecimal.ZERO, BigDecimal.ZERO,
+        3, List.of("1", "2", "3"), List.of(period("2027-01-01", "2028-01-01")));
+
+    var fields = fields(validator.validate(listing("APARTMENT", "8700", "Denmark", List.of(unit)), TODAY));
+
+    assertEquals(List.of("units[0].quantity", "units[0].apartmentNumbers"), fields);
+  }
+
+  @Test
+  void apartmentNumbersMustMatchQuantity() {
+    var unit = new CreateUnitDto("2-room", 45, true, 2, new BigDecimal("6000"), BigDecimal.ZERO, BigDecimal.ZERO,
+        4, List.of("1", "2", "3"), List.of(period("2027-01-01", "2028-01-01")));
+
+    var errors = validator.validate(listing("BUILDING", "8700", "Denmark", List.of(unit)), TODAY);
+
+    assertEquals(List.of("units[0].apartmentNumbers"), fields(errors));
+    assertTrue(errors.get(0).message().contains("4 in total"));
+  }
+
+  @Test
+  void apartmentNumbersMustBeUniqueInTheBuilding() {
+    var errors = validator.validate(listing("BUILDING", "8700", "Denmark", List.of(
+        apartments("2-room", "6000", List.of("1", "2"), period("2027-01-01", "2028-01-01")),
+        apartments("3-room", "8000", List.of("3", "2"), period("2027-01-01", "2028-01-01")))), TODAY);
+
+    assertEquals(List.of("units[1].apartmentNumbers"), fields(errors));
+    assertTrue(errors.get(0).message().contains("\"2\" is used twice"));
+  }
+
+  @Test
+  void overlappingPeriodsInSameUnitAreRejected() {
+    var errors = validator.validate(listing("BUILDING", "8700", "Denmark", List.of(
+        apartments("2-room", "6500", List.of("1"), period("2027-01-01", "2027-07-01"), period("2027-06-01", "2027-12-01")))),
+        TODAY);
+
+    assertEquals(List.of("units[0].periods[1]"), fields(errors));
+  }
+
+  @Test
+  void eachUnitNeedsRoomsAPeriodAndValidAmounts() {
+    var unit = new CreateUnitDto("2-room", 0, false, null, new BigDecimal("3500.555"), new BigDecimal("-1"), null,
+        1, List.of("1"), List.of());
+
+    var fields = fields(validator.validate(listing("BUILDING", "8700", "Denmark", List.of(unit)), TODAY));
+
+    assertEquals(List.of("units[0].sizeM2", "units[0].numberOfRooms", "units[0].monthlyRent",
+        "units[0].fixedUtilities", "units[0].deposit", "units[0].periods"), fields);
+  }
+
+  @Test
+  void missingLandlordAndTypeAreReported() {
+    var dto = new CreateListingDto(null, "HOUSE", "T", "D", "S", "8700", "Horsens", "Denmark", List.of());
+
+    var fields = fields(validator.validate(dto, TODAY));
+
+    assertTrue(fields.containsAll(List.of("landlordId", "type")), fields.toString());
+  }
+}

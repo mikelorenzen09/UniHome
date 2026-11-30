@@ -1,5 +1,6 @@
 @page "/listings"
 @attribute [StreamRendering]
+@using System.Globalization
 @using Presentation.Models
 @using Presentation.Services
 @inject ListingService ListingService
@@ -27,23 +28,34 @@ else
     <table class="table">
         <thead>
         <tr>
-            <th>Name</th>
-            <th>Description</th>
+            <th>Title</th>
+            <th>Type</th>
+            <th>City</th>
+            <th>Apartments</th>
+            <th class="text-end">From (per month)</th>
+            <th>Available from</th>
         </tr>
         </thead>
         <tbody>
         @foreach (var listing in listings)
         {
             <tr>
-                <td>@listing.Name</td>
-                <td>@listing.Description</td>
+                <td>@listing.Title</td>
+                <td>@(listing.Type == "BUILDING" ? "Building" : "Apartment")</td>
+                <td>@listing.City</td>
+                <td>@listing.Units.Sum(u => u.Quantity)</td>
+                <td class="text-end">@FromPrice(listing)</td>
+                <td>@AvailableFrom(listing)</td>
             </tr>
         }
         </tbody>
     </table>
+    <p class="form-text">Prices include fixed monthly utilities.</p>
 }
 
 @code {
+    private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
+
     private List<Listing>? listings;
     private string? errorMessage;
 
@@ -59,4 +71,13 @@ else
         }
     }
 
+    // the cheapest monthly total (rent + utilities) of the listing's units
+    private static string FromPrice(Listing listing) =>
+        listing.Units.Count == 0 ? "–" : listing.Units.Min(u => u.MonthlyTotal).ToString("N2", Danish) + " kr.";
+
+    private static string AvailableFrom(Listing listing)
+    {
+        var first = listing.Units.SelectMany(u => u.Periods).Select(p => p.StartDate).Order().FirstOrDefault();
+        return first ?? "–";
+    }
 }

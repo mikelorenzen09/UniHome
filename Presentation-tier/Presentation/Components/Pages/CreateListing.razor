@@ -1,70 +1,444 @@
 @page "/listings/create"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "LANDLORD")]
 @rendermode InteractiveServer
+@using System.Globalization
+@using System.Security.Claims
 @using Presentation.Models
 @using Presentation.Services
 @inject ListingService ListingService
-@inject NavigationManager Navigation
 
 <PageTitle>Create listing</PageTitle>
 
-<h1>Create listing</h1>
+@* FR06 Create a Listing: edit -> review -> publish. Cancel at any point publishes nothing (ALT*0). *@
 
-@if (errorMessage != null)
+@if (step == Step.Published && published != null)
 {
-    <div class="alert alert-danger" role="alert">@errorMessage</div>
+    var count = published.Units.Sum(u => u.Quantity);
+    <h1>Listing published</h1>
+    <div class="alert alert-success" role="status">
+        <strong>@published.Title</strong> is published with @count @(count == 1 ? "apartment" : "apartments").
+    </div>
+    <a href="listings" class="btn btn-primary">Go to listings</a>
+    <button type="button" class="btn btn-link" @onclick="StartOver">Create another listing</button>
+    return;
 }
 
-<EditForm Model="listing" OnSubmit="SaveAsync" FormName="create-listing" class="col-md-8 col-lg-6">
+<h1>@(step == Step.Review ? "Review your listing" : "Create listing")</h1>
 
-    <div class="mb-3">
-        <label for="name" class="form-label">Name</label>
-        <InputText id="name" class="form-control" @bind-Value="listing.Name"/>
+@if (notConfirmed)
+{
+    <div class="alert alert-warning" role="alert">
+        We could not confirm that your listing was saved. Please <a href="listings">check your listings</a> before trying again.
     </div>
-
-    <div class="mb-3">
-        <label for="description" class="form-label">Description</label>
-        <InputTextArea id="description" class="form-control" rows="4" @bind-Value="listing.Description"/>
+}
+@if (refusedMessage != null)
+{
+    <div class="alert alert-danger" role="alert">@refusedMessage</div>
+}
+@if (errors.Count > 0)
+{
+    <div class="alert alert-danger" role="alert">
+        <p class="mb-1">Please correct the following:</p>
+        <ul class="mb-0">
+            @foreach (var error in errors)
+            {
+                <li>@Describe(error.Field)@error.Message</li>
+            }
+        </ul>
     </div>
+}
 
-    <button type="submit" class="btn btn-primary" disabled="@saving">
-        @(saving ? "Saving..." : "Create")
-    </button>
-    <a href="listings" class="btn btn-link">Cancel</a>
-</EditForm>
+@if (step == Step.Edit)
+{
+    <EditForm Model="listing" OnSubmit="GoToReview" FormName="create-listing" class="col-lg-9">
+        <fieldset class="border rounded p-3 mb-3">
+            <legend class="float-none w-auto px-2 fs-5">Property</legend>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label for="type" class="form-label">Property type</label>
+                    <InputSelect id="type" class="form-select" @bind-Value="listing.Type">
+                        <option value="APARTMENT">Standalone apartment</option>
+                        <option value="BUILDING">Building with apartments</option>
+                    </InputSelect>
+                    @FieldMessage("type")
+                </div>
+                <div class="col-md-6">
+                    <label for="title" class="form-label">Listing title</label>
+                    <InputText id="title" class="form-control" maxlength="255" @bind-Value="listing.Title"/>
+                    @FieldMessage("title")
+                </div>
+                <div class="col-md-6">
+                    <label for="street" class="form-label">Street address</label>
+                    <InputText id="street" class="form-control" maxlength="255" @bind-Value="listing.Street"/>
+                    @FieldMessage("street")
+                </div>
+                <div class="col-md-2">
+                    <label for="postalCode" class="form-label">Postal code</label>
+                    <InputText id="postalCode" class="form-control" maxlength="4" inputmode="numeric" @bind-Value="listing.PostalCode"/>
+                    @FieldMessage("postalCode")
+                </div>
+                <div class="col-md-4">
+                    <label for="city" class="form-label">City</label>
+                    <InputText id="city" class="form-control" maxlength="255" @bind-Value="listing.City"/>
+                    @FieldMessage("city")
+                </div>
+                <div class="col-md-6">
+                    <label for="country" class="form-label">Country</label>
+                    <input id="country" class="form-control" value="Denmark" readonly/>
+                    <div class="form-text">UniHome only supports properties in Denmark.</div>
+                    @FieldMessage("country")
+                </div>
+                <div class="col-12">
+                    <label for="description" class="form-label">Description</label>
+                    <InputTextArea id="description" class="form-control" rows="4" maxlength="5000" @bind-Value="listing.Description"/>
+                    @FieldMessage("description")
+                </div>
+            </div>
+            @FieldMessage("units")
+        </fieldset>
+
+        @foreach (var (unit, u) in VisibleUnits().Select((unit, index) => (unit, index)))
+        {
+            var unitPath = $"units[{u}]";
+            <fieldset class="border rounded p-3 mb-3" @key="unit">
+                <legend class="float-none w-auto px-2 fs-5">@UnitLabel(u)</legend>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="@($"name{u}")">@(IsBuilding ? "Name of this apartment type" : "Name")</label>
+                        <InputText id="@($"name{u}")" class="form-control" maxlength="255" placeholder="@(IsBuilding ? "2-room apartment" : "Entire apartment")" @bind-Value="unit.Name"/>
+                        @FieldMessage(unitPath + ".name")
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="@($"size{u}")">Size (m²)</label>
+                        <InputNumber id="@($"size{u}")" class="form-control" min="1" @bind-Value="unit.SizeM2"/>
+                        @FieldMessage(unitPath + ".sizeM2")
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="@($"rooms{u}")">Number of rooms</label>
+                        <InputNumber id="@($"rooms{u}")" class="form-control" min="1" @bind-Value="unit.NumberOfRooms"/>
+                        @FieldMessage(unitPath + ".numberOfRooms")
+                    </div>
+
+                    @if (IsBuilding)
+                    {
+                        <div class="col-md-4">
+                            <label class="form-label" for="@($"quantity{u}")">How many apartments like this</label>
+                            <InputNumber id="@($"quantity{u}")" class="form-control" min="1" @bind-Value="unit.Quantity"/>
+                            @FieldMessage(unitPath + ".quantity")
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label" for="@($"numbers{u}")">Apartment numbers</label>
+                            <div class="input-group">
+                                <InputText id="@($"numbers{u}")" class="form-control" placeholder="1, 2, 3" @bind-Value="unit.ApartmentNumbersText"/>
+                                <button type="button" class="btn btn-outline-secondary" @onclick="() => FillNumbers(unit)">Number them</button>
+                            </div>
+                            <div class="form-text">One number per apartment, separated by commas, e.g. "1, 2, 3" or "st. tv, 1. tv".</div>
+                            @FieldMessage(unitPath + ".apartmentNumbers")
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="col-md-6">
+                            <label class="form-label" for="@($"numbers{u}")">Apartment number (optional)</label>
+                            <InputText id="@($"numbers{u}")" class="form-control" maxlength="20" placeholder="st. tv" @bind-Value="unit.ApartmentNumbersText"/>
+                            @FieldMessage(unitPath + ".apartmentNumbers")
+                        </div>
+                    }
+
+                    <div class="col-md-4">
+                        <label class="form-label" for="@($"rent{u}")">Monthly rent (DKK)</label>
+                        <InputNumber id="@($"rent{u}")" class="form-control" min="0" step="0.01" @bind-Value="unit.MonthlyRent"/>
+                        @FieldMessage(unitPath + ".monthlyRent")
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="@($"utilities{u}")">Fixed monthly utilities (DKK)</label>
+                        <InputNumber id="@($"utilities{u}")" class="form-control" min="0" step="0.01" @bind-Value="unit.FixedUtilities"/>
+                        @FieldMessage(unitPath + ".fixedUtilities")
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="@($"deposit{u}")">Deposit (DKK)</label>
+                        <InputNumber id="@($"deposit{u}")" class="form-control" min="0" step="0.01" @bind-Value="unit.Deposit"/>
+                        @FieldMessage(unitPath + ".deposit")
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <InputCheckbox id="@($"furnished{u}")" class="form-check-input" @bind-Value="unit.Furnished"/>
+                            <label class="form-check-label" for="@($"furnished{u}")">Furnished</label>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 class="fs-6 mt-3">Rental periods</h3>
+                @if (IsBuilding)
+                {
+                    <p class="form-text mt-0">These periods apply to every apartment of this type.</p>
+                }
+                @foreach (var (period, p) in unit.Periods.Select((period, index) => (period, index)))
+                {
+                    var periodPath = $"{unitPath}.periods[{p}]";
+                    <div class="row g-3 align-items-end mb-2" @key="period">
+                        <div class="col-md-4">
+                            <label class="form-label" for="@($"start{u}-{p}")">Start date</label>
+                            <InputDate id="@($"start{u}-{p}")" class="form-control" @bind-Value="period.StartDate"/>
+                            @FieldMessage(periodPath + ".startDate")
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="@($"end{u}-{p}")">End date</label>
+                            <InputDate id="@($"end{u}-{p}")" class="form-control" @bind-Value="period.EndDate"/>
+                            @FieldMessage(periodPath + ".endDate")
+                        </div>
+                        <div class="col-md-4">
+                            @if (unit.Periods.Count > 1)
+                            {
+                                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => unit.Periods.Remove(period)">Remove period</button>
+                            }
+                        </div>
+                        <div class="col-12">@FieldMessage(periodPath)</div>
+                    </div>
+                }
+                @FieldMessage(unitPath + ".periods")
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => unit.Periods.Add(new())">Add a rental period</button>
+                @if (IsBuilding && listing.Units.Count > 1)
+                {
+                    <button type="button" class="btn btn-outline-danger btn-sm ms-2" @onclick="() => listing.Units.Remove(unit)">Remove apartment type</button>
+                }
+            </fieldset>
+        }
+
+        @if (IsBuilding)
+        {
+            <button type="button" class="btn btn-outline-secondary mb-3" @onclick="() => listing.Units.Add(new())">Add another apartment type</button>
+        }
+
+        <div>
+            <button type="submit" class="btn btn-primary">Review listing</button>
+            <a href="listings" class="btn btn-link">Cancel</a>
+        </div>
+    </EditForm>
+}
+else if (step == Step.Review)
+{
+    <div class="col-lg-10">
+        <dl class="row">
+            <dt class="col-sm-3">Type</dt><dd class="col-sm-9">@(IsBuilding ? "Building with apartments" : "Standalone apartment")</dd>
+            <dt class="col-sm-3">Title</dt><dd class="col-sm-9">@listing.Title</dd>
+            <dt class="col-sm-3">Address</dt><dd class="col-sm-9">@listing.Street, @listing.PostalCode @listing.City, Denmark</dd>
+            <dt class="col-sm-3">Description</dt><dd class="col-sm-9" style="white-space: pre-line">@listing.Description</dd>
+            @if (IsBuilding)
+            {
+                <dt class="col-sm-3">Apartments</dt><dd class="col-sm-9">@VisibleUnits().Sum(u => u.Quantity ?? 0) in total</dd>
+            }
+        </dl>
+
+        <table class="table">
+            <thead>
+            <tr>
+                <th>Apartment</th>
+                <th>Numbers</th>
+                <th>Rooms</th>
+                <th>Size</th>
+                <th class="text-end">Rent</th>
+                <th class="text-end">Utilities</th>
+                <th class="text-end">Monthly total</th>
+                <th class="text-end">Deposit</th>
+                <th>Rental periods</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var (unit, u) in VisibleUnits().Select((unit, index) => (unit, index)))
+            {
+                var numbers = SplitNumbers(unit.ApartmentNumbersText);
+                <tr>
+                    <td>
+                        @UnitName(unit, u)@(unit.Furnished ? " (furnished)" : "")
+                        @if (IsBuilding)
+                        {
+                            <div class="form-text">× @(unit.Quantity?.ToString() ?? "–")</div>
+                        }
+                    </td>
+                    <td>@(numbers.Count == 0 ? "–" : string.Join(", ", numbers))</td>
+                    <td>@(unit.NumberOfRooms?.ToString() ?? "–")</td>
+                    <td>@(unit.SizeM2 is null ? "–" : $"{unit.SizeM2} m²")</td>
+                    <td class="text-end">@Dkk(unit.MonthlyRent)</td>
+                    <td class="text-end">@Dkk(unit.FixedUtilities)</td>
+                    <td class="text-end"><strong>@Dkk(unit.MonthlyRent + unit.FixedUtilities)</strong></td>
+                    <td class="text-end">@Dkk(unit.Deposit)</td>
+                    <td>
+                        @foreach (var period in unit.Periods)
+                        {
+                            <div>@Date(period.StartDate) – @Date(period.EndDate)</div>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <p class="form-text">The monthly total includes the fixed utilities and is the amount tenants see, per apartment.</p>
+
+        <button type="button" class="btn btn-primary" disabled="@saving" @onclick="PublishAsync">
+            @(saving ? "Publishing..." : "Publish listing")
+        </button>
+        <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="BackToEdit">Back to edit</button>
+        <a href="listings" class="btn btn-link">Cancel</a>
+    </div>
+}
 
 @code {
-    private readonly CreateListingRequest listing = new();
-    private string? errorMessage;
+    private enum Step { Edit, Review, Published }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
+
+    private CreateListingRequest listing = new();
+    private Step step = Step.Edit;
+    private List<FieldError> errors = [];
+    private string? refusedMessage;
+    private bool notConfirmed;
     private bool saving;
+    private Listing? published;
 
-    private async Task SaveAsync()
+    private bool IsBuilding => listing.Type == "BUILDING";
+
+    // a standalone apartment uses only the first unit, even if types were added before switching
+    private IEnumerable<UnitDraft> VisibleUnits() => IsBuilding ? listing.Units : listing.Units.Take(1);
+
+    private void GoToReview()
     {
-        if (string.IsNullOrWhiteSpace(listing.Name) || string.IsNullOrWhiteSpace(listing.Description))
-        {
-            errorMessage = "Name and description are required";
-            return;
-        }
-        if (listing.Name.Length > 120)
-        {
-            errorMessage = "Name can be at most 120 characters";
-            return;
-        }
+        ClearMessages();
+        step = Step.Review;
+    }
 
+    private void BackToEdit()
+    {
+        ClearMessages();
+        step = Step.Edit;
+    }
+
+    private async Task PublishAsync()
+    {
+        ClearMessages();
         saving = true;
-        errorMessage = null;
         try
         {
-            await ListingService.CreateListingAsync(listing);
-            Navigation.NavigateTo("listings");
-        }
-        catch (HttpRequestException)
-        {
-            errorMessage = "Cannot create listing, see if application tier is running";
+            var result = await ListingService.CreateListingAsync(await BuildRequestAsync());
+            switch (result)
+            {
+                case CreateListingResult.Published ok:
+                    published = ok.Listing;
+                    step = Step.Published;
+                    break;
+                case CreateListingResult.Invalid invalid:
+                    // ALT*1: go back to the form and show what must be corrected
+                    errors = invalid.Errors.Count > 0 ? invalid.Errors : [new FieldError("", invalid.Message)];
+                    step = Step.Edit;
+                    break;
+                case CreateListingResult.Refused refused:
+                    refusedMessage = refused.Message; // ALT*2
+                    break;
+                default:
+                    notConfirmed = true; // ALT*3: don't claim it was published
+                    break;
+            }
         }
         finally
         {
             saving = false;
         }
     }
+
+    // the landlord id comes from the login cookie, never from the form
+    private async Task<CreateListingRequest> BuildRequestAsync()
+    {
+        int? landlordId = null;
+        if (AuthenticationState != null)
+        {
+            var user = (await AuthenticationState).User;
+            if (int.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id)) landlordId = id;
+        }
+
+        var units = VisibleUnits().Select((unit, u) => new UnitDraft
+        {
+            Name = UnitName(unit, u),
+            SizeM2 = unit.SizeM2,
+            Furnished = unit.Furnished,
+            NumberOfRooms = unit.NumberOfRooms,
+            MonthlyRent = unit.MonthlyRent,
+            FixedUtilities = unit.FixedUtilities,
+            Deposit = unit.Deposit,
+            Quantity = IsBuilding ? unit.Quantity : 1,
+            ApartmentNumbers = SplitNumbers(unit.ApartmentNumbersText),
+            Periods = unit.Periods
+        }).ToList();
+
+        return new CreateListingRequest
+        {
+            LandlordId = landlordId,
+            Type = listing.Type,
+            Title = listing.Title,
+            Description = listing.Description,
+            Street = listing.Street,
+            PostalCode = listing.PostalCode,
+            City = listing.City,
+            Country = "Denmark",
+            Units = units
+        };
+    }
+
+    // "Number them": fills in the next free numbers, continuing after the highest number used elsewhere
+    private void FillNumbers(UnitDraft unit)
+    {
+        var used = listing.Units.Where(other => other != unit)
+            .SelectMany(other => SplitNumbers(other.ApartmentNumbersText))
+            .Select(n => int.TryParse(n, out var value) ? value : 0)
+            .DefaultIfEmpty(0)
+            .Max();
+        var quantity = Math.Clamp(unit.Quantity ?? 1, 1, 100);
+        unit.ApartmentNumbersText = string.Join(", ", Enumerable.Range(used + 1, quantity));
+    }
+
+    private static List<string> SplitNumbers(string text) =>
+        text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+
+    private void StartOver()
+    {
+        listing = new CreateListingRequest();
+        published = null;
+        ClearMessages();
+        step = Step.Edit;
+    }
+
+    private void ClearMessages()
+    {
+        errors = [];
+        refusedMessage = null;
+        notConfirmed = false;
+    }
+
+    private RenderFragment FieldMessage(string field) => __builder =>
+    {
+        foreach (var error in errors.Where(e => e.Field == field))
+        {
+            <div class="text-danger small mt-1">@error.Message</div>
+        }
+    };
+
+    private string UnitLabel(int index) => IsBuilding ? $"Apartment type {index + 1}" : "Apartment details";
+
+    private string UnitName(UnitDraft unit, int index) =>
+        !string.IsNullOrWhiteSpace(unit.Name) ? unit.Name.Trim() : IsBuilding ? $"Apartment type {index + 1}" : "Entire apartment";
+
+    // "units[1].periods[0].endDate" -> "Apartment type 2, period 1: "
+    private string Describe(string field)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(field, @"^units\[(\d+)\](?:\.periods\[(\d+)\])?");
+        if (!match.Success) return "";
+        var unit = int.Parse(match.Groups[1].Value);
+        var where = IsBuilding ? $"Apartment type {unit + 1}" : "Apartment";
+        return match.Groups[2].Success ? $"{where}, period {int.Parse(match.Groups[2].Value) + 1}: " : $"{where}: ";
+    }
+
+    private static string Dkk(decimal? amount) => amount is null ? "–" : amount.Value.ToString("N2", Danish) + " kr.";
+
+    private static string Date(DateOnly? date) => date?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "–";
 }

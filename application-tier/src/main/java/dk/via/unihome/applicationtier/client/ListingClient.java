@@ -7,11 +7,14 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 // Wraps the generated stub, so the REST layer doesn't have to build request messages.
 @Service
 public class ListingClient
 {
+  // A stuck data tier fails with DEADLINE_EXCEEDED instead of hanging the request
+  private static final long TIMEOUT_SECONDS = 5;
 
   private final ListingServiceGrpc.ListingServiceBlockingStub stub;
 
@@ -20,26 +23,32 @@ public class ListingClient
     this.stub = stub;
   }
 
-  public Listing createListing(String name, String description)
+  private ListingServiceGrpc.ListingServiceBlockingStub withTimeout()
+  {
+    return stub.withDeadlineAfter(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+  }
+
+  // Throws StatusRuntimeException: PERMISSION_DENIED if the account isn't a landlord
+  public Listing createListing(int landlordId, Listing listing)
   {
     CreateListingRequest request = CreateListingRequest.newBuilder()
-        .setName(name).setDescription(description).build();
-    return stub.createListing(request);
+        .setLandlordId(landlordId).setListing(listing).build();
+    return withTimeout().createListing(request);
   }
 
   public List<Listing> getListings()
   {
     GetListingsRequest request = GetListingsRequest.newBuilder().build();
-    GetListingsResponse response = stub.getListings(request);
+    GetListingsResponse response = withTimeout().getListings(request);
     return response.getListingsList();
   }
 
-  public Optional<Listing> getListing(String id)
+  public Optional<Listing> getListing(int id)
   {
     GetListingRequest request = GetListingRequest.newBuilder().setId(id)
         .build();
     try {
-      return Optional.of(stub.getListing(request));
+      return Optional.of(withTimeout().getListing(request));
     } catch (StatusRuntimeException exception) {
       if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
         return Optional.empty();

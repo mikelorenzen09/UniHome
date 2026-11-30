@@ -1,13 +1,9 @@
 package dk.via.unihome.applicationtier.listing;
 
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import java.util.List;
 
-@Getter
-@Setter
-@NoArgsConstructor
-public class CreateListingDto {
-    private String name;
-    private String description;
+// JSON body of POST /api/listings. Amounts are in DKK, dates are "YYYY-MM-DD".
+public record CreateListingDto(Integer landlordId, String type, String title, String description,
+                               String street, String postalCode, String city, String country,
+                               List<CreateUnitDto> units) {
 }

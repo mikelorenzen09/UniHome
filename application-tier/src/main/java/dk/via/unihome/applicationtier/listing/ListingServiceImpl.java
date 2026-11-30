@@ -1,0 +1,110 @@
+package dk.via.unihome.applicationtier.listing;
+
+import dk.via.unihome.applicationtier.client.ListingClient;
+import dk.via.unihome.generated.Listing;
+import dk.via.unihome.generated.ListingType;
+import dk.via.unihome.generated.RentalPeriod;
+import dk.via.unihome.generated.Unit;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+@RequiredArgsConstructor
+public class ListingServiceImpl implements ListingService {
+
+    private static final ZoneId DENMARK = ZoneId.of("Europe/Copenhagen");
+
+    private final ListingClient listingClient;
+    private final ListingValidator validator;
+
+    @Override
+    public ListingDto createListing(CreateListingDto dto) {
+        var errors = validator.validate(dto, LocalDate.now(DENMARK));
+        if (!errors.isEmpty()) throw new InvalidListingException(errors);
+
+        try {
+            return toDto(listingClient.createListing(dto.landlordId(), toProto(dto)));
+        } catch (StatusRuntimeException e) {
+            if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotALandlordException();
+            if (e.getStatus().getCode() == Status.Code.INVALID_ARGUMENT)
+                throw new InvalidListingException(List.of(new FieldErrorDto("", "The listing could not be saved. Check the details.")));
+            // UNAVAILABLE, DEADLINE_EXCEEDED, INTERNAL...: the save may or may not have happened
+            throw new SaveNotConfirmedException(e);
+        }
+    }
+
+    @Override
+    public List<ListingDto> getListings() {
+        return listingClient.getListings().stream().map(ListingServiceImpl::toDto).toList();
+    }
+
+    @Override
+    public Optional<ListingDto> getListing(int id) {
+        return listingClient.getListing(id).map(ListingServiceImpl::toDto);
+    }
+
+    private static Listing toProto(CreateListingDto dto) {
+        var listing = Listing.newBuilder()
+                .setType(ListingType.valueOf(dto.type()))
+                .setTitle(dto.title().strip())
+                .setDescription(dto.description().strip())
+                .setStreet(dto.street().strip())
+                .setPostalCode(dto.postalCode().strip())
+                .setCity(dto.city().strip());
+        var isBuilding = "BUILDING".equals(dto.type());
+        for (var unitDto : dto.units()) {
+            var numbers = unitDto.apartmentNumbers() == null ? List.<String>of() : unitDto.apartmentNumbers();
+            var unit = Unit.newBuilder()
+                    .setName(unitDto.name().strip())
+                    .setSizeM2(unitDto.sizeM2())
+                    .setFurnished(Boolean.TRUE.equals(unitDto.furnished()))
+                    .setNumberOfRooms(unitDto.numberOfRooms() == null ? 0 : unitDto.numberOfRooms())
+                    .setMonthlyRentOre(toOre(unitDto.monthlyRent()))
+                    .setFixedUtilitiesOre(toOre(unitDto.fixedUtilities()))
+                    .setDepositOre(toOre(unitDto.deposit()))
+                    // a standalone apartment is always one apartment
+                    .setQuantity(isBuilding ? unitDto.quantity() : 1)
+                    .addAllApartmentNumbers(numbers.stream().map(String::strip).toList());
+            for (var periodDto : unitDto.periods()) {
+                unit.addPeriods(RentalPeriod.newBuilder()
+                        .setStartDate(periodDto.startDate().strip())
+                        .setEndDate(periodDto.endDate().strip()));
+            }
+            listing.addUnits(unit);
+        }
+        return listing.build();
+    }
+
+    private static ListingDto toDto(Listing listing) {
+        var units = listing.getUnitsList().stream()
+                .map(unit -> new UnitDto(unit.getId(), unit.getName(), unit.getSizeM2(), unit.getFurnished(),
+                        unit.getNumberOfRooms() == 0 ? null : unit.getNumberOfRooms(),
+                        toDkk(unit.getMonthlyRentOre()), toDkk(unit.getFixedUtilitiesOre()), toDkk(unit.getDepositOre()),
+                        toDkk(unit.getMonthlyRentOre() + unit.getFixedUtilitiesOre()),
+                        unit.getQuantity(), unit.getApartmentNumbersList(),
+                        unit.getPeriodsList().stream()
+                                .map(period -> new RentalPeriodDto(period.getId(), period.getStartDate(), period.getEndDate()))
+                                .toList()))
+                .toList();
+        return new ListingDto(listing.getId(), listing.getLandlordId(), listing.getType().name(), listing.getTitle(),
+                listing.getDescription(), listing.getStreet(), listing.getPostalCode(), listing.getCity(), units);
+    }
+
+    // DKK -> øre: 3500.50 -> 350050
+    private static long toOre(BigDecimal dkk) {
+        return dkk.movePointRight(2).longValueExact();
+    }
+
+    // øre -> DKK: 350050 -> 3500.50
+    private static BigDecimal toDkk(long ore) {
+        return BigDecimal.valueOf(ore, 2);
+    }
+}

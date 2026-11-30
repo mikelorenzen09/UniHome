@@ -1,3 +1,13 @@
 namespace Presentation.Models;
 
-public record Listing(string Id, string Name, string Description);
+// a listing as returned by the application tier (amounts in DKK)
+public record Listing(int Id, int LandlordId, string Type, string Title, string Description,
+    string Street, string PostalCode, string City, List<ListingUnit> Units);
+
+// one apartment type: Quantity identical apartments with these ApartmentNumbers.
+// MonthlyTotal = rent + fixed utilities
+public record ListingUnit(int Id, string Name, int SizeM2, bool Furnished, int? NumberOfRooms,
+    decimal MonthlyRent, decimal FixedUtilities, decimal Deposit, decimal MonthlyTotal,
+    int Quantity, List<string> ApartmentNumbers, List<ListingPeriod> Periods);
+
+public record ListingPeriod(int Id, string StartDate, string EndDate);
