@@ -5,6 +5,8 @@ import dk.via.unihome.generated.BuildingAnnouncement;
 import dk.via.unihome.generated.BuildingAnnouncementServiceGrpc;
 import dk.via.unihome.generated.CreateBuildingAnnouncementRequest;
 import dk.via.unihome.generated.GetBuildingAnnouncementsRequest;
+import dk.via.unihome.generated.GetTenantAnnouncementsRequest;
+import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import org.springframework.grpc.client.GrpcChannelFactory;
 import org.springframework.http.HttpStatus;
@@ -36,7 +38,21 @@ public class BuildingAnnouncementController {
             return announcements.withDeadlineAfter(5, TimeUnit.SECONDS).getBuildingAnnouncements(request)
                     .getAnnouncementsList().stream().map(AnnouncementDto::fromProto).toList();
         } catch (StatusRuntimeException e) {
-            throw toHttpException(e);
+            throw toLandlordHttpException(e);
+        }
+    }
+
+    @GetMapping("/tenant-feed")
+    public List<AnnouncementDto> getTenantFeed(@CurrentUser int tenantId) {
+        try {
+            var request = GetTenantAnnouncementsRequest.newBuilder().setTenantId(tenantId).build();
+            return announcements.withDeadlineAfter(5, TimeUnit.SECONDS).getTenantAnnouncements(request)
+                    .getAnnouncementsList().stream().map(AnnouncementDto::fromProto).toList();
+        } catch (StatusRuntimeException e) {
+            if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only tenants can view this feed.");
+            }
+            throw unavailable(e);
         }
     }
 
@@ -58,25 +74,29 @@ public class BuildingAnnouncementController {
             return AnnouncementDto.fromProto(announcements.withDeadlineAfter(5, TimeUnit.SECONDS)
                     .createBuildingAnnouncement(request));
         } catch (StatusRuntimeException e) {
-            throw toHttpException(e);
+            throw toLandlordHttpException(e);
         }
     }
 
-    private static ResponseStatusException toHttpException(StatusRuntimeException exception) {
+    private static ResponseStatusException toLandlordHttpException(StatusRuntimeException exception) {
         return switch (exception.getStatus().getCode()) {
             case PERMISSION_DENIED -> new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Building announcements are only available to the building's landlord.");
             case INVALID_ARGUMENT -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Check the announcement title and message.");
-            default -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Could not reach the announcement feed.", exception);
+            default -> unavailable(exception);
         };
+    }
+
+    private static ResponseStatusException unavailable(StatusRuntimeException exception) {
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Could not reach the announcement feed.", exception);
     }
 
     public record AnnouncementDraft(int listingId, String title, String message) {}
 
-    public record AnnouncementDto(int id, int listingId, String title, String message, String createdAt) {
+    public record AnnouncementDto(int id, int listingId, String title, String message, String createdAt, String buildingTitle) {
         static AnnouncementDto fromProto(BuildingAnnouncement announcement) {
             return new AnnouncementDto(announcement.getId(), announcement.getListingId(), announcement.getTitle(),
-                    announcement.getMessage(), announcement.getCreatedAt());
+                    announcement.getMessage(), announcement.getCreatedAt(), announcement.getBuildingTitle());
         }
     }
 }

@@ -1,0 +1,24 @@
+.tenant-announcements {
+    max-width: 76rem;
+    margin-inline: auto;
+    padding-block: clamp(1.6rem, 3.6vw, 3.25rem) 2rem;
+    color: #142e29;
+    font-family: var(--home-sans);
+}
+
+header { margin-bottom: 1.65rem; }
+header h1 {
+    margin: 0 0 .35rem;
+    font-size: clamp(2rem, 3.2vw, 3rem);
+    font-weight: 750;
+    letter-spacing: -.04em;
+}
+
+header p { margin: 0; color: #475b52; }
+
+.empty-feed {
+    padding: clamp(1rem, 2.2vw, 1.55rem);
+    border: 1px solid #d7ddd4;
+    border-radius: .85rem;
+    background: #fff;
+}

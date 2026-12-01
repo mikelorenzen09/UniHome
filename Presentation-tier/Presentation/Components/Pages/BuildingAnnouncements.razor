@@ -151,17 +151,8 @@
             <div class="announcement-feed">
                 @foreach (var announcement in visibleAnnouncements)
                 {
-                    <article class="notice" @key="announcement.Id">
-                        <div class="notice-icon" aria-hidden="true"><span></span></div>
-                        <div>
-                            <h2>@announcement.Title</h2>
-                            <p class="notice-meta">
-                                <time datetime="@announcement.CreatedAt.ToString("O")">@announcement.CreatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm")</time>
-                                <span>@buildings[announcement.ListingId].Title</span>
-                            </p>
-                            <p class="notice-message">@announcement.Message</p>
-                        </div>
-                    </article>
+                    <AnnouncementCard @key="announcement.Id" Announcement="announcement"
+                                      BuildingTitle="@buildings[announcement.ListingId].Title"/>
                 }
             </div>
         }

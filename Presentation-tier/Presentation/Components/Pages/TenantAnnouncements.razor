@@ -1,0 +1,58 @@
+@page "/tenant-announcements"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "Tenant")]
+@attribute [StreamRendering]
+@using System.Text.Json
+@using Presentation.Models
+@using Presentation.Services
+@inject BuildingAnnouncementService AnnouncementService
+
+<PageTitle>Building announcements</PageTitle>
+
+<section class="tenant-announcements">
+    <header>
+        <h1>Building announcements</h1>
+        <p>Updates from the buildings where you currently rent.</p>
+    </header>
+
+    @if (loadError)
+    {
+        <p class="alert alert-warning" role="alert">
+            Could not load your announcements.
+            <a href="tenant-announcements" class="alert-link" data-enhance-nav="false">Try again</a>
+        </p>
+    }
+    else if (announcements is null)
+    {
+        <p role="status">Loading building announcements…</p>
+    }
+    else if (announcements.Count == 0)
+    {
+        <p class="empty-feed">There are no announcements for your current rental.</p>
+    }
+    else
+    {
+        <div class="d-grid gap-3">
+            @foreach (var announcement in announcements)
+            {
+                <AnnouncementCard @key="announcement.Id" Announcement="announcement" BuildingTitle="@announcement.BuildingTitle"/>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private List<BuildingAnnouncement>? announcements;
+    private bool loadError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            announcements = await AnnouncementService.GetTenantFeedAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            loadError = true;
+        }
+    }
+}

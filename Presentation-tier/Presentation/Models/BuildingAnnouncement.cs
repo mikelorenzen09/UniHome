@@ -2,7 +2,8 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Presentation.Models;
 
-public record BuildingAnnouncement(int Id, int ListingId, string Title, string Message, DateTimeOffset CreatedAt);
+public record BuildingAnnouncement(int Id, int ListingId, string Title, string Message, DateTimeOffset CreatedAt,
+    string? BuildingTitle = null);
 
 public sealed class BuildingAnnouncementDraft
 {
