@@ -1,0 +1,334 @@
+@page "/building-announcements"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "Landlord")]
+@attribute [StreamRendering]
+@rendermode InteractiveServer
+@using System.Net
+@using System.Text.Json
+@using Presentation.Models
+@using Presentation.Services
+@inject ListingService Listings
+@inject BuildingAnnouncementService AnnouncementService
+
+<PageTitle>Building announcements</PageTitle>
+
+<div class="announcements">
+    <header class="announcement-heading">
+        <h1>Building announcements</h1>
+        <p>Share updates with tenants in your buildings.</p>
+    </header>
+
+    @if (loading)
+    {
+        <p role="status">Loading building announcements…</p>
+    }
+    else if (loadError)
+    {
+        <div class="alert alert-warning" role="alert">
+            Could not load your buildings or announcements.
+            <button type="button" class="btn btn-link" @onclick="LoadAsync">Try again</button>
+        </div>
+    }
+    else if (buildings.Count == 0)
+    {
+        <div class="empty-feed">
+            <h2>You don’t own any buildings yet</h2>
+            <p>Create a building listing to start posting announcements.</p>
+            <a class="btn btn-outline-secondary" href="listings/create">Create listing</a>
+        </div>
+    }
+    else
+    {
+        <div class="announcement-toolbar">
+            <label class="visually-hidden" for="building-filter">Filter by building</label>
+            <select id="building-filter" class="form-select" @bind="buildingFilter">
+                <option value="">All my buildings</option>
+                @foreach (var building in buildings.Values)
+                {
+                    <option value="@building.Id">@building.Title — @building.Street</option>
+                }
+            </select>
+
+            <label class="visually-hidden" for="announcement-search">Search announcements</label>
+            <input id="announcement-search" class="form-control" type="search" placeholder="Search announcements…"
+                   @bind="search" @bind:event="oninput"/>
+
+            <label class="visually-hidden" for="announcement-order">Sort announcements</label>
+            <select id="announcement-order" class="form-select" @bind="sortOrder">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+            </select>
+
+            <button type="button" class="btn announcement-primary" @onclick="StartDraft" disabled="@(draft is not null)">
+                <span aria-hidden="true">+</span> Create announcement
+            </button>
+        </div>
+
+        @if (publishMessage is not null)
+        {
+            <p class="alert alert-success" role="status">@publishMessage</p>
+        }
+
+        @if (draft is not null)
+        {
+            <section class="announcement-editor" aria-labelledby="announcement-editor-title">
+                <h2 id="announcement-editor-title">@(preview ? "Preview announcement" : "Create announcement")</h2>
+                <p class="text-body-secondary mb-3">Audience · Current tenants in the selected building</p>
+
+                @if (publishError is not null)
+                {
+                    <p class="alert alert-warning" role="alert">@publishError</p>
+                }
+
+                @if (preview)
+                {
+                    <div class="draft-preview">
+                        <p class="notice-meta">@buildings[draft.ListingId!.Value].Title</p>
+                        <h3>@draft.Title.Trim()</h3>
+                        <p class="notice-message">@draft.Message.Trim()</p>
+                    </div>
+                    <div class="editor-actions">
+                        @if (needsFeedCheck)
+                        {
+                            <button type="button" class="btn btn-outline-secondary" @onclick="CheckFeedAsync" disabled="@saving">
+                                Check the feed
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn announcement-primary" @onclick="PublishAsync" disabled="@saving">
+                                @(saving ? "Publishing…" : "Publish announcement")
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" @onclick="EditDraft" disabled="@saving">
+                                Back to edit
+                            </button>
+                        }
+                        <button type="button" class="btn btn-link" @onclick="CancelDraft" disabled="@saving">Close</button>
+                    </div>
+                }
+                else
+                {
+                    <EditForm Model="draft" OnValidSubmit="PreviewDraft">
+                        <DataAnnotationsValidator/>
+
+                        <div class="mb-3">
+                            <label for="announcement-building" class="form-label">Building</label>
+                            <InputSelect id="announcement-building" class="form-select" @bind-Value="draft.ListingId">
+                                <option value="">Choose one of your buildings</option>
+                                @foreach (var building in buildings.Values)
+                                {
+                                    <option value="@building.Id">@building.Title — @building.Street</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => draft.ListingId"/>
+                        </div>
+                        <div class="mb-3">
+                            <label for="announcement-title" class="form-label">Title</label>
+                            <InputText id="announcement-title" class="form-control" maxlength="255" @bind-Value="draft.Title"/>
+                            <ValidationMessage For="() => draft.Title"/>
+                        </div>
+                        <div class="mb-3">
+                            <label for="announcement-message" class="form-label">Message</label>
+                            <InputTextArea id="announcement-message" class="form-control" rows="5" maxlength="4000"
+                                           @bind-Value="draft.Message"/>
+                            <ValidationMessage For="() => draft.Message"/>
+                        </div>
+                        <div class="editor-actions">
+                            <button type="submit" class="btn announcement-primary">Preview</button>
+                            <button type="button" class="btn btn-link" @onclick="CancelDraft">Cancel</button>
+                        </div>
+                    </EditForm>
+                }
+            </section>
+        }
+
+        var visibleAnnouncements = VisibleAnnouncements().ToList();
+        if (visibleAnnouncements.Count == 0)
+        {
+            <p class="empty-feed">@(announcements.Count == 0 ? "No announcements yet." : "No announcements match these filters.")</p>
+        }
+        else
+        {
+            <div class="announcement-feed">
+                @foreach (var announcement in visibleAnnouncements)
+                {
+                    <article class="notice" @key="announcement.Id">
+                        <div class="notice-icon" aria-hidden="true"><span></span></div>
+                        <div>
+                            <h2>@announcement.Title</h2>
+                            <p class="notice-meta">
+                                <time datetime="@announcement.CreatedAt.ToString("O")">@announcement.CreatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm")</time>
+                                <span>@buildings[announcement.ListingId].Title</span>
+                            </p>
+                            <p class="notice-message">@announcement.Message</p>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private Dictionary<int, Listing> buildings = [];
+    private List<BuildingAnnouncement> announcements = [];
+    private BuildingAnnouncementDraft? draft;
+    private int? buildingFilter;
+    private string search = "";
+    private string sortOrder = "newest";
+    private bool loading;
+    private bool loadError;
+    private bool preview;
+    private bool saving;
+    private bool needsFeedCheck;
+    private string? publishError;
+    private string? publishMessage;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        loadError = false;
+        try
+        {
+            var listingsTask = Listings.GetMyListingsAsync();
+            var announcementsTask = AnnouncementService.GetAnnouncementsAsync();
+            await Task.WhenAll(listingsTask, announcementsTask);
+
+            buildings = (await listingsTask).Where(listing => listing.Type == "BUILDING")
+                .OrderBy(listing => listing.Title).ThenBy(listing => listing.Street)
+                .ToDictionary(listing => listing.Id);
+            announcements = await announcementsTask;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            loadError = true;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private IEnumerable<BuildingAnnouncement> VisibleAnnouncements()
+    {
+        var query = search.Trim();
+        var filtered = announcements.Where(announcement => buildings.ContainsKey(announcement.ListingId)
+            && (buildingFilter is null || announcement.ListingId == buildingFilter)
+            && (announcement.Title.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || announcement.Message.Contains(query, StringComparison.OrdinalIgnoreCase)));
+
+        return sortOrder == "oldest"
+            ? filtered.OrderBy(announcement => announcement.CreatedAt).ThenBy(announcement => announcement.Id)
+            : filtered.OrderByDescending(announcement => announcement.CreatedAt).ThenByDescending(announcement => announcement.Id);
+    }
+
+    private void StartDraft()
+    {
+        draft = new BuildingAnnouncementDraft
+        {
+            ListingId = buildingFilter ?? (buildings.Count == 1 ? buildings.Keys.Single() : null)
+        };
+        publishMessage = null;
+    }
+
+    private void PreviewDraft()
+    {
+        if (draft?.ListingId is not int listingId || !buildings.ContainsKey(listingId))
+        {
+            publishError = "Choose a building you own.";
+            return;
+        }
+
+        publishError = null;
+        preview = true;
+    }
+
+    private void EditDraft()
+    {
+        publishError = null;
+        preview = false;
+    }
+
+    private void CancelDraft()
+    {
+        draft = null;
+        preview = false;
+        needsFeedCheck = false;
+        publishError = null;
+    }
+
+    private async Task PublishAsync()
+    {
+        if (draft is null || saving || needsFeedCheck)
+            return;
+
+        saving = true;
+        publishError = null;
+        try
+        {
+            var published = await AnnouncementService.PublishAsync(draft);
+            announcements.Add(published);
+            ConfirmPublication(published);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden)
+        {
+            publishError = ex.StatusCode == HttpStatusCode.Forbidden
+                ? "You can only publish announcements for buildings you own."
+                : "Check the building, title, and message.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            publishError = "Publication could not be confirmed. Check the feed before retrying.";
+            needsFeedCheck = true;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task CheckFeedAsync()
+    {
+        if (draft is null || saving)
+            return;
+
+        saving = true;
+        try
+        {
+            var current = await AnnouncementService.GetAnnouncementsAsync();
+            var knownIds = announcements.Select(announcement => announcement.Id).ToHashSet();
+            var published = current.FirstOrDefault(announcement => !knownIds.Contains(announcement.Id)
+                && announcement.ListingId == draft.ListingId
+                && announcement.Title == draft.Title.Trim()
+                && announcement.Message == draft.Message.Trim());
+            announcements = current;
+
+            if (published is not null)
+            {
+                ConfirmPublication(published);
+                return;
+            }
+
+            publishError = "The announcement hasn’t appeared in the feed. You can try publishing again.";
+            needsFeedCheck = false;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            publishError = "Could not check the feed. Try again when the service is available.";
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private void ConfirmPublication(BuildingAnnouncement announcement)
+    {
+        buildingFilter = announcement.ListingId;
+        search = "";
+        sortOrder = "newest";
+        publishMessage = "Announcement published.";
+        CancelDraft();
+    }
+}
