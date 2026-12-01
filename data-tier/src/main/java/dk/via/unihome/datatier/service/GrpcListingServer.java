@@ -4,6 +4,7 @@ import dk.via.unihome.datatier.model.ListingRecord;
 import dk.via.unihome.datatier.model.RentalPeriodRecord;
 import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.generated.CreateListingRequest;
+import dk.via.unihome.generated.GetLandlordListingsRequest;
 import dk.via.unihome.generated.GetListingRequest;
 import dk.via.unihome.generated.GetListingsRequest;
 import dk.via.unihome.generated.GetListingsResponse;
@@ -126,6 +127,24 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
     }
     responseObserver.onNext(response.build());
     LOG.info("{} saved listing(s) retrieved for tenant [{}]", listings.size(), request.getTenantId());
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void getLandlordListings(GetLandlordListingsRequest request, StreamObserver<GetListingsResponse> responseObserver) {
+    List<ListingRecord> listings;
+    try {
+      listings = listingService.getLandlordListings(request.getLandlordId());
+    } catch (NotALandlordException e) {
+      responseObserver.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    }
+    var response = GetListingsResponse.newBuilder();
+    for (var listing : listings) {
+      response.addListings(ListingMapper.toProto(listing));
+    }
+    responseObserver.onNext(response.build());
+    LOG.info("{} listing(s) retrieved for landlord [{}]", listings.size(), request.getLandlordId());
     responseObserver.onCompleted();
   }
 

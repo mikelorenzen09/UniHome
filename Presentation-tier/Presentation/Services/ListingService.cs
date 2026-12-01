@@ -4,11 +4,23 @@ using Presentation.Models;
 namespace Presentation.Services;
 
 // calls the application tier REST API
-public class ListingService(HttpClient http)
+public class ListingService(HttpClient http, ICurrentUser currentUser)
 {
     public async Task<List<Listing>> GetListingsAsync()
     {
         return await http.GetFromJsonAsync<List<Listing>>("api/listings") ?? [];
+    }
+
+    // the listings the signed-in landlord has posted; the landlord id comes from the login cookie
+    public async Task<List<Listing>> GetMyListingsAsync()
+    {
+        var landlordId = await currentUser.GetIdAsync()
+                         ?? throw new HttpRequestException("Sign in as a landlord to see your listings.");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/my-listings");
+        request.Headers.Add("X-User-Id", landlordId.ToString());
+        using var response = await http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<List<Listing>>() ?? [];
     }
 
     public async Task<CreateListingResult> CreateListingAsync(CreateListingRequest listing)

@@ -1,0 +1,89 @@
+@using System.Globalization
+@using Presentation.Models
+
+@* One listing with all its information: address, description and every apartment type. *@
+<article class="card mb-4">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+        <h2 class="fs-5 mb-0">@Listing.Title</h2>
+        <span class="text-body-secondary">
+            @(Listing.Type == "BUILDING" ? "Building" : "Standalone apartment") ·
+            @ApartmentCount @(ApartmentCount == 1 ? "apartment" : "apartments")
+        </span>
+    </div>
+    <div class="card-body">
+        <p class="mb-1"><strong>Address:</strong> @Listing.Street, @Listing.PostalCode @Listing.City, Denmark</p>
+        <p style="white-space: pre-line">@Listing.Description</p>
+
+        @if (Listing.Units.Count == 0)
+        {
+            <p class="text-body-secondary mb-0">No published apartments.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead>
+                    <tr>
+                        <th>Apartment</th>
+                        <th>Numbers</th>
+                        <th>Rooms</th>
+                        <th>Size</th>
+                        <th class="text-end">Rent</th>
+                        <th class="text-end">Utilities</th>
+                        <th class="text-end">Monthly total</th>
+                        <th class="text-end">Deposit</th>
+                        <th>Rental periods</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var unit in Listing.Units)
+                    {
+                        <tr @key="unit.Id">
+                            <td>
+                                @unit.Name@(unit.Furnished ? " (furnished)" : "")
+                                @if (unit.Quantity > 1)
+                                {
+                                    <div class="form-text">× @unit.Quantity</div>
+                                }
+                            </td>
+                            <td>@(unit.ApartmentNumbers.Count == 0 ? "–" : string.Join(", ", unit.ApartmentNumbers))</td>
+                            <td>@(unit.NumberOfRooms?.ToString() ?? "–")</td>
+                            <td>@unit.SizeM2 m²</td>
+                            <td class="text-end">@Dkk(unit.MonthlyRent)</td>
+                            <td class="text-end">@Dkk(unit.FixedUtilities)</td>
+                            <td class="text-end"><strong>@Dkk(unit.MonthlyTotal)</strong></td>
+                            <td class="text-end">@Dkk(unit.Deposit)</td>
+                            <td>
+                                @if (unit.Periods.Count == 0)
+                                {
+                                    <span>–</span>
+                                }
+                                @foreach (var period in unit.Periods)
+                                {
+                                    <div>@Date(period.StartDate) – @Date(period.EndDate)</div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</article>
+
+@code {
+    private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
+
+    [Parameter, EditorRequired] public Listing Listing { get; set; } = default!;
+
+    private int ApartmentCount => Listing.Units.Sum(u => u.Quantity);
+
+    private static string Dkk(decimal amount) => amount.ToString("N2", Danish) + " kr.";
+
+    // "2027-02-01" -> "1 Feb 2027"
+    private static string Date(string isoDate) =>
+        DateOnly.TryParse(isoDate, CultureInfo.InvariantCulture, out var date)
+            ? date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)
+            : isoDate;
+}

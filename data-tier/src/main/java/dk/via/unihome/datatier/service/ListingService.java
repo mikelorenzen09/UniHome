@@ -38,12 +38,10 @@ public class ListingService {
 
   public ListingRecord createListing(int landlordId, ListingRecord draft) {
     // Only an existing landlord account may publish (FR06 ALT*2)
-    var landlord = accountRepository.findById(landlordId)
-        .filter(account -> "LANDLORD".equals(account.getRole()))
-        .orElseThrow(() -> new NotALandlordException(landlordId));
+    requireLandlord(landlordId);
 
     var listing = new ListingEntity();
-    listing.setLandlordId(landlord.getId());
+    listing.setLandlordId(landlordId);
     listing.setListingType(draft.type());
     listing.setTitle(draft.title());
     listing.setDescription(draft.description());
@@ -119,6 +117,20 @@ public class ListingService {
         .sorted(Comparator.comparingInt(listing -> listingIds.indexOf(listing.getId())))
         .map(ListingService::toRecord)
         .toList();
+  }
+
+  // The listings the landlord has posted, newest first
+  public List<ListingRecord> getLandlordListings(int landlordId) {
+    requireLandlord(landlordId);
+    return listingRepository.findByLandlordIdOrderByIdDesc(landlordId).stream()
+        .map(ListingService::toRecord)
+        .toList();
+  }
+
+  private void requireLandlord(int accountId) {
+    accountRepository.findById(accountId)
+        .filter(account -> "LANDLORD".equals(account.getRole()))
+        .orElseThrow(() -> new NotALandlordException(accountId));
   }
 
   private void requireTenant(int accountId) {

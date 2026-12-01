@@ -1,0 +1,77 @@
+@page "/my-listings"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "LANDLORD")]
+@attribute [StreamRendering]
+@using System.Security.Claims
+@using Presentation.Models
+@using Presentation.Services
+@inject ListingService ListingService
+
+<PageTitle>My listings</PageTitle>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="mb-1">My listings</h1>
+        @if (landlordName != null)
+        {
+            <p class="text-body-secondary mb-0">Signed in as @landlordName (@landlordEmail)</p>
+        }
+    </div>
+    <a href="listings/create" class="btn btn-primary">Create listing</a>
+</div>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
+else if (listings == null)
+{
+    <p>
+        <em>Loading...</em>
+    </p>
+}
+else if (listings.Count == 0)
+{
+    <p>You haven't published any listings yet.</p>
+}
+else
+{
+    <p>
+        @listings.Count @(listings.Count == 1 ? "listing" : "listings") with
+        @apartmentCount @(apartmentCount == 1 ? "apartment" : "apartments") in total.
+        Prices include fixed monthly utilities.
+    </p>
+    @foreach (var listing in listings)
+    {
+        <ListingDetails @key="listing.Id" Listing="listing"/>
+    }
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private List<Listing>? listings;
+    private string? errorMessage;
+    private string? landlordName;
+    private string? landlordEmail;
+    private int apartmentCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationState != null)
+        {
+            var user = (await AuthenticationState).User;
+            landlordName = user.Identity?.Name;
+            landlordEmail = user.FindFirstValue(ClaimTypes.Email);
+        }
+
+        try
+        {
+            listings = await ListingService.GetMyListingsAsync();
+            apartmentCount = listings.Sum(l => l.Units.Sum(u => u.Quantity));
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "Cannot load your listings, see if application tier is running";
+        }
+    }
+}

@@ -11,4 +11,7 @@ public interface ListingRepository extends JpaRepository<ListingEntity, Integer>
   List<ListingEntity> findByStatusOrderByIdDesc(String status);
 
   Optional<ListingEntity> findByIdAndStatus(Integer id, String status);
+
+  // Everything a landlord has posted, newest first
+  List<ListingEntity> findByLandlordIdOrderByIdDesc(Integer landlordId);
 }

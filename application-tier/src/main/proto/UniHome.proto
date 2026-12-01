@@ -10,6 +10,7 @@ service ListingService {
   rpc SaveListing(SavedListingRequest) returns (SavedListingResponse);
   rpc UnsaveListing(SavedListingRequest) returns (SavedListingResponse);
   rpc GetSavedListings(GetSavedListingsRequest) returns (GetListingsResponse);
+  rpc GetLandlordListings(GetLandlordListingsRequest) returns (GetListingsResponse);
 }
 
 enum ListingType {
@@ -76,6 +77,11 @@ message SavedListingResponse {}
 
 message GetSavedListingsRequest {
   int32 tenant_id = 1;
+}
+
+// The listings a landlord has posted (newest first)
+message GetLandlordListingsRequest {
+  int32 landlord_id = 1;
 }
 
 service AccountService {
