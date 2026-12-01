@@ -5,11 +5,16 @@ package dk.via.unihome.generated;
 
 service BuildingAnnouncementService {
   rpc GetBuildingAnnouncements(GetBuildingAnnouncementsRequest) returns (GetBuildingAnnouncementsResponse);
+  rpc GetTenantAnnouncements(GetTenantAnnouncementsRequest) returns (GetBuildingAnnouncementsResponse);
   rpc CreateBuildingAnnouncement(CreateBuildingAnnouncementRequest) returns (BuildingAnnouncement);
 }
 
 message GetBuildingAnnouncementsRequest {
   int32 landlord_id = 1;
+}
+
+message GetTenantAnnouncementsRequest {
+  int32 tenant_id = 1;
 }
 
 message GetBuildingAnnouncementsResponse {
@@ -29,4 +34,5 @@ message BuildingAnnouncement {
   string title = 3;
   string message = 4;
   string created_at = 5;
+  string building_title = 6;
 }
