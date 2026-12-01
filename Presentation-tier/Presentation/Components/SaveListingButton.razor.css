@@ -35,6 +35,9 @@
 }
 
 .save-listing.icon-only:hover { background: #fffdf7; }
+/* icon-only button widens to fit the "Confirm?" text */
+.save-listing.icon-only.is-confirming { width: auto; padding: 0 .75rem; }
+.save-listing.is-confirming { color: var(--save-red); }
 
 .save-heart {
     width: .95rem;
@@ -50,6 +53,7 @@
 .save-listing:hover .save-heart { stroke: var(--save-red); }
 .save-listing:active .save-heart { transform: scale(.85); }
 .is-saved .save-heart { fill: var(--save-red); stroke: var(--save-red); }
+.save-listing.is-confirming:hover .save-heart { fill: transparent; }
 
 .save-error { color: #a4262c; font-size: .8rem; }
 
