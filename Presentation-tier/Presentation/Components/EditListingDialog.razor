@@ -1,0 +1,607 @@
+@using System.Globalization
+@using Presentation.Models
+@using Presentation.Services
+@inject ListingService ListingService
+
+@* Edit a listing / Delete a listing*@
+
+<div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="edit-listing-title"
+     @onkeydown="CloseOnEscape">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="edit-listing-title">Edit listing: @Listing.Title</h2>
+                <button type="button" class="btn-close" aria-label="Close" disabled="@busy" @onclick="OnClose"></button>
+            </div>
+
+            <EditForm Model="draft" OnSubmit="StartReview" FormName="edit-listing" class="modal-body">
+                @* Who the change applies to. Renting isn't built yet, so the tenant list is a placeholder:
+                   it will list the tenants renting in this listing once leases exist. *@
+                <fieldset class="border rounded p-3 mb-3">
+                    <legend class="float-none w-auto px-2 fs-6 mb-0">Apply changes to</legend>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" id="edit-all-tenants" name="edit-scope" checked/>
+                        <label class="form-check-label" for="edit-all-tenants">All tenants</label>
+                    </div>
+                    <div class="ms-4 mt-2">
+                        <div class="small text-body-secondary mb-1">Tenants renting in this listing</div>
+                        @if (tenants.Count == 0)
+                        {
+                            <p class="small text-body-secondary fst-italic mb-0">
+                                in the future listed tenants will be here
+                            </p>
+                        }
+                        else
+                        {
+                            <ul class="list-unstyled mb-0">
+                                @foreach (var tenant in tenants)
+                                {
+                                    <li class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="@($"edit-tenant{tenant.Id}")" checked disabled/>
+                                        <label class="form-check-label" for="@($"edit-tenant{tenant.Id}")">@tenant.Name</label>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </fieldset>
+
+                @if (notConfirmed)
+                {
+                    <div class="alert alert-warning" role="alert">
+                        We could not confirm that your changes were saved. Close this window and check the listing before trying again.
+                    </div>
+                }
+                @if (refusedMessage != null)
+                {
+                    <div class="alert alert-danger" role="alert">@refusedMessage</div>
+                }
+                @if (errors.Count > 0)
+                {
+                    <div class="alert alert-danger" role="alert">
+                        <p class="mb-1">Please correct the following:</p>
+                        <ul class="mb-0">
+                            @foreach (var error in errors)
+                            {
+                                <li>@Describe(error.Field)@error.Message</li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                <fieldset class="border rounded p-3 mb-3">
+                    <legend class="float-none w-auto px-2 fs-5">Property</legend>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="edit-type" class="form-label">Property type</label>
+                            <input id="edit-type" class="form-control" value="@(IsBuilding ? "Building with apartments" : "Standalone apartment")" disabled/>
+                            <div class="form-text">The property type can't be changed.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="edit-title" class="form-label">Listing title</label>
+                            <InputText id="edit-title" class="form-control" maxlength="255" @bind-Value="draft.Title"/>
+                            @FieldMessage("title")
+                        </div>
+                        <div class="col-md-6">
+                            <label for="edit-street" class="form-label">Street address</label>
+                            <InputText id="edit-street" class="form-control" maxlength="255" @bind-Value="draft.Street"/>
+                            @FieldMessage("street")
+                        </div>
+                        <div class="col-md-2">
+                            <label for="edit-postalCode" class="form-label">Postal code</label>
+                            <InputText id="edit-postalCode" class="form-control" maxlength="4" inputmode="numeric" @bind-Value="draft.PostalCode"/>
+                            @FieldMessage("postalCode")
+                        </div>
+                        <div class="col-md-4">
+                            <label for="edit-city" class="form-label">City</label>
+                            <InputText id="edit-city" class="form-control" maxlength="255" @bind-Value="draft.City"/>
+                            @FieldMessage("city")
+                        </div>
+                        <div class="col-12">
+                            <label for="edit-description" class="form-label">Description</label>
+                            <InputTextArea id="edit-description" class="form-control" rows="4" maxlength="5000" @bind-Value="draft.Description"/>
+                            @FieldMessage("description")
+                        </div>
+                    </div>
+                    @FieldMessage("units")
+                </fieldset>
+
+                @foreach (var (unit, u) in VisibleUnits().Select((unit, index) => (unit, index)))
+                {
+                    var unitPath = $"units[{u}]";
+                    <fieldset class="border rounded p-3 mb-3" @key="unit">
+                        <legend class="float-none w-auto px-2 fs-5">@UnitLabel(u)</legend>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="@($"edit-name{u}")">@(IsBuilding ? "Name of this apartment type" : "Name")</label>
+                                <InputText id="@($"edit-name{u}")" class="form-control" maxlength="255" placeholder="@(IsBuilding ? "2-room apartment" : "Entire apartment")" @bind-Value="unit.Name"/>
+                                @FieldMessage(unitPath + ".name")
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label" for="@($"edit-size{u}")">Size (m²)</label>
+                                <InputNumber id="@($"edit-size{u}")" class="form-control" min="1" @bind-Value="unit.SizeM2"/>
+                                @FieldMessage(unitPath + ".sizeM2")
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label" for="@($"edit-rooms{u}")">Number of rooms</label>
+                                <InputNumber id="@($"edit-rooms{u}")" class="form-control" min="1" @bind-Value="unit.NumberOfRooms"/>
+                                @FieldMessage(unitPath + ".numberOfRooms")
+                            </div>
+
+                            @if (IsBuilding)
+                            {
+                                <div class="col-md-4">
+                                    <label class="form-label" for="@($"edit-quantity{u}")">How many apartments like this</label>
+                                    <InputNumber id="@($"edit-quantity{u}")" class="form-control" min="1" @bind-Value="unit.Quantity"/>
+                                    @FieldMessage(unitPath + ".quantity")
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label" for="@($"edit-numbers{u}")">Apartment numbers</label>
+                                    <div class="input-group">
+                                        <InputText id="@($"edit-numbers{u}")" class="form-control" placeholder="1, 2, 3" @bind-Value="unit.ApartmentNumbersText"/>
+                                        <button type="button" class="btn btn-outline-secondary" @onclick="() => FillNumbers(unit)">Number them</button>
+                                    </div>
+                                    <div class="form-text">One number per apartment, separated by commas, e.g. "1, 2, 3" or "st. tv, 1. tv".</div>
+                                    @FieldMessage(unitPath + ".apartmentNumbers")
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="col-md-6">
+                                    <label class="form-label" for="@($"edit-numbers{u}")">Apartment number (optional)</label>
+                                    <InputText id="@($"edit-numbers{u}")" class="form-control" maxlength="20" placeholder="st. tv" @bind-Value="unit.ApartmentNumbersText"/>
+                                    @FieldMessage(unitPath + ".apartmentNumbers")
+                                </div>
+                            }
+
+                            <div class="col-md-4">
+                                <label class="form-label" for="@($"edit-rent{u}")">Monthly rent (DKK)</label>
+                                <InputNumber id="@($"edit-rent{u}")" class="form-control" min="0" step="0.01" @bind-Value="unit.MonthlyRent"/>
+                                @FieldMessage(unitPath + ".monthlyRent")
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="@($"edit-utilities{u}")">Fixed monthly utilities (DKK)</label>
+                                <InputNumber id="@($"edit-utilities{u}")" class="form-control" min="0" step="0.01" @bind-Value="unit.FixedUtilities"/>
+                                @FieldMessage(unitPath + ".fixedUtilities")
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="@($"edit-deposit{u}")">Deposit (DKK)</label>
+                                <InputNumber id="@($"edit-deposit{u}")" class="form-control" min="0" step="0.01" @bind-Value="unit.Deposit"/>
+                                @FieldMessage(unitPath + ".deposit")
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check">
+                                    <InputCheckbox id="@($"edit-furnished{u}")" class="form-check-input" @bind-Value="unit.Furnished"/>
+                                    <label class="form-check-label" for="@($"edit-furnished{u}")">Furnished</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h3 class="fs-6 mt-3">Rental periods</h3>
+                        @if (IsBuilding)
+                        {
+                            <p class="form-text mt-0">These periods apply to every apartment of this type.</p>
+                        }
+                        @foreach (var (period, p) in unit.Periods.Select((period, index) => (period, index)))
+                        {
+                            var periodPath = $"{unitPath}.periods[{p}]";
+                            <div class="row g-3 align-items-end mb-2" @key="period">
+                                <div class="col-md-4">
+                                    <label class="form-label" for="@($"edit-start{u}-{p}")">Start date</label>
+                                    <InputDate id="@($"edit-start{u}-{p}")" class="form-control" @bind-Value="period.StartDate"/>
+                                    @FieldMessage(periodPath + ".startDate")
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="@($"edit-end{u}-{p}")">End date</label>
+                                    <InputDate id="@($"edit-end{u}-{p}")" class="form-control" @bind-Value="period.EndDate"/>
+                                    @FieldMessage(periodPath + ".endDate")
+                                </div>
+                                <div class="col-md-4">
+                                    @if (unit.Periods.Count > 1)
+                                    {
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => unit.Periods.Remove(period)">Remove period</button>
+                                    }
+                                </div>
+                                <div class="col-12">@FieldMessage(periodPath)</div>
+                            </div>
+                        }
+                        @FieldMessage(unitPath + ".periods")
+                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => unit.Periods.Add(new())">Add a rental period</button>
+                        @if (IsBuilding && draft.Units.Count > 1)
+                        {
+                            <button type="button" class="btn btn-outline-danger btn-sm ms-2" @onclick="() => draft.Units.Remove(unit)">Remove apartment type</button>
+                        }
+                    </fieldset>
+                }
+
+                @if (IsBuilding)
+                {
+                    <button type="button" class="btn btn-outline-secondary mb-3" @onclick="() => draft.Units.Add(new())">Add another apartment type</button>
+                }
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top pt-3">
+                    <button type="button" class="btn btn-outline-danger" disabled="@busy" @onclick="() => confirmingDelete = true">
+                        Delete listing
+                    </button>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-secondary" disabled="@busy" @onclick="OnClose">Cancel</button>
+                        <button type="submit" class="btn btn-primary" disabled="@busy">Review changes</button>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+<div class="modal-backdrop show"></div>
+
+@if (confirmingDelete)
+{
+    @* Second pop-up on top of the edit pop-up *@
+    <div class="modal d-block stacked-modal" tabindex="-1" role="alertdialog" aria-modal="true"
+         aria-labelledby="delete-listing-title" aria-describedby="delete-listing-text">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="delete-listing-title">Delete this listing?</h2>
+                </div>
+                <div class="modal-body" id="delete-listing-text">
+                    <p>
+                        <strong>@Listing.Title</strong> will be removed from My listings and hidden from tenants,
+                        including tenants who saved it. You can't undo this.
+                    </p>
+                    @if (deleteError != null)
+                    {
+                        <div class="alert alert-danger mb-0" role="alert">@deleteError</div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" disabled="@deleting" @onclick="CancelDelete">Cancel</button>
+                    <button type="button" class="btn btn-danger" disabled="@deleting" @onclick="DeleteAsync">
+                        @(deleting ? "Deleting..." : "Delete listing")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-backdrop show stacked-backdrop"></div>
+}
+
+@if (changes != null)
+{
+    @* Review pop-up on top of the edit pop-up: what changes compared with the saved listing *@
+    <div class="modal d-block stacked-modal" tabindex="-1" role="dialog" aria-modal="true"
+         aria-labelledby="review-changes-title" @onkeydown="CloseOnEscape">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="review-changes-title">Review your changes</h2>
+                </div>
+                <div class="modal-body">
+                    @if (notConfirmed)
+                    {
+                        <div class="alert alert-warning" role="alert">
+                            We could not confirm that your changes were saved. Close this window and check the listing before trying again.
+                        </div>
+                    }
+                    @if (refusedMessage != null)
+                    {
+                        <div class="alert alert-danger" role="alert">@refusedMessage</div>
+                    }
+
+                    @if (changes.Count == 0)
+                    {
+                        <p class="mb-0">You haven't changed anything yet.</p>
+                    }
+                    else
+                    {
+                        <p>These changes to <strong>@Listing.Title</strong> apply to <strong>all tenants</strong>.</p>
+                        @foreach (var group in changes)
+                        {
+                            <h3 class="fs-6 mt-3">@group.Heading</h3>
+                            <ul class="list-unstyled mb-0 review-list">
+                                @foreach (var change in group.Changes)
+                                {
+                                    <li>
+                                        <span class="fw-semibold">@change.What</span>
+                                        @if (change.Before != null && change.After != null)
+                                        {
+                                            <span>: <del class="text-body-secondary">@change.Before</del> → <ins>@change.After</ins></span>
+                                        }
+                                        else if (change.After != null)
+                                        {
+                                            <span>: <span class="text-success">@change.After</span></span>
+                                        }
+                                        else if (change.Before != null)
+                                        {
+                                            <span>: <del class="text-danger">@change.Before</del></span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="BackToEdit">Back to edit</button>
+                    <button type="button" class="btn btn-primary" disabled="@(saving || changes.Count == 0)" @onclick="SaveAsync">
+                        @(saving ? "Saving..." : "Save changes")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-backdrop show stacked-backdrop"></div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Listing Listing { get; set; } = default!;
+    [Parameter] public EventCallback<Listing> OnSaved { get; set; }
+    [Parameter] public EventCallback<int> OnDeleted { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    // Placeholder until renting (leases) exists: will hold the tenants renting in this listing
+    private record TenantOption(int Id, string Name);
+    private readonly List<TenantOption> tenants = [];
+
+    private CreateListingRequest draft = new();
+    private List<FieldError> errors = [];
+    private string? refusedMessage;
+    private bool notConfirmed;
+    private bool saving;
+    private bool confirmingDelete;
+    private bool deleting;
+    private string? deleteError;
+    private List<ChangeGroup>? changes; // not null while the review pop-up is open
+
+    // One line in the review: Before only = removed, After only = added, both = changed
+    private record Change(string What, string? Before = null, string? After = null);
+    private record ChangeGroup(string Heading, List<Change> Changes);
+    private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
+
+    private bool busy => saving || deleting;
+    private bool IsBuilding => draft.Type == "BUILDING";
+
+    protected override void OnInitialized() => draft = ListingDrafts.FromListing(Listing);
+
+    // a standalone apartment has exactly one unit
+    private IEnumerable<UnitDraft> VisibleUnits() => IsBuilding ? draft.Units : draft.Units.Take(1);
+
+    private void StartReview()
+    {
+        errors = [];
+        refusedMessage = null;
+        notConfirmed = false;
+        changes = CompareWithSaved(BuildRequest());
+    }
+
+    private void BackToEdit()
+    {
+        refusedMessage = null;
+        notConfirmed = false;
+        changes = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        refusedMessage = null;
+        notConfirmed = false;
+        saving = true;
+        try
+        {
+            switch (await ListingService.UpdateListingAsync(Listing.Id, BuildRequest()))
+            {
+                case CreateListingResult.Published saved:
+                    await OnSaved.InvokeAsync(saved.Listing);
+                    break;
+                case CreateListingResult.Invalid invalid:
+                    // back to the form, which shows what must be corrected
+                    errors = invalid.Errors.Count > 0 ? invalid.Errors : [new FieldError("", invalid.Message)];
+                    changes = null;
+                    break;
+                case CreateListingResult.Refused refused:
+                    refusedMessage = refused.Message;
+                    break;
+                default:
+                    notConfirmed = true; // don't claim it was saved
+                    break;
+            }
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        deleteError = null;
+        deleting = true;
+        try
+        {
+            deleteError = await ListingService.DeleteListingAsync(Listing.Id);
+            if (deleteError == null) await OnDeleted.InvokeAsync(Listing.Id);
+        }
+        finally
+        {
+            deleting = false;
+        }
+    }
+
+    private void CancelDelete()
+    {
+        confirmingDelete = false;
+        deleteError = null;
+    }
+
+    private async Task CloseOnEscape(KeyboardEventArgs e)
+    {
+        if (e.Key != "Escape" || busy) return;
+        if (confirmingDelete) CancelDelete();
+        else if (changes != null) BackToEdit();
+        else await OnClose.InvokeAsync();
+    }
+
+    private CreateListingRequest BuildRequest() => new()
+    {
+        Type = draft.Type,
+        Title = draft.Title,
+        Description = draft.Description,
+        Street = draft.Street,
+        PostalCode = draft.PostalCode,
+        City = draft.City,
+        Country = "Denmark",
+        Units = VisibleUnits().Select((unit, u) => new UnitDraft
+        {
+            Id = unit.Id,
+            Name = UnitName(unit, u),
+            SizeM2 = unit.SizeM2,
+            Furnished = unit.Furnished,
+            NumberOfRooms = unit.NumberOfRooms,
+            MonthlyRent = unit.MonthlyRent,
+            FixedUtilities = unit.FixedUtilities,
+            Deposit = unit.Deposit,
+            Quantity = IsBuilding ? unit.Quantity : 1,
+            ApartmentNumbers = SplitNumbers(unit.ApartmentNumbersText),
+            Periods = unit.Periods
+        }).ToList()
+    };
+
+    // "Number them": fills in the next free numbers, continuing after the highest number used elsewhere
+    private void FillNumbers(UnitDraft unit)
+    {
+        var used = draft.Units.Where(other => other != unit)
+            .SelectMany(other => SplitNumbers(other.ApartmentNumbersText))
+            .Select(n => int.TryParse(n, out var value) ? value : 0)
+            .DefaultIfEmpty(0)
+            .Max();
+        var quantity = Math.Clamp(unit.Quantity ?? 1, 1, 100);
+        unit.ApartmentNumbersText = string.Join(", ", Enumerable.Range(used + 1, quantity));
+    }
+
+    private static List<string> SplitNumbers(string text) =>
+        text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+
+    // Everything the landlord changed compared with the listing as it is saved now
+    private List<ChangeGroup> CompareWithSaved(CreateListingRequest edited)
+    {
+        var groups = new List<ChangeGroup>();
+
+        var property = new List<Change>();
+        CompareText(property, "Title", Listing.Title, edited.Title);
+        CompareText(property, "Street address", Listing.Street, edited.Street);
+        CompareText(property, "Postal code", Listing.PostalCode, edited.PostalCode);
+        CompareText(property, "City", Listing.City, edited.City);
+        if (Listing.Description.Trim() != edited.Description.Trim())
+            property.Add(new Change("Description", Shorten(Listing.Description), Shorten(edited.Description)));
+        if (property.Count > 0) groups.Add(new ChangeGroup("Property", property));
+
+        var saved = Listing.Units.ToDictionary(unit => unit.Id);
+        foreach (var unit in edited.Units)
+        {
+            var lines = new List<Change>();
+            if (unit.Id is { } id && saved.Remove(id, out var before))
+            {
+                CompareText(lines, "Name", before.Name, unit.Name);
+                Compare(lines, "Size", $"{before.SizeM2} m²", unit.SizeM2 is null ? "–" : $"{unit.SizeM2} m²");
+                Compare(lines, "Number of rooms", before.NumberOfRooms?.ToString() ?? "–", unit.NumberOfRooms?.ToString() ?? "–");
+                if (IsBuilding) Compare(lines, "Number of apartments", before.Quantity.ToString(), unit.Quantity?.ToString() ?? "–");
+                Compare(lines, IsBuilding ? "Apartment numbers" : "Apartment number",
+                    Numbers(before.ApartmentNumbers), Numbers(unit.ApartmentNumbers));
+                Compare(lines, "Monthly rent", Dkk(before.MonthlyRent), Dkk(unit.MonthlyRent));
+                Compare(lines, "Fixed monthly utilities", Dkk(before.FixedUtilities), Dkk(unit.FixedUtilities));
+                Compare(lines, "Deposit", Dkk(before.Deposit), Dkk(unit.Deposit));
+                Compare(lines, "Furnished", before.Furnished ? "Yes" : "No", unit.Furnished ? "Yes" : "No");
+                ComparePeriods(lines, before.Periods, unit.Periods);
+                if (lines.Count > 0)
+                    groups.Add(new ChangeGroup(IsBuilding ? $"Apartment type \"{unit.Name}\"" : "Apartment details", lines));
+            }
+            else
+            {
+                groups.Add(new ChangeGroup($"Added: \"{unit.Name}\"", [new Change("New apartment type", After: DescribeUnit(unit))]));
+            }
+        }
+
+        // whatever is left was removed from the form
+        foreach (var removed in saved.Values)
+        {
+            var count = removed.Quantity;
+            groups.Add(new ChangeGroup($"Removed: \"{removed.Name}\"",
+                [new Change("Apartment type", Before: $"{count} {(count == 1 ? "apartment" : "apartments")}, hidden from tenants")]));
+        }
+        return groups;
+    }
+
+    private static void ComparePeriods(List<Change> lines, List<ListingPeriod> before, List<PeriodDraft> after)
+    {
+        var saved = before.ToDictionary(period => period.Id);
+        foreach (var period in after)
+        {
+            var now = Range(period.StartDate, period.EndDate);
+            if (period.Id is { } id && saved.Remove(id, out var old))
+                Compare(lines, "Rental period", Range(ParseDate(old.StartDate), ParseDate(old.EndDate)), now);
+            else
+                lines.Add(new Change("New rental period", After: now));
+        }
+        foreach (var old in saved.Values)
+            lines.Add(new Change("Removed rental period", Before: Range(ParseDate(old.StartDate), ParseDate(old.EndDate))));
+    }
+
+    // "3 apartments (1, 2, 3) · 2 rooms, 45 m² · rent ... · 1 Jan 2027 – 1 Jul 2027"
+    private string DescribeUnit(UnitDraft unit)
+    {
+        var count = unit.Quantity ?? 1;
+        var parts = new List<string>();
+        if (IsBuilding) parts.Add($"{count} {(count == 1 ? "apartment" : "apartments")} ({Numbers(unit.ApartmentNumbers)})");
+        parts.Add($"{unit.NumberOfRooms?.ToString() ?? "–"} rooms, {unit.SizeM2?.ToString() ?? "–"} m²");
+        parts.Add($"rent {Dkk(unit.MonthlyRent)} + utilities {Dkk(unit.FixedUtilities)}, deposit {Dkk(unit.Deposit)}");
+        parts.Add(string.Join("; ", unit.Periods.Select(p => Range(p.StartDate, p.EndDate))));
+        return string.Join(" · ", parts);
+    }
+
+    private static void Compare(List<Change> lines, string what, string before, string after)
+    {
+        if (before != after) lines.Add(new Change(what, before, after));
+    }
+
+    private static void CompareText(List<Change> lines, string what, string before, string after) =>
+        Compare(lines, what, before.Trim(), after.Trim());
+
+    private static string Shorten(string text)
+    {
+        var trimmed = text.Trim();
+        return trimmed.Length <= 120 ? trimmed : trimmed[..120] + "…";
+    }
+
+    private static string Numbers(List<string> numbers) => numbers.Count == 0 ? "–" : string.Join(", ", numbers);
+
+    private static string Dkk(decimal? amount) => amount is null ? "–" : amount.Value.ToString("N2", Danish) + " kr.";
+
+    private static DateOnly? ParseDate(string iso) =>
+        DateOnly.TryParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+
+    private static string Range(DateOnly? start, DateOnly? end) =>
+        $"{start?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "–"} – {end?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "–"}";
+
+    private RenderFragment FieldMessage(string field) => __builder =>
+    {
+        foreach (var error in errors.Where(e => e.Field == field))
+        {
+            <div class="text-danger small mt-1">@error.Message</div>
+        }
+    };
+
+    private string UnitLabel(int index) => IsBuilding ? $"Apartment type {index + 1}" : "Apartment details";
+
+    private string UnitName(UnitDraft unit, int index) =>
+        !string.IsNullOrWhiteSpace(unit.Name) ? unit.Name.Trim() : IsBuilding ? $"Apartment type {index + 1}" : "Entire apartment";
+
+    // "units[1].periods[0].endDate" -> "Apartment type 2, period 1: "
+    private string Describe(string field)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(field, @"^units\[(\d+)\](?:\.periods\[(\d+)\])?");
+        if (!match.Success) return "";
+        var unit = int.Parse(match.Groups[1].Value);
+        var where = IsBuilding ? $"Apartment type {unit + 1}" : "Apartment";
+        return match.Groups[2].Success ? $"{where}, period {int.Parse(match.Groups[2].Value) + 1}: " : $"{where}: ";
+    }
+}

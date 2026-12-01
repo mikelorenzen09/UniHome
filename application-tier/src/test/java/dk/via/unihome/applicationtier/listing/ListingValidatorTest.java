@@ -121,4 +121,31 @@ class ListingValidatorTest {
 
     assertTrue(fields.containsAll(List.of("landlordId", "type")), fields.toString());
   }
+
+  @Test
+  void editKeepsAnExistingPeriodThatAlreadyStarted() {
+    var started = new CreateRentalPeriodDto("2026-09-01", "2027-09-01", 100);
+    var edit = new CreateListingDto(null, "APARTMENT", "Nordhavn House", "New description", "Examplevej 1", "8700",
+        "Horsens", "Denmark", List.of(apartments("Flat", "6000", List.of(), started)));
+
+    assertEquals(List.of(), validator.validateEdit(edit, TODAY));
+  }
+
+  @Test
+  void editStillRefusesANewPeriodInThePast() {
+    var edit = listing("APARTMENT", "8700", "Denmark",
+        List.of(apartments("Flat", "6000", List.of(), period("2026-09-01", "2027-09-01"))));
+
+    assertEquals(List.of("units[0].periods[0].startDate"), fields(validator.validateEdit(edit, TODAY)));
+  }
+
+  @Test
+  void createIgnoresAPeriodIdAndStillRefusesThePast() {
+    var sneaky = new CreateRentalPeriodDto("2026-09-01", "2027-09-01", 100);
+
+    var fields = fields(validator.validate(listing("APARTMENT", "8700", "Denmark",
+        List.of(apartments("Flat", "6000", List.of(), sneaky))), TODAY));
+
+    assertEquals(List.of("units[0].periods[0].startDate"), fields);
+  }
 }

@@ -20,4 +20,8 @@ public interface ListingService {
 
     // The listings the landlord has posted. Throws NotALandlordException
     List<ListingDto> getLandlordListings(int landlordId);
+
+    ListingDto updateListing(int landlordId, int listingId, CreateListingDto dto);
+
+    void deleteListing(int landlordId, int listingId);
 }

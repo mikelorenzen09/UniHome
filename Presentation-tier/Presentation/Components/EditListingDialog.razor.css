@@ -1,0 +1,9 @@
+/* the review and delete pop-ups stack above the edit pop-up (Bootstrap: backdrop 1050, modal 1055) */
+.stacked-backdrop { z-index: 1060; }
+.stacked-modal { z-index: 1065; }
+
+.review-list li { padding-block: .2rem; }
+.review-list ins { text-decoration: none; font-weight: 600; }
+
+/* the property type can't be changed, so it is clearly greyed out */
+#edit-type:disabled { background-color: var(--bs-secondary-bg); color: var(--bs-secondary-color); cursor: not-allowed; }
