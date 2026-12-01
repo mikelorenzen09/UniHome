@@ -1,0 +1,21 @@
+@using Presentation.Models
+
+<article class="notice">
+    <div class="notice-icon" aria-hidden="true"><span></span></div>
+    <div>
+        <h2>@Announcement.Title</h2>
+        <p class="notice-meta">
+            <time datetime="@Announcement.CreatedAt.ToString("O")">@Announcement.CreatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm")</time>
+            @if (!string.IsNullOrWhiteSpace(BuildingTitle))
+            {
+                <span>@BuildingTitle</span>
+            }
+        </p>
+        <p class="notice-message">@Announcement.Message</p>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public BuildingAnnouncement Announcement { get; set; } = null!;
+    [Parameter] public string? BuildingTitle { get; set; }
+}
