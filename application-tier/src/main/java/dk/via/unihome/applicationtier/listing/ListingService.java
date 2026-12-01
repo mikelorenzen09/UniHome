@@ -17,4 +17,7 @@ public interface ListingService {
     void unsaveListing(int tenantId, int listingId);
 
     List<ListingDto> getSavedListings(int tenantId);
+
+    // The listings the landlord has posted. Throws NotALandlordException
+    List<ListingDto> getLandlordListings(int landlordId);
 }

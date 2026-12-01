@@ -78,6 +78,16 @@ public class ListingServiceImpl implements ListingService {
         }
     }
 
+    @Override
+    public List<ListingDto> getLandlordListings(int landlordId) {
+        try {
+            return listingClient.getLandlordListings(landlordId).stream().map(ListingServiceImpl::toDto).toList();
+        } catch (StatusRuntimeException e) {
+            if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotALandlordException();
+            throw e;
+        }
+    }
+
     private static Listing toProto(CreateListingDto dto) {
         var listing = Listing.newBuilder()
                 .setType(ListingType.valueOf(dto.type()))

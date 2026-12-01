@@ -65,6 +65,13 @@ public class ListingClient
     return withTimeout().getSavedListings(request).getListingsList();
   }
 
+  // Throws StatusRuntimeException: PERMISSION_DENIED if the account isn't a landlord
+  public List<Listing> getLandlordListings(int landlordId)
+  {
+    GetLandlordListingsRequest request = GetLandlordListingsRequest.newBuilder().setLandlordId(landlordId).build();
+    return withTimeout().getLandlordListings(request).getListingsList();
+  }
+
   public Optional<Listing> getListing(int id)
   {
     GetListingRequest request = GetListingRequest.newBuilder().setId(id)

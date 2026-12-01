@@ -111,4 +111,24 @@ class ListingServiceTest {
   void unknownIdReturnsNull() {
     assertNull(listingService.getListingById(-1));
   }
+
+  @Test
+  void landlordSeesOnlyTheirOwnListingsNewestFirst() {
+    int landlordId = accountId("landlord@example.test");
+    var start = LocalDate.now().plusMonths(1);
+    var created = listingService.createListing(landlordId,
+        draft("APARTMENT", "Test own listing", List.of(unit("Entire apartment", 500000, List.of(), start, start.plusYears(1)))));
+
+    var mine = listingService.getLandlordListings(landlordId);
+
+    assertEquals(created.id(), mine.get(0).id(), "the newest listing comes first");
+    assertTrue(mine.stream().allMatch(listing -> listing.landlordId() == landlordId));
+  }
+
+  @Test
+  void tenantCannotGetLandlordListings() {
+    int tenantId = accountId("tenant@example.test");
+
+    assertThrows(NotALandlordException.class, () -> listingService.getLandlordListings(tenantId));
+  }
 }
