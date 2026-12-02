@@ -18,7 +18,9 @@
     <p><label>Role <select name="role" required>
         <option value="">Choose a role</option><option value="TENANT">Tenant</option><option value="LANDLORD">Landlord</option>
     </select></label></p>
-    <p class="student-status">Student status <label><input type="checkbox" name="studentStatus" value="true" /> I am currently a student</label></p>
+    <p class="student-status"><label>Student status <select name="studentStatus">
+        <option value="">Choose your status</option><option value="true">Student</option><option value="false">Not a student</option>
+    </select></label></p>
     <p>Your role cannot be changed after registration.</p>
     <button type="submit">Register</button>
 </form>
