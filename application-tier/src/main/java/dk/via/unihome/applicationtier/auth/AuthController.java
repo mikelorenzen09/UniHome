@@ -16,7 +16,7 @@ public class AuthController {
     public AuthController(GrpcChannelFactory channels) {
         accounts = AccountServiceGrpc.newBlockingStub(channels.createChannel("datatier"));
     }
-    public record RegisterRequest(String email, String password, String firstName, String lastName, String phone, String role) {}
+    public record RegisterRequest(String email, String password, String firstName, String lastName, String phone, String role, boolean studentStatus) {}
     public record LoginRequest(String email, String password) {}
     public record UserInfo(int id, String email, String firstName, String lastName, String role) {}
 
@@ -31,6 +31,8 @@ public class AuthController {
             || !("TENANT".equals(request.role()) || "LANDLORD".equals(request.role()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please check your details");
         }
+        if ("TENANT".equals(request.role()) && !request.studentStatus())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only students can register as tenants");
         var entry = CreateAccountRequest.newBuilder().setEmail(request.email().trim().toLowerCase(Locale.ROOT))
             .setPassword(request.password()).setFirstName(request.firstName().trim()).setLastName(request.lastName().trim())
             .setPhone(request.phone() == null ? "" : request.phone().trim()).setRole(request.role()).build();

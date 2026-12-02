@@ -68,9 +68,12 @@ app.MapPost("/auth/register", async (HttpContext context, IAntiforgery antiforge
     var form = await context.Request.ReadFormAsync();
     if (form["password"] != form["confirmPassword"])
         return Results.Redirect("/register?error=password");
+    var studentStatus = form["studentStatus"] == "true";
+    if (form["role"] == "TENANT" && !studentStatus)
+        return Results.Redirect("/register?error=student");
     var request = new { email = form["email"].ToString(), password = form["password"].ToString(),
         firstName = form["firstName"].ToString(), lastName = form["lastName"].ToString(),
-        phone = form["phone"].ToString(), role = form["role"].ToString() };
+        phone = form["phone"].ToString(), role = form["role"].ToString(), studentStatus };
     try
     {
         var response = await clients.CreateClient("auth").PostAsJsonAsync("api/auth/register", request);

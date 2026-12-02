@@ -5,6 +5,7 @@
 @if (Error == "password") { <p>Passwords do not match.</p> }
 @if (Error == "email") { <p>This email is already registered.</p> }
 @if (Error == "details") { <p>Please check your details.</p> }
+@if (Error == "student") { <p>Only students can register as tenants. Please confirm your student status.</p> }
 @if (Error == "connection") { <p>Could not connect. Please try again.</p> }
 <form method="post" action="/auth/register">
     <AntiforgeryToken />
@@ -17,6 +18,7 @@
     <p><label>Role <select name="role" required>
         <option value="">Choose a role</option><option value="TENANT">Tenant</option><option value="LANDLORD">Landlord</option>
     </select></label></p>
+    <p class="student-status">Student status <label><input type="checkbox" name="studentStatus" value="true" /> I am currently a student</label></p>
     <p>Your role cannot be changed after registration.</p>
     <button type="submit">Register</button>
 </form>

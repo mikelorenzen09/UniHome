@@ -1,0 +1,2 @@
+.student-status { display: none; }
+form:has(select[name="role"] option[value="TENANT"]:checked) .student-status { display: block; }
