@@ -120,7 +120,6 @@ public class ListingService {
 
   // Changes the landlord's published listing. Units and periods are matched by id: an id of 0 is new,
   // Any published unit or offered period left out of the draft is withdrawn, cuz we keep leases and chats
-  @Transactional
   public ListingRecord updateListing(int landlordId, ListingRecord draft) {
     requireLandlord(landlordId);
     var listing = findOwnListing(landlordId, draft.id());
@@ -162,7 +161,6 @@ public class ListingService {
   }
 
   // the listing is withdrawn so it disappears everywhere, but the rows stay for leases and chats
-  @Transactional
   public void withdrawListing(int landlordId, int listingId) {
     requireLandlord(landlordId);
     var listing = findOwnListing(landlordId, listingId);

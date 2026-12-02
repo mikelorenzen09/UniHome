@@ -151,4 +151,13 @@ class MyListingControllerTest {
     mvc.perform(delete("/api/my-listings/5").header("X-User-Id", 12))
         .andExpect(status().isForbidden());
   }
+
+  @Test
+  void deleteWhenDataTierIsDownIs503() throws Exception {
+    doThrow(Status.UNAVAILABLE.asRuntimeException()).when(listingClient).deleteListing(7, 5);
+
+    mvc.perform(delete("/api/my-listings/5").header("X-User-Id", 7))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.message").value("The listing could not be confirmed as deleted."));
+  }
 }

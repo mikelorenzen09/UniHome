@@ -14,10 +14,7 @@ public class ListingService(HttpClient http, ICurrentUser currentUser)
     // the listings the signed-in landlord has posted; the landlord id comes from the login cookie
     public async Task<List<Listing>> GetMyListingsAsync()
     {
-        var landlordId = await currentUser.GetIdAsync()
-                         ?? throw new HttpRequestException("Sign in as a landlord to see your listings.");
-        using var request = new HttpRequestMessage(HttpMethod.Get, "api/my-listings");
-        request.Headers.Add("X-User-Id", landlordId.ToString());
+        using var request = await LandlordRequestAsync(HttpMethod.Get, "api/my-listings");
         using var response = await http.SendAsync(request);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<List<Listing>>() ?? [];
@@ -100,7 +97,7 @@ public class ListingService(HttpClient http, ICurrentUser currentUser)
     private async Task<HttpRequestMessage> LandlordRequestAsync(HttpMethod method, string url)
     {
         var landlordId = await currentUser.GetIdAsync()
-                         ?? throw new HttpRequestException("Sign in as a landlord to change your listings.");
+                         ?? throw new HttpRequestException("Sign in as a landlord to manage your listings.");
         var request = new HttpRequestMessage(method, url);
         request.Headers.Add("X-User-Id", landlordId.ToString());
         return request;

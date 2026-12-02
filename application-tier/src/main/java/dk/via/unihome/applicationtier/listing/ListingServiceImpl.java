@@ -114,7 +114,7 @@ public class ListingServiceImpl implements ListingService {
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotALandlordException();
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) throw new ListingNotFoundException();
-            throw e;
+            throw new SaveNotConfirmedException(e);
         }
     }
 
