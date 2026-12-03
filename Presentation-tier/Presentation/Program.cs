@@ -113,6 +113,12 @@ app.MapPost("/auth/logout", async (HttpContext context, IAntiforgery antiforgery
     return Results.Redirect("/listings");
 });
 
+app.MapGet("/listing-images/{listingId:int}/{imageId:int}", async (int listingId, int imageId, ListingService listings) =>
+{
+    var image = await listings.GetImageAsync(listingId, imageId);
+    return image is null ? Results.NotFound() : Results.File(image.Data, image.ContentType);
+});
+
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

@@ -30,6 +30,18 @@ else
         <SaveListingButton @rendermode="InteractiveServer" ListingId="listing.Id" Title="@listing.Title"
                            Saved="savedIds.Contains(listing.Id)"/>
     </div>
+    @if (listing.ImageIds.Count > 0)
+    {
+        <div class="row g-2 mb-3">
+            @foreach (var imageId in listing.ImageIds)
+            {
+                <div class="col-6 col-md-4">
+                    <img src="listing-images/@listing.Id/@imageId" alt="@listing.Title" class="img-fluid rounded"
+                         style="width: 100%; aspect-ratio: 3/2; object-fit: cover"/>
+                </div>
+            }
+        </div>
+    }
     <ListingDetails Listing="listing"/>
     <p class="form-text">Monthly total includes fixed monthly utilities.</p>
 }

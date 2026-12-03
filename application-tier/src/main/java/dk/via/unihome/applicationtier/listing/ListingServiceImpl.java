@@ -88,6 +88,26 @@ public class ListingServiceImpl implements ListingService {
         }
     }
 
+    @Override
+    public Optional<Integer> addImage(int landlordId, int listingId, String contentType, byte[] data, boolean main) {
+        var errors = validator.validateImage(contentType, data.length);
+        if (!errors.isEmpty()) throw new InvalidListingException(errors);
+
+        try {
+            return Optional.of(listingClient.addListingImage(landlordId, listingId, contentType, data, main).getId());
+        } catch (StatusRuntimeException e) {
+            if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotALandlordException();
+            if (e.getStatus().getCode() == Status.Code.NOT_FOUND) return Optional.empty();
+            throw e;
+        }
+    }
+
+    @Override
+    public Optional<ListingImageDto> getImage(int listingId, int imageId) {
+        return listingClient.getListingImage(listingId, imageId)
+                .map(image -> new ListingImageDto(image.getContentType(), image.getData().toByteArray()));
+    }
+
     private static Listing toProto(CreateListingDto dto) {
         var listing = Listing.newBuilder()
                 .setType(ListingType.valueOf(dto.type()))
@@ -132,7 +152,8 @@ public class ListingServiceImpl implements ListingService {
                                 .toList()))
                 .toList();
         return new ListingDto(listing.getId(), listing.getLandlordId(), listing.getType().name(), listing.getTitle(),
-                listing.getDescription(), listing.getStreet(), listing.getPostalCode(), listing.getCity(), units);
+                listing.getDescription(), listing.getStreet(), listing.getPostalCode(), listing.getCity(), units,
+                listing.getImageIdsList());
     }
 
     // DKK -> øre: 3500.50 -> 350050

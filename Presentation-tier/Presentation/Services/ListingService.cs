@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using Presentation.Models;
 
 namespace Presentation.Services;
@@ -57,6 +58,32 @@ public class ListingService(HttpClient http, ICurrentUser currentUser)
             HttpStatusCode.Forbidden => new CreateListingResult.Refused(error?.Message ?? "Only landlords can publish listings."),
             _ => new CreateListingResult.NotConfirmed()
         };
+    }
+
+    public async Task<bool> AddImageAsync(int listingId, byte[] data, string contentType, bool main)
+    {
+        var landlordId = await currentUser.GetIdAsync()
+                         ?? throw new HttpRequestException("Sign in as a landlord to add images.");
+        var file = new ByteArrayContent(data);
+        file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        using var form = new MultipartFormDataContent();
+        form.Add(file, "file", "image");
+        form.Add(new StringContent(main ? "true" : "false"), "main");
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/listings/{listingId}/images");
+        request.Headers.Add("X-User-Id", landlordId.ToString());
+        request.Content = form;
+        using var response = await http.SendAsync(request);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<ListingImage?> GetImageAsync(int listingId, int imageId)
+    {
+        using var response = await http.GetAsync($"api/listings/{listingId}/images/{imageId}");
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        var data = await response.Content.ReadAsByteArrayAsync();
+        return new ListingImage(data, response.Content.Headers.ContentType?.MediaType ?? "image/jpeg");
     }
 
     private static async Task<ErrorResponse?> ReadErrorAsync(HttpResponseMessage response)

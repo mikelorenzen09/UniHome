@@ -1,15 +1,20 @@
 package dk.via.unihome.datatier.service;
 
+import com.google.protobuf.ByteString;
+import dk.via.unihome.datatier.model.ListingImageRecord;
 import dk.via.unihome.datatier.model.ListingRecord;
 import dk.via.unihome.datatier.model.RentalPeriodRecord;
 import dk.via.unihome.datatier.model.UnitRecord;
+import dk.via.unihome.generated.AddListingImageRequest;
 import dk.via.unihome.generated.CreateListingRequest;
 import dk.via.unihome.generated.GetLandlordListingsRequest;
+import dk.via.unihome.generated.GetListingImageRequest;
 import dk.via.unihome.generated.GetListingRequest;
 import dk.via.unihome.generated.GetListingsRequest;
 import dk.via.unihome.generated.GetListingsResponse;
 import dk.via.unihome.generated.GetSavedListingsRequest;
 import dk.via.unihome.generated.Listing;
+import dk.via.unihome.generated.ListingImage;
 import dk.via.unihome.generated.ListingServiceGrpc;
 import dk.via.unihome.generated.ListingType;
 import dk.via.unihome.generated.RentalPeriod;
@@ -148,6 +153,53 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
     responseObserver.onCompleted();
   }
 
+  @Override
+  public void addListingImage(AddListingImageRequest request, StreamObserver<ListingImage> responseObserver) {
+    ListingImageRecord image;
+    try {
+      image = listingService.addImage(request.getLandlordId(), request.getListingId(), request.getContentType(),
+          request.getData().toByteArray(), request.getIsMain());
+    } catch (NotALandlordException e) {
+      responseObserver.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    }
+    if (image == null) {
+      responseObserver.onError(
+          Status.NOT_FOUND
+              .withDescription("Listing with id [%d] not found".formatted(request.getListingId()))
+              .asRuntimeException());
+      return;
+    }
+    responseObserver.onNext(ListingImage.newBuilder()
+        .setId(image.id())
+        .setListingId(image.listingId())
+        .setContentType(image.contentType())
+        .setIsMain(image.main())
+        .build());
+    LOG.info("Image [{}] added to listing [{}]", image.id(), image.listingId());
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void getListingImage(GetListingImageRequest request, StreamObserver<ListingImage> responseObserver) {
+    var image = listingService.getImage(request.getListingId(), request.getImageId());
+    if (image == null) {
+      responseObserver.onError(
+          Status.NOT_FOUND
+              .withDescription("Image with id [%d] not found".formatted(request.getImageId()))
+              .asRuntimeException());
+      return;
+    }
+    responseObserver.onNext(ListingImage.newBuilder()
+        .setId(image.id())
+        .setListingId(image.listingId())
+        .setContentType(image.contentType())
+        .setData(ByteString.copyFrom(image.data()))
+        .setIsMain(image.main())
+        .build());
+    responseObserver.onCompleted();
+  }
+
   private static class ListingMapper {
     static Listing toProto(ListingRecord listing) {
       var builder = Listing.newBuilder()
@@ -158,7 +210,8 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
           .setDescription(listing.description())
           .setStreet(listing.street())
           .setPostalCode(listing.postalCode())
-          .setCity(listing.city());
+          .setCity(listing.city())
+          .addAllImageIds(listing.imageIds());
       for (var unit : listing.units()) {
         var unitBuilder = Unit.newBuilder()
             .setId(unit.id())
@@ -194,7 +247,7 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
                   .toList()))
           .toList();
       return new ListingRecord(0, 0, listing.getType().name(), listing.getTitle(), listing.getDescription(),
-          listing.getStreet(), listing.getPostalCode(), listing.getCity(), units);
+          listing.getStreet(), listing.getPostalCode(), listing.getCity(), units, List.of());
     }
   }
 }

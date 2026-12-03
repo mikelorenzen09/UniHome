@@ -38,7 +38,7 @@ class ListingServiceTest {
 
   private static ListingRecord draft(String type, String title, List<UnitRecord> units) {
     return new ListingRecord(0, 0, type, title, "Created by ListingServiceTest",
-        "Testvej 1", "8700", "Horsens", units);
+        "Testvej 1", "8700", "Horsens", units, List.of());
   }
 
   @Test
@@ -130,5 +130,33 @@ class ListingServiceTest {
     int tenantId = accountId("tenant@example.test");
 
     assertThrows(NotALandlordException.class, () -> listingService.getLandlordListings(tenantId));
+  }
+
+  @Test
+  void addedImagesCanBeReadBackWithTheMainImageFirst() {
+    int landlordId = accountId("landlord@example.test");
+    var start = LocalDate.now().plusMonths(1);
+    var created = listingService.createListing(landlordId,
+        draft("APARTMENT", "Test listing with images", List.of(unit("Entire apartment", 500000, List.of(), start, start.plusYears(1)))));
+
+    var other = listingService.addImage(landlordId, created.id(), "image/png", new byte[]{1, 2, 3}, false);
+    var main = listingService.addImage(landlordId, created.id(), "image/jpeg", new byte[]{4, 5}, true);
+
+    assertEquals(List.of(main.id(), other.id()), listingService.getListingById(created.id()).imageIds());
+    var found = listingService.getImage(created.id(), other.id());
+    assertEquals("image/png", found.contentType());
+    assertArrayEquals(new byte[]{1, 2, 3}, found.data());
+    assertNull(listingService.getImage(created.id(), -1));
+  }
+
+  @Test
+  void onlyTheListingsLandlordCanAddImages() {
+    var exampleListing = listingService.getListings().stream()
+        .filter(listing -> listing.title().equals("Example Apartment"))
+        .findFirst().orElseThrow();
+
+    assertThrows(NotALandlordException.class, () -> listingService.addImage(accountId("tenant@example.test"),
+        exampleListing.id(), "image/png", new byte[]{1}, true));
+    assertNull(listingService.addImage(accountId("landlord@example.test"), -1, "image/png", new byte[]{1}, true));
   }
 }

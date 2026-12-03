@@ -1,5 +1,6 @@
 package dk.via.unihome.applicationtier.client;
 
+import com.google.protobuf.ByteString;
 import dk.via.unihome.generated.*;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -78,6 +79,28 @@ public class ListingClient
         .build();
     try {
       return Optional.of(withTimeout().getListing(request));
+    } catch (StatusRuntimeException exception) {
+      if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
+        return Optional.empty();
+      }
+      throw exception;
+    }
+  }
+
+  public ListingImage addListingImage(int landlordId, int listingId, String contentType, byte[] data, boolean main)
+  {
+    AddListingImageRequest request = AddListingImageRequest.newBuilder()
+        .setLandlordId(landlordId).setListingId(listingId).setContentType(contentType)
+        .setData(ByteString.copyFrom(data)).setIsMain(main).build();
+    return withTimeout().addListingImage(request);
+  }
+
+  public Optional<ListingImage> getListingImage(int listingId, int imageId)
+  {
+    GetListingImageRequest request = GetListingImageRequest.newBuilder()
+        .setListingId(listingId).setImageId(imageId).build();
+    try {
+      return Optional.of(withTimeout().getListingImage(request));
     } catch (StatusRuntimeException exception) {
       if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
         return Optional.empty();

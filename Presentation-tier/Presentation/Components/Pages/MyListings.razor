@@ -42,7 +42,13 @@ else
     </p>
     @foreach (var listing in listings)
     {
-        <ListingDetails @key="listing.Id" Listing="listing"/>
+        <div @key="listing.Id" class="d-flex flex-column flex-md-row gap-3">
+            <img src="@listing.MainImage" alt="@listing.Title" class="rounded align-self-start"
+                 style="width: 240px; aspect-ratio: 3/2; object-fit: cover"/>
+            <div class="flex-grow-1">
+                <ListingDetails Listing="listing"/>
+            </div>
+        </div>
     }
 }
 

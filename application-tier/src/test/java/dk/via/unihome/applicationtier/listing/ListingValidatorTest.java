@@ -121,4 +121,18 @@ class ListingValidatorTest {
 
     assertTrue(fields.containsAll(List.of("landlordId", "type")), fields.toString());
   }
+
+  @Test
+  void jpegAndPngImagesUpTo2MbAreAccepted() {
+    assertEquals(List.of(), validator.validateImage("image/jpeg", 1000));
+    assertEquals(List.of(), validator.validateImage("image/png", 2 * 1024 * 1024));
+  }
+
+  @Test
+  void otherImageTypesAndTooBigImagesAreRefused() {
+    assertEquals(1, validator.validateImage("image/gif", 1000).size());
+    assertEquals(1, validator.validateImage(null, 1000).size());
+    assertEquals(1, validator.validateImage("image/png", 2 * 1024 * 1024 + 1).size());
+    assertEquals(1, validator.validateImage("image/png", 0).size());
+  }
 }

@@ -18,6 +18,17 @@ public class ListingValidator {
   private static final Set<String> TYPES = Set.of("APARTMENT", "BUILDING");
   private static final Set<String> DENMARK = Set.of("denmark", "danmark", "dk");
   private static final BigDecimal MAX_AMOUNT = new BigDecimal("1000000");
+  private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
+  private static final long MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
+  public List<FieldErrorDto> validateImage(String contentType, long size) {
+    var errors = new ArrayList<FieldErrorDto>();
+    if (contentType == null || !IMAGE_TYPES.contains(contentType))
+      errors.add(new FieldErrorDto("image", "Only JPEG and PNG images can be uploaded."));
+    if (size == 0) errors.add(new FieldErrorDto("image", "The image is empty."));
+    else if (size > MAX_IMAGE_BYTES) errors.add(new FieldErrorDto("image", "An image can be at most 2 MB."));
+    return errors;
+  }
 
   public List<FieldErrorDto> validate(CreateListingDto listing, LocalDate today) {
     var errors = new ArrayList<FieldErrorDto>();

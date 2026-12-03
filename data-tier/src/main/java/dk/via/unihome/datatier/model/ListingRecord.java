@@ -4,5 +4,6 @@ import java.util.List;
 
 // Plain data passed between the service and the gRPC layer, so the gRPC layer never sees JPA entities
 public record ListingRecord(int id, int landlordId, String type, String title, String description,
-                            String street, String postalCode, String city, List<UnitRecord> units) {
+                            String street, String postalCode, String city, List<UnitRecord> units,
+                            List<Integer> imageIds) {
 }

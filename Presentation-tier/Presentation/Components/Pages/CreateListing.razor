@@ -18,6 +18,10 @@
     <div class="alert alert-success" role="status">
         <strong>@published.Title</strong> is published with @count @(count == 1 ? "apartment" : "apartments").
     </div>
+    @if (imagesFailed)
+    {
+        <div class="alert alert-warning" role="alert">Some photos could not be uploaded.</div>
+    }
     <a href="my-listings" class="btn btn-primary">Go to my listings</a>
     <button type="button" class="btn btn-link" @onclick="StartOver">Create another listing</button>
     return;
@@ -210,6 +214,25 @@
             <button type="button" class="btn btn-outline-secondary mb-3" @onclick="() => listing.Units.Add(new())">Add another apartment type</button>
         }
 
+        <fieldset class="border rounded p-3 mb-3">
+            <legend class="float-none w-auto px-2 fs-5">Photos</legend>
+            <InputFile id="images" class="form-control" accept="image/jpeg,image/png" multiple OnChange="SelectImagesAsync"/>
+            <div class="form-text">JPEG or PNG, at most 2 MB each. The first photo is the main photo.</div>
+            @if (imageError != null)
+            {
+                <div class="text-danger small mt-1">@imageError</div>
+            }
+            @if (images.Count > 0)
+            {
+                <ul class="mb-0 mt-2">
+                    @foreach (var image in images)
+                    {
+                        <li>@image.Name@(image == images[0] ? " (main photo)" : "")</li>
+                    }
+                </ul>
+            }
+        </fieldset>
+
         <div>
             <button type="submit" class="btn btn-primary">Review listing</button>
             <a href="listings" class="btn btn-link">Cancel</a>
@@ -228,6 +251,7 @@ else if (step == Step.Review)
             {
                 <dt class="col-sm-3">Apartments</dt><dd class="col-sm-9">@VisibleUnits().Sum(u => u.Quantity ?? 0) in total</dd>
             }
+            <dt class="col-sm-3">Photos</dt><dd class="col-sm-9">@(images.Count == 0 ? "None" : images.Count.ToString())</dd>
         </dl>
 
         <table class="table">
@@ -297,6 +321,13 @@ else if (step == Step.Review)
     private bool notConfirmed;
     private bool saving;
     private Listing? published;
+    private List<ImageUpload> images = [];
+    private string? imageError;
+    private bool imagesFailed;
+
+    private const long MaxImageSize = 2 * 1024 * 1024;
+
+    private record ImageUpload(string Name, string ContentType, byte[] Data);
 
     private bool IsBuilding => listing.Type == "BUILDING";
 
@@ -326,6 +357,7 @@ else if (step == Step.Review)
             {
                 case CreateListingResult.Published ok:
                     published = ok.Listing;
+                    await UploadImagesAsync(published.Id);
                     step = Step.Published;
                     break;
                 case CreateListingResult.Invalid invalid:
@@ -344,6 +376,45 @@ else if (step == Step.Review)
         finally
         {
             saving = false;
+        }
+    }
+
+    private async Task SelectImagesAsync(InputFileChangeEventArgs e)
+    {
+        images = [];
+        imageError = null;
+        foreach (var file in e.GetMultipleFiles(10))
+        {
+            if (file.ContentType != "image/jpeg" && file.ContentType != "image/png")
+            {
+                imageError = $"{file.Name} is not a JPEG or PNG image.";
+                continue;
+            }
+            if (file.Size > MaxImageSize)
+            {
+                imageError = $"{file.Name} is bigger than 2 MB.";
+                continue;
+            }
+            using var stream = new MemoryStream();
+            await file.OpenReadStream(MaxImageSize).CopyToAsync(stream);
+            images.Add(new ImageUpload(file.Name, file.ContentType, stream.ToArray()));
+        }
+    }
+
+    private async Task UploadImagesAsync(int listingId)
+    {
+        imagesFailed = false;
+        for (int i = 0; i < images.Count; i++)
+        {
+            try
+            {
+                if (!await ListingService.AddImageAsync(listingId, images[i].Data, images[i].ContentType, i == 0))
+                    imagesFailed = true;
+            }
+            catch (HttpRequestException)
+            {
+                imagesFailed = true;
+            }
         }
     }
 
@@ -404,6 +475,9 @@ else if (step == Step.Review)
     {
         listing = new CreateListingRequest();
         published = null;
+        images = [];
+        imageError = null;
+        imagesFailed = false;
         ClearMessages();
         step = Step.Edit;
     }

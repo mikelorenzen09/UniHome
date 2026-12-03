@@ -5,6 +5,7 @@
 <table class="table">
     <thead>
     <tr>
+        <th><span class="visually-hidden">Photo</span></th>
         <th>Title</th>
         <th>Type</th>
         <th>City</th>
@@ -21,6 +22,12 @@
     @foreach (var listing in Listings)
     {
         <tr @key="listing.Id">
+            <td>
+                <a href="listings/@listing.Id">
+                    <img src="@listing.MainImage" alt="@listing.Title" class="rounded"
+                         style="width: 120px; aspect-ratio: 3/2; object-fit: cover"/>
+                </a>
+            </td>
             <td><a href="listings/@listing.Id">@listing.Title</a></td>
             <td>@(listing.Type == "BUILDING" ? "Building" : "Apartment")</td>
             <td>@listing.City</td>

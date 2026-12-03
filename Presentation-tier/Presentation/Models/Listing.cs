@@ -2,7 +2,10 @@ namespace Presentation.Models;
 
 // a listing as returned by the application tier (amounts in DKK)
 public record Listing(int Id, int LandlordId, string Type, string Title, string Description,
-    string Street, string PostalCode, string City, List<ListingUnit> Units);
+    string Street, string PostalCode, string City, List<ListingUnit> Units, List<int> ImageIds)
+{
+    public string MainImage => ImageIds.Count > 0 ? $"listing-images/{Id}/{ImageIds[0]}" : "images/no-photo.svg";
+}
 
 // one apartment type: Quantity identical apartments with these ApartmentNumbers.
 // MonthlyTotal = rent + fixed utilities
@@ -11,3 +14,5 @@ public record ListingUnit(int Id, string Name, int SizeM2, bool Furnished, int? 
     int Quantity, List<string> ApartmentNumbers, List<ListingPeriod> Periods);
 
 public record ListingPeriod(int Id, string StartDate, string EndDate);
+
+public record ListingImage(byte[] Data, string ContentType);

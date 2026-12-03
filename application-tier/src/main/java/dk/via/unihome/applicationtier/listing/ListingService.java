@@ -20,4 +20,8 @@ public interface ListingService {
 
     // The listings the landlord has posted. Throws NotALandlordException
     List<ListingDto> getLandlordListings(int landlordId);
+
+    Optional<Integer> addImage(int landlordId, int listingId, String contentType, byte[] data, boolean main);
+
+    Optional<ListingImageDto> getImage(int listingId, int imageId);
 }
