@@ -8,6 +8,8 @@ import dk.via.unihome.datatier.model.RentalPeriodRecord;
 import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.generated.AddListingImageRequest;
 import dk.via.unihome.generated.CreateListingRequest;
+import dk.via.unihome.generated.DeleteListingImageRequest;
+import dk.via.unihome.generated.DeleteListingImageResponse;
 import dk.via.unihome.generated.GetCitiesRequest;
 import dk.via.unihome.generated.GetCitiesResponse;
 import dk.via.unihome.generated.DeleteListingRequest;
@@ -261,6 +263,28 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
   }
 
   @Override
+  public void deleteListingImage(DeleteListingImageRequest request,
+                                 StreamObserver<DeleteListingImageResponse> responseObserver) {
+    boolean deleted;
+    try {
+      deleted = listingService.deleteImage(request.getLandlordId(), request.getListingId(), request.getImageId());
+    } catch (NotALandlordException e) {
+      responseObserver.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    }
+    if (!deleted) {
+      responseObserver.onError(
+          Status.NOT_FOUND
+              .withDescription("Image with id [%d] not found".formatted(request.getImageId()))
+              .asRuntimeException());
+      return;
+    }
+    responseObserver.onNext(DeleteListingImageResponse.getDefaultInstance());
+    LOG.info("Image [{}] deleted from listing [{}]", request.getImageId(), request.getListingId());
+    responseObserver.onCompleted();
+  }
+
+  @Override
   public void deleteListing(DeleteListingRequest request, StreamObserver<DeleteListingResponse> responseObserver) {
     try {
       listingService.withdrawListing(request.getLandlordId(), request.getListingId());
@@ -287,7 +311,8 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
           .setStreet(listing.street())
           .setPostalCode(listing.postalCode())
           .setCity(listing.city())
-          .addAllImageIds(listing.imageIds());
+          .addAllImageIds(listing.imageIds())
+          .setMainImageId(listing.mainImageId());
       for (var unit : listing.units()) {
         var unitBuilder = Unit.newBuilder()
             .setId(unit.id())

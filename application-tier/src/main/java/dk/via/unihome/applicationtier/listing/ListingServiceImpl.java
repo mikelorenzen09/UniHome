@@ -146,6 +146,18 @@ public class ListingServiceImpl implements ListingService {
     }
 
     @Override
+    public boolean deleteImage(int landlordId, int listingId, int imageId) {
+        try {
+            listingClient.deleteListingImage(landlordId, listingId, imageId);
+            return true;
+        } catch (StatusRuntimeException e) {
+            if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotALandlordException();
+            if (e.getStatus().getCode() == Status.Code.NOT_FOUND) return false;
+            throw e;
+        }
+    }
+
+    @Override
     public void deleteListing(int landlordId, int listingId) {
         try {
             listingClient.deleteListing(landlordId, listingId);
@@ -204,7 +216,7 @@ public class ListingServiceImpl implements ListingService {
                 .toList();
         return new ListingDto(listing.getId(), listing.getLandlordId(), listing.getType().name(), listing.getTitle(),
                 listing.getDescription(), listing.getStreet(), listing.getPostalCode(), listing.getCity(), units,
-                listing.getImageIdsList());
+                listing.getImageIdsList(), listing.getMainImageId());
     }
 
     // DKK -> øre: 3500.50 -> 350050

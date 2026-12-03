@@ -30,10 +30,15 @@ else
         <SaveListingButton @rendermode="InteractiveServer" ListingId="listing.Id" Title="@listing.Title"
                            Saved="savedIds.Contains(listing.Id)"/>
     </div>
-    @if (listing.ImageIds.Count > 0)
+    @if (listing.MainImageId > 0)
+    {
+        <img src="@listing.MainImage" alt="@listing.Title" class="img-fluid rounded mb-2"
+             style="width: 100%; max-height: 480px; object-fit: cover"/>
+    }
+    @if (listing.OtherImageIds.Count > 0)
     {
         <div class="row g-2 mb-3">
-            @foreach (var imageId in listing.ImageIds)
+            @foreach (var imageId in listing.OtherImageIds)
             {
                 <div class="col-6 col-md-4">
                     <img src="listing-images/@listing.Id/@imageId" alt="@listing.Title" class="img-fluid rounded"

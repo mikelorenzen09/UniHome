@@ -160,11 +160,14 @@ public class ListingService {
         .toList();
   }
 
+  @Transactional
   public ListingImageRecord addImage(int landlordId, int listingId, String contentType, byte[] data, boolean main) {
     requireLandlord(landlordId);
     var listing = listingRepository.findById(listingId).orElse(null);
     if (listing == null) return null;
     if (listing.getLandlordId() != landlordId) throw new NotALandlordException(landlordId);
+
+    if (main) listingImageRepository.clearMain(listingId);
 
     var image = new ListingImageEntity();
     image.setListingId(listingId);
@@ -172,6 +175,18 @@ public class ListingService {
     image.setData(data);
     image.setMain(main);
     return toImageRecord(listingImageRepository.save(image));
+  }
+
+  public boolean deleteImage(int landlordId, int listingId, int imageId) {
+    requireLandlord(landlordId);
+    var listing = listingRepository.findById(listingId).orElse(null);
+    if (listing == null) return false;
+    if (listing.getLandlordId() != landlordId) throw new NotALandlordException(landlordId);
+
+    var image = listingImageRepository.findByIdAndListingId(imageId, listingId).orElse(null);
+    if (image == null) return false;
+    listingImageRepository.delete(image);
+    return true;
   }
 
   public ListingImageRecord getImage(int listingId, int imageId) {
@@ -314,7 +329,8 @@ public class ListingService {
     return new ListingRecord(listing.getId(), listing.getLandlordId(), listing.getListingType(),
         listing.getTitle(), listing.getDescription(),
         listing.getStreet(), listing.getPostalCode(), listing.getCity(), units,
-        listingImageRepository.findImageIds(listing.getId()));
+        listingImageRepository.findImageIds(listing.getId()),
+        listingImageRepository.findMainImageIds(listing.getId()).stream().findFirst().orElse(0));
   }
 
   // "1, 2, 3" -> ["1", "2", "3"]; "" -> []

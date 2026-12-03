@@ -138,4 +138,11 @@ public class ListingClient
       throw exception;
     }
   }
+
+  public void deleteListingImage(int landlordId, int listingId, int imageId)
+  {
+    DeleteListingImageRequest request = DeleteListingImageRequest.newBuilder()
+        .setLandlordId(landlordId).setListingId(listingId).setImageId(imageId).build();
+    withTimeout().deleteListingImage(request);
+  }
 }

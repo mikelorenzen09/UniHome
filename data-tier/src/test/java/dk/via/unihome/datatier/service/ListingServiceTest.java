@@ -211,4 +211,39 @@ class ListingServiceTest {
         exampleListing.id(), "image/png", new byte[]{1}, true));
     assertNull(listingService.addImage(accountId("landlord@example.test"), -1, "image/png", new byte[]{1}, true));
   }
+
+  @Test
+  void newMainImageReplacesTheOldMain() {
+    int landlordId = accountId("landlord@example.test");
+    var start = LocalDate.now().plusMonths(1);
+    var created = listingService.createListing(landlordId,
+        draft("APARTMENT", "Test new main image", List.of(unit("Entire apartment", 500000, List.of(), start, start.plusYears(1)))));
+
+    var oldMain = listingService.addImage(landlordId, created.id(), "image/png", new byte[]{1}, true);
+    var newMain = listingService.addImage(landlordId, created.id(), "image/png", new byte[]{2}, true);
+
+    var found = listingService.getListingById(created.id());
+    assertEquals(newMain.id(), found.mainImageId());
+    assertEquals(List.of(newMain.id(), oldMain.id()), found.imageIds());
+    assertFalse(listingService.getImage(created.id(), oldMain.id()).main());
+  }
+
+  @Test
+  void deletedImageIsGoneFromTheListing() {
+    int landlordId = accountId("landlord@example.test");
+    var start = LocalDate.now().plusMonths(1);
+    var created = listingService.createListing(landlordId,
+        draft("APARTMENT", "Test delete image", List.of(unit("Entire apartment", 500000, List.of(), start, start.plusYears(1)))));
+    var main = listingService.addImage(landlordId, created.id(), "image/png", new byte[]{1}, true);
+    var other = listingService.addImage(landlordId, created.id(), "image/png", new byte[]{2}, false);
+
+    assertThrows(NotALandlordException.class,
+        () -> listingService.deleteImage(accountId("tenant@example.test"), created.id(), other.id()));
+    assertTrue(listingService.deleteImage(landlordId, created.id(), main.id()));
+    assertFalse(listingService.deleteImage(landlordId, created.id(), main.id()));
+
+    var found = listingService.getListingById(created.id());
+    assertEquals(List.of(other.id()), found.imageIds());
+    assertEquals(0, found.mainImageId());
+  }
 }

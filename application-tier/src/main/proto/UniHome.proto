@@ -15,6 +15,7 @@ service ListingService {
   rpc GetCities(GetCitiesRequest) returns (GetCitiesResponse);
   rpc AddListingImage(AddListingImageRequest) returns (ListingImage);
   rpc GetListingImage(GetListingImageRequest) returns (ListingImage);
+  rpc DeleteListingImage(DeleteListingImageRequest) returns (DeleteListingImageResponse);
   rpc UpdateListing(UpdateListingRequest) returns (Listing);
   rpc DeleteListing(DeleteListingRequest) returns (DeleteListingResponse);
 }
@@ -57,7 +58,8 @@ message Listing {
   string postal_code = 8;
   string city = 9;
   repeated Unit units = 10;
-  repeated int32 image_ids = 11;
+  repeated int32 image_ids = 11;   // main photo first
+  int32 main_image_id = 12;        // 0 when there is no main photo
 }
 
 message CreateListingRequest {
@@ -103,6 +105,14 @@ message GetListingImageRequest {
   int32 listing_id = 1;
   int32 image_id = 2;
 }
+
+message DeleteListingImageRequest {
+  int32 landlord_id = 1;
+  int32 listing_id = 2;
+  int32 image_id = 3;
+}
+
+message DeleteListingImageResponse {}
 
 message ListingImage {
   int32 id = 1;

@@ -32,6 +32,8 @@ public interface ListingService {
 
     Optional<ListingImageDto> getImage(int listingId, int imageId);
 
+    boolean deleteImage(int landlordId, int listingId, int imageId);
+
     ListingDto updateListing(int landlordId, int listingId, CreateListingDto dto);
 
     void deleteListing(int landlordId, int listingId);

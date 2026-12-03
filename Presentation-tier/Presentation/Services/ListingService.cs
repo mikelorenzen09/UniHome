@@ -103,6 +103,13 @@ public class ListingService(HttpClient http, ICurrentUser currentUser)
         return new ListingImage(data, response.Content.Headers.ContentType?.MediaType ?? "image/jpeg");
     }
 
+    public async Task<bool> DeleteImageAsync(int listingId, int imageId)
+    {
+        using var request = await LandlordRequestAsync(HttpMethod.Delete, $"api/listings/{listingId}/images/{imageId}");
+        using var response = await http.SendAsync(request);
+        return response.IsSuccessStatusCode;
+    }
+
     public async Task<CreateListingResult> UpdateListingAsync(int listingId, CreateListingRequest listing)
     {
         HttpResponseMessage response;

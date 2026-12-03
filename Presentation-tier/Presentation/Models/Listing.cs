@@ -2,9 +2,11 @@ namespace Presentation.Models;
 
 // a listing as returned by the application tier (amounts in DKK)
 public record Listing(int Id, int LandlordId, string Type, string Title, string Description,
-    string Street, string PostalCode, string City, List<ListingUnit> Units, List<int> ImageIds)
+    string Street, string PostalCode, string City, List<ListingUnit> Units, List<int> ImageIds, int MainImageId)
 {
-    public string MainImage => ImageIds.Count > 0 ? $"listing-images/{Id}/{ImageIds[0]}" : "images/no-photo.svg";
+    public string MainImage => MainImageId > 0 ? $"listing-images/{Id}/{MainImageId}" : "images/no-photo.svg";
+
+    public List<int> OtherImageIds => ImageIds.Where(id => id != MainImageId).ToList();
 }
 
 // one apartment type: Quantity identical apartments with these ApartmentNumbers.

@@ -219,6 +219,50 @@
                     <button type="button" class="btn btn-outline-secondary mb-3" @onclick="() => draft.Units.Add(new())">Add another apartment type</button>
                 }
 
+                <fieldset class="border rounded p-3 mb-3">
+                    <legend class="float-none w-auto px-2 fs-5">Photos</legend>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="edit-main-photo" class="form-label">Main photo</label>
+                            @if (MainPhotoUrl() != null)
+                            {
+                                <div class="mb-2">
+                                    <img src="@MainPhotoUrl()" alt="Main photo" class="rounded" style="width: 160px; aspect-ratio: 3/2; object-fit: cover"/>
+                                    <button type="button" class="btn btn-link btn-sm" @onclick="RemoveMainImage">Remove</button>
+                                </div>
+                            }
+                            <InputFile id="edit-main-photo" class="form-control" accept="image/jpeg,image/png" OnChange="SelectMainImageAsync"/>
+                            <div class="form-text">Shown as the thumbnail on all listing pages. Pick a file to replace it.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="edit-other-photos" class="form-label">Other photos</label>
+                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                @foreach (var imageId in keptImageIds)
+                                {
+                                    <div @key="imageId">
+                                        <img src="listing-images/@Listing.Id/@imageId" alt="Photo" class="rounded d-block" style="width: 100px; aspect-ratio: 3/2; object-fit: cover"/>
+                                        <button type="button" class="btn btn-link btn-sm p-0" @onclick="() => keptImageIds.Remove(imageId)">Remove</button>
+                                    </div>
+                                }
+                                @foreach (var image in newImages)
+                                {
+                                    <div @key="image">
+                                        <img src="@image.Url" alt="@image.Name" class="rounded d-block" style="width: 100px; aspect-ratio: 3/2; object-fit: cover"/>
+                                        <button type="button" class="btn btn-link btn-sm p-0" @onclick="() => newImages.Remove(image)">Remove</button>
+                                    </div>
+                                }
+                            </div>
+                            <InputFile id="edit-other-photos" class="form-control" accept="image/jpeg,image/png" multiple OnChange="SelectOtherImagesAsync"/>
+                            <div class="form-text">Shown on the listing page.</div>
+                        </div>
+                    </div>
+                    <div class="form-text">JPEG or PNG, at most 2 MB each.</div>
+                    @if (imageError != null)
+                    {
+                        <div class="text-danger small mt-1">@imageError</div>
+                    }
+                </fieldset>
+
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top pt-3">
                     <button type="button" class="btn btn-outline-danger" disabled="@busy" @onclick="() => confirmingDelete = true">
                         Delete listing
@@ -320,6 +364,20 @@
                             </ul>
                         }
                     }
+
+                    <h3 class="fs-6 mt-3">Photos after saving</h3>
+                    <div class="d-flex flex-wrap gap-2">
+                        <img src="@(MainPhotoUrl() ?? "images/no-photo.svg")" alt="Main photo" class="rounded"
+                             style="width: 160px; aspect-ratio: 3/2; object-fit: cover"/>
+                        @foreach (var imageId in keptImageIds)
+                        {
+                            <img src="listing-images/@Listing.Id/@imageId" alt="Photo" class="rounded" style="width: 100px; aspect-ratio: 3/2; object-fit: cover"/>
+                        }
+                        @foreach (var image in newImages)
+                        {
+                            <img src="@image.Url" alt="@image.Name" class="rounded" style="width: 100px; aspect-ratio: 3/2; object-fit: cover"/>
+                        }
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="BackToEdit">Back to edit</button>
@@ -352,6 +410,11 @@
     private bool deleting;
     private string? deleteError;
     private List<ChangeGroup>? changes; // not null while the review pop-up is open
+    private bool keepMainImage;
+    private ImageUpload? newMainImage;
+    private List<int> keptImageIds = [];
+    private List<ImageUpload> newImages = [];
+    private string? imageError;
 
     // One line in the review: Before only = removed, After only = added, both = changed
     private record Change(string What, string? Before = null, string? After = null);
@@ -361,7 +424,12 @@
     private bool busy => saving || deleting;
     private bool IsBuilding => draft.Type == "BUILDING";
 
-    protected override void OnInitialized() => draft = ListingDrafts.FromListing(Listing);
+    protected override void OnInitialized()
+    {
+        draft = ListingDrafts.FromListing(Listing);
+        keepMainImage = Listing.MainImageId > 0;
+        keptImageIds = Listing.OtherImageIds;
+    }
 
     // a standalone apartment has exactly one unit
     private IEnumerable<UnitDraft> VisibleUnits() => IsBuilding ? draft.Units : draft.Units.Take(1);
@@ -372,6 +440,8 @@
         refusedMessage = null;
         notConfirmed = false;
         changes = CompareWithSaved(BuildRequest());
+        var photos = ComparePhotos();
+        if (photos.Count > 0) changes.Add(new ChangeGroup("Photos", photos));
     }
 
     private void BackToEdit()
@@ -391,7 +461,7 @@
             switch (await ListingService.UpdateListingAsync(Listing.Id, BuildRequest()))
             {
                 case CreateListingResult.Published saved:
-                    await OnSaved.InvokeAsync(saved.Listing);
+                    await OnSaved.InvokeAsync(await SavePhotosAsync(saved.Listing));
                     break;
                 case CreateListingResult.Invalid invalid:
                     // back to the form, which shows what must be corrected
@@ -409,6 +479,79 @@
         finally
         {
             saving = false;
+        }
+    }
+
+    private string? MainPhotoUrl()
+    {
+        if (newMainImage != null) return newMainImage.Url;
+        return keepMainImage ? Listing.MainImage : null;
+    }
+
+    private void RemoveMainImage()
+    {
+        if (newMainImage != null) newMainImage = null;
+        else keepMainImage = false;
+    }
+
+    private async Task SelectMainImageAsync(InputFileChangeEventArgs e)
+    {
+        imageError = ImageUpload.Check(e.File);
+        if (imageError == null) newMainImage = await ImageUpload.ReadAsync(e.File);
+    }
+
+    private async Task SelectOtherImagesAsync(InputFileChangeEventArgs e)
+    {
+        imageError = null;
+        foreach (var file in e.GetMultipleFiles(10))
+        {
+            var error = ImageUpload.Check(file);
+            if (error != null)
+            {
+                imageError = error;
+                continue;
+            }
+            newImages.Add(await ImageUpload.ReadAsync(file));
+        }
+    }
+
+    private List<Change> ComparePhotos()
+    {
+        var lines = new List<Change>();
+        if (newMainImage != null)
+            lines.Add(new Change("Main photo", After: newMainImage.Name));
+        else if (Listing.MainImageId > 0 && !keepMainImage)
+            lines.Add(new Change("Main photo", Before: "removed"));
+        var removed = Listing.OtherImageIds.Count - keptImageIds.Count;
+        if (removed > 0)
+            lines.Add(new Change("Other photos", Before: $"{removed} removed"));
+        if (newImages.Count > 0)
+            lines.Add(new Change("Other photos", After: $"{newImages.Count} added"));
+        return lines;
+    }
+
+    private async Task<Listing> SavePhotosAsync(Listing saved)
+    {
+        if (ComparePhotos().Count == 0) return saved;
+        try
+        {
+            if (newMainImage != null)
+                await ListingService.AddImageAsync(Listing.Id, newMainImage.Data, newMainImage.ContentType, true);
+            foreach (var image in newImages)
+            {
+                await ListingService.AddImageAsync(Listing.Id, image.Data, image.ContentType, false);
+            }
+            if (Listing.MainImageId > 0 && (!keepMainImage || newMainImage != null))
+                await ListingService.DeleteImageAsync(Listing.Id, Listing.MainImageId);
+            foreach (var imageId in Listing.OtherImageIds.Except(keptImageIds))
+            {
+                await ListingService.DeleteImageAsync(Listing.Id, imageId);
+            }
+            return await ListingService.GetListingAsync(Listing.Id) ?? saved;
+        }
+        catch (HttpRequestException)
+        {
+            return saved;
         }
     }
 
