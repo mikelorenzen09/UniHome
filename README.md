@@ -59,8 +59,13 @@ Each tier needs the one below it, so start them bottom-up.
 | `GET` | `/api/saved-listings` | - | `200` + the tenant's saved published listings, newest save first; `403` if the account is not a tenant |
 | `PUT` | `/api/saved-listings/{listingId}` | - | `204` (also when already saved); `403` if the account is not a tenant; `404` if the listing does not exist |
 | `DELETE` | `/api/saved-listings/{listingId}` | - | `204` (also when not saved) |
+| `GET` | `/api/my-listings` | - | `200` + the landlord's published listings, newest first; `403` if the account is not a landlord |
+| `PUT` | `/api/my-listings/{listingId}` | create-listing JSON, with the `id` of each unit and period to keep | `200` + changed listing; `400` + every field to correct; `403` if not a landlord; `404` if the listing is deleted or another landlord's; `503` if the save could not be confirmed |
+| `DELETE` | `/api/my-listings/{listingId}` | - | `204`; `403` if not a landlord; `404` if the listing is deleted or another landlord's; `503` if the deletion could not be confirmed |
 
-The saved-listings endpoints identify the caller by the `X-User-Id` header, which Blazor sets from the login cookie (same as the chat API).
+Editing a listing (`PUT /api/my-listings/{listingId}`) cannot change its `type`. A unit or period with an `id` is changed, one without an `id` is added, and any left out is withdrawn. Existing periods may have started already; new ones must start today or later. Deleting a listing withdraws it (`status = 'WITHDRAWN'`): it disappears from every page, but its rows stay because leases, chats and saves refer to them.
+
+The saved-listings and my-listings endpoints identify the caller by the `X-User-Id` header, which Blazor sets from the login cookie (same as the chat API).
 
 FR06 create-listing JSON (camelCase, amounts in DKK, dates `YYYY-MM-DD`, end date exclusive). Blazor fills `landlordId` from the login cookie:
 
@@ -89,6 +94,9 @@ Defined in `UniHome.proto`, service `ListingService`:
 | `SaveListing` | `SavedListingRequest { tenant_id, listing_id }` | `SavedListingResponse {}`, `PERMISSION_DENIED` if not a tenant, or `NOT_FOUND` |
 | `UnsaveListing` | `SavedListingRequest { tenant_id, listing_id }` | `SavedListingResponse {}` |
 | `GetSavedListings` | `GetSavedListingsRequest { tenant_id }` | `GetListingsResponse`, or `PERMISSION_DENIED` if not a tenant |
+| `GetLandlordListings` | `GetLandlordListingsRequest { landlord_id }` | `GetListingsResponse` (published only), or `PERMISSION_DENIED` if not a landlord |
+| `UpdateListing` | `UpdateListingRequest { landlord_id, Listing listing }` (`listing.id` = listing to change) | changed `Listing`; `PERMISSION_DENIED` if not a landlord; `NOT_FOUND` if withdrawn or another landlord's; `INVALID_ARGUMENT` if the type changes or a unit/period id isn't part of the listing |
+| `DeleteListing` | `DeleteListingRequest { landlord_id, listing_id }` | `DeleteListingResponse {}` (listing withdrawn); `PERMISSION_DENIED` or `NOT_FOUND` as above |
 
 A `Listing` holds `repeated Unit units`, and each `Unit` holds `quantity`, `repeated string apartment_numbers` and `repeated RentalPeriod periods`, matching the `unihome_eer.listing`, `unit` and `rental_period` tables (`unit.apartment_numbers` stores the numbers as `'1, 2, 3'`). IDs are integers, amounts are whole øre (`int64`, 3500.00 DKK = 350000), dates are `"YYYY-MM-DD"` strings. The data tier saves a listing with all its units and periods in one save call.
 

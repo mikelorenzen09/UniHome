@@ -13,6 +13,8 @@ service ListingService {
   rpc GetLandlordListings(GetLandlordListingsRequest) returns (GetListingsResponse);
   rpc AddListingImage(AddListingImageRequest) returns (ListingImage);
   rpc GetListingImage(GetListingImageRequest) returns (ListingImage);
+  rpc UpdateListing(UpdateListingRequest) returns (Listing);
+  rpc DeleteListing(DeleteListingRequest) returns (DeleteListingResponse);
 }
 
 enum ListingType {
@@ -107,6 +109,21 @@ message ListingImage {
   bytes data = 4;
   bool is_main = 5;
 }
+
+// Changes a published listing of the landlord. The type cannot change.
+// Units and periods with an id are changed, id 0 adds a new one, and any that are left out are withdrawn (hidden).
+message UpdateListingRequest {
+  int32 landlord_id = 1;     // the signed-in landlord, must own the listing
+  Listing listing = 2;       // listing.id = the listing to change
+}
+
+// Withdraws (hides) a listing; the rows stay in the database for leases and chats
+message DeleteListingRequest {
+  int32 landlord_id = 1;
+  int32 listing_id = 2;
+}
+
+message DeleteListingResponse {}
 
 service AccountService {
   rpc CreateAccount(CreateAccountRequest) returns (Account);

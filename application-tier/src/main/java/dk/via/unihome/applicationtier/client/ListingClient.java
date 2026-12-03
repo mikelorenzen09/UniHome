@@ -73,6 +73,21 @@ public class ListingClient
     return withTimeout().getLandlordListings(request).getListingsList();
   }
 
+  public Listing updateListing(int landlordId, Listing listing)
+  {
+    UpdateListingRequest request = UpdateListingRequest.newBuilder()
+        .setLandlordId(landlordId).setListing(listing).build();
+    return withTimeout().updateListing(request);
+  }
+
+  // withdraws (hides) the listing
+  public void deleteListing(int landlordId, int listingId)
+  {
+    DeleteListingRequest request = DeleteListingRequest.newBuilder()
+        .setLandlordId(landlordId).setListingId(listingId).build();
+    withTimeout().deleteListing(request);
+  }
+
   public Optional<Listing> getListing(int id)
   {
     GetListingRequest request = GetListingRequest.newBuilder().setId(id)

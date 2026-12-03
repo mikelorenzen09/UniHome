@@ -31,13 +31,21 @@ public class ListingValidator {
   }
 
   public List<FieldErrorDto> validate(CreateListingDto listing, LocalDate today) {
+    return validate(listing, today, false);
+  }
+
+  public List<FieldErrorDto> validateEdit(CreateListingDto listing, LocalDate today) {
+    return validate(listing, today, true);
+  }
+
+  private List<FieldErrorDto> validate(CreateListingDto listing, LocalDate today, boolean editing) {
     var errors = new ArrayList<FieldErrorDto>();
     if (listing == null) {
       errors.add(new FieldErrorDto("", "The listing is missing."));
       return errors;
     }
 
-    if (listing.landlordId() == null) errors.add(new FieldErrorDto("landlordId", "Sign in as a landlord to publish a listing."));
+    if (!editing && listing.landlordId() == null) errors.add(new FieldErrorDto("landlordId", "Sign in as a landlord to publish a listing."));
     if (listing.type() == null || !TYPES.contains(listing.type()))
       errors.add(new FieldErrorDto("type", "Choose a standalone apartment or a building with rooms."));
     requiredText(errors, "title", "Title", listing.title(), 255);
@@ -49,11 +57,11 @@ public class ListingValidator {
     if (listing.country() == null || !DENMARK.contains(listing.country().strip().toLowerCase()))
       errors.add(new FieldErrorDto("country", "UniHome only supports properties in Denmark."));
 
-    validateUnits(errors, listing, today);
+    validateUnits(errors, listing, today, editing);
     return errors;
   }
 
-  private void validateUnits(List<FieldErrorDto> errors, CreateListingDto listing, LocalDate today) {
+  private void validateUnits(List<FieldErrorDto> errors, CreateListingDto listing, LocalDate today, boolean editing) {
     var isBuilding = "BUILDING".equals(listing.type());
     var units = listing.units() == null ? List.<CreateUnitDto>of() : listing.units();
     if ("APARTMENT".equals(listing.type()) && units.size() != 1)
@@ -80,7 +88,7 @@ public class ListingValidator {
       amount(errors, path + ".fixedUtilities", "Fixed monthly utilities", unit.fixedUtilities(), true);
       amount(errors, path + ".deposit", "Deposit", unit.deposit(), true);
       validateQuantityAndNumbers(errors, path, unit, isBuilding, usedNumbers);
-      validatePeriods(errors, path, unit.periods(), today);
+      validatePeriods(errors, path, unit.periods(), today, editing);
     }
   }
 
@@ -116,7 +124,7 @@ public class ListingValidator {
   }
 
   private void validatePeriods(List<FieldErrorDto> errors, String unitPath, List<CreateRentalPeriodDto> periods,
-                               LocalDate today) {
+                               LocalDate today, boolean editing) {
     if (periods == null || periods.isEmpty()) {
       errors.add(new FieldErrorDto(unitPath + ".periods", "Add at least one rental period."));
       return;
@@ -127,7 +135,8 @@ public class ListingValidator {
       var path = unitPath + ".periods[" + p + "]";
       var start = date(errors, path + ".startDate", "Start date", period == null ? null : period.startDate());
       var end = date(errors, path + ".endDate", "End date", period == null ? null : period.endDate());
-      if (start != null && start.isBefore(today))
+      var existing = editing && period != null && period.id() != null && period.id() > 0;
+      if (start != null && start.isBefore(today) && !existing)
         errors.add(new FieldErrorDto(path + ".startDate", "The start date cannot be in the past."));
       if (start != null && end != null && !end.isAfter(start))
         errors.add(new FieldErrorDto(path + ".endDate", "The end date must be after the start date."));

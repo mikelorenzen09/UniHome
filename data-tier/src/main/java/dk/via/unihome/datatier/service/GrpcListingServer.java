@@ -7,6 +7,8 @@ import dk.via.unihome.datatier.model.RentalPeriodRecord;
 import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.generated.AddListingImageRequest;
 import dk.via.unihome.generated.CreateListingRequest;
+import dk.via.unihome.generated.DeleteListingRequest;
+import dk.via.unihome.generated.DeleteListingResponse;
 import dk.via.unihome.generated.GetLandlordListingsRequest;
 import dk.via.unihome.generated.GetListingImageRequest;
 import dk.via.unihome.generated.GetListingRequest;
@@ -21,6 +23,7 @@ import dk.via.unihome.generated.RentalPeriod;
 import dk.via.unihome.generated.SavedListingRequest;
 import dk.via.unihome.generated.SavedListingResponse;
 import dk.via.unihome.generated.Unit;
+import dk.via.unihome.generated.UpdateListingRequest;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import org.slf4j.Logger;
@@ -181,6 +184,27 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
   }
 
   @Override
+  public void updateListing(UpdateListingRequest request, StreamObserver<Listing> responseObserver) {
+    ListingRecord updated;
+    try {
+      updated = listingService.updateListing(request.getLandlordId(), ListingMapper.fromProto(request.getListing()));
+    } catch (NotALandlordException e) {
+      responseObserver.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    } catch (ListingNotFoundException e) {
+      responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    } catch (IllegalArgumentException | DateTimeParseException | DataIntegrityViolationException e) {
+      // application tier validates first, so this only happens if a request skips it
+      responseObserver.onError(Status.INVALID_ARGUMENT.withDescription("Invalid listing data").asRuntimeException());
+      return;
+    }
+    responseObserver.onNext(ListingMapper.toProto(updated));
+    LOG.info("Listing [{}] updated by landlord [{}]", updated.id(), request.getLandlordId());
+    responseObserver.onCompleted();
+  }
+
+  @Override
   public void getListingImage(GetListingImageRequest request, StreamObserver<ListingImage> responseObserver) {
     var image = listingService.getImage(request.getListingId(), request.getImageId());
     if (image == null) {
@@ -197,6 +221,22 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
         .setData(ByteString.copyFrom(image.data()))
         .setIsMain(image.main())
         .build());
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void deleteListing(DeleteListingRequest request, StreamObserver<DeleteListingResponse> responseObserver) {
+    try {
+      listingService.withdrawListing(request.getLandlordId(), request.getListingId());
+    } catch (NotALandlordException e) {
+      responseObserver.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    } catch (ListingNotFoundException e) {
+      responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    }
+    responseObserver.onNext(DeleteListingResponse.getDefaultInstance());
+    LOG.info("Listing [{}] withdrawn by landlord [{}]", request.getListingId(), request.getLandlordId());
     responseObserver.onCompleted();
   }
 
@@ -235,18 +275,19 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
       return builder.build();
     }
 
+    // Keeps the ids: createListing ignores them, updateListing uses them to match existing units and periods
     static ListingRecord fromProto(Listing listing) {
       var units = listing.getUnitsList().stream()
-          .map(unit -> new UnitRecord(0, unit.getName(), unit.getSizeM2(), unit.getFurnished(),
+          .map(unit -> new UnitRecord(unit.getId(), unit.getName(), unit.getSizeM2(), unit.getFurnished(),
               unit.getNumberOfRooms() == 0 ? null : unit.getNumberOfRooms(),
               unit.getMonthlyRentOre(), unit.getFixedUtilitiesOre(), unit.getDepositOre(),
               unit.getQuantity(), unit.getApartmentNumbersList(),
               unit.getPeriodsList().stream()
-                  .map(period -> new RentalPeriodRecord(0, LocalDate.parse(period.getStartDate()),
+                  .map(period -> new RentalPeriodRecord(period.getId(), LocalDate.parse(period.getStartDate()),
                       LocalDate.parse(period.getEndDate())))
                   .toList()))
           .toList();
-      return new ListingRecord(0, 0, listing.getType().name(), listing.getTitle(), listing.getDescription(),
+      return new ListingRecord(listing.getId(), 0, listing.getType().name(), listing.getTitle(), listing.getDescription(),
           listing.getStreet(), listing.getPostalCode(), listing.getCity(), units, List.of());
     }
   }

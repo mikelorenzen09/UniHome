@@ -103,9 +103,39 @@ public class ListingServiceImpl implements ListingService {
     }
 
     @Override
+    public ListingDto updateListing(int landlordId, int listingId, CreateListingDto dto) {
+        var errors = validator.validateEdit(dto, LocalDate.now(DENMARK));
+        if (!errors.isEmpty()) throw new InvalidListingException(errors);
+
+        try {
+            var listing = toProto(dto).toBuilder().setId(listingId).build();
+            return toDto(listingClient.updateListing(landlordId, listing));
+        } catch (StatusRuntimeException e) {
+            switch (e.getStatus().getCode()) {
+                case PERMISSION_DENIED -> throw new NotALandlordException();
+                case NOT_FOUND -> throw new ListingNotFoundException();
+                case INVALID_ARGUMENT -> throw new InvalidListingException(
+                        List.of(new FieldErrorDto("", "The changes could not be saved. Check the details.")));
+                default -> throw new SaveNotConfirmedException(e);
+            }
+        }
+    }
+
+    @Override
     public Optional<ListingImageDto> getImage(int listingId, int imageId) {
         return listingClient.getListingImage(listingId, imageId)
                 .map(image -> new ListingImageDto(image.getContentType(), image.getData().toByteArray()));
+    }
+
+    @Override
+    public void deleteListing(int landlordId, int listingId) {
+        try {
+            listingClient.deleteListing(landlordId, listingId);
+        } catch (StatusRuntimeException e) {
+            if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotALandlordException();
+            if (e.getStatus().getCode() == Status.Code.NOT_FOUND) throw new ListingNotFoundException();
+            throw new SaveNotConfirmedException(e);
+        }
     }
 
     private static Listing toProto(CreateListingDto dto) {
@@ -129,9 +159,12 @@ public class ListingServiceImpl implements ListingService {
                     .setDepositOre(toOre(unitDto.deposit()))
                     // a standalone apartment is always one apartment
                     .setQuantity(isBuilding ? unitDto.quantity() : 1)
-                    .addAllApartmentNumbers(numbers.stream().map(String::strip).toList());
+                    .addAllApartmentNumbers(numbers.stream().map(String::strip).toList())
+                    // id is 0 for new units
+                    .setId(unitDto.id() == null ? 0 : unitDto.id());
             for (var periodDto : unitDto.periods()) {
                 unit.addPeriods(RentalPeriod.newBuilder()
+                        .setId(periodDto.id() == null ? 0 : periodDto.id())
                         .setStartDate(periodDto.startDate().strip())
                         .setEndDate(periodDto.endDate().strip()));
             }

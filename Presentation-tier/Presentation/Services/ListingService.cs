@@ -23,10 +23,7 @@ public class ListingService(HttpClient http, ICurrentUser currentUser)
     // the listings the signed-in landlord has posted; the landlord id comes from the login cookie
     public async Task<List<Listing>> GetMyListingsAsync()
     {
-        var landlordId = await currentUser.GetIdAsync()
-                         ?? throw new HttpRequestException("Sign in as a landlord to see your listings.");
-        using var request = new HttpRequestMessage(HttpMethod.Get, "api/my-listings");
-        request.Headers.Add("X-User-Id", landlordId.ToString());
+        using var request = await LandlordRequestAsync(HttpMethod.Get, "api/my-listings");
         using var response = await http.SendAsync(request);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<List<Listing>>() ?? [];
@@ -84,6 +81,61 @@ public class ListingService(HttpClient http, ICurrentUser currentUser)
         response.EnsureSuccessStatusCode();
         var data = await response.Content.ReadAsByteArrayAsync();
         return new ListingImage(data, response.Content.Headers.ContentType?.MediaType ?? "image/jpeg");
+    }
+
+    public async Task<CreateListingResult> UpdateListingAsync(int listingId, CreateListingRequest listing)
+    {
+        HttpResponseMessage response;
+        try
+        {
+            using var request = await LandlordRequestAsync(HttpMethod.Put, $"api/my-listings/{listingId}");
+            request.Content = JsonContent.Create(listing);
+            response = await http.SendAsync(request);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return new CreateListingResult.NotConfirmed();
+        }
+
+        if (response.IsSuccessStatusCode)
+        {
+            var saved = await response.Content.ReadFromJsonAsync<Listing>();
+            return saved is null ? new CreateListingResult.NotConfirmed() : new CreateListingResult.Published(saved);
+        }
+
+        var error = await ReadErrorAsync(response);
+        return response.StatusCode switch
+        {
+            HttpStatusCode.BadRequest => new CreateListingResult.Invalid(error?.Message ?? "Some details must be corrected.", error?.Errors ?? []),
+            HttpStatusCode.Forbidden or HttpStatusCode.NotFound =>
+                new CreateListingResult.Refused(error?.Message ?? "This listing can't be changed."),
+            _ => new CreateListingResult.NotConfirmed()
+        };
+    }
+
+    public async Task<string?> DeleteListingAsync(int listingId)
+    {
+        try
+        {
+            using var request = await LandlordRequestAsync(HttpMethod.Delete, $"api/my-listings/{listingId}");
+            using var response = await http.SendAsync(request);
+            if (response.IsSuccessStatusCode) return null;
+            var error = await ReadErrorAsync(response);
+            return error?.Message ?? "The listing could not be deleted. Try again.";
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return "The listing could not be deleted. Check that the application tier is running and try again.";
+        }
+    }
+
+    private async Task<HttpRequestMessage> LandlordRequestAsync(HttpMethod method, string url)
+    {
+        var landlordId = await currentUser.GetIdAsync()
+                         ?? throw new HttpRequestException("Sign in as a landlord to manage your listings.");
+        var request = new HttpRequestMessage(method, url);
+        request.Headers.Add("X-User-Id", landlordId.ToString());
+        return request;
     }
 
     private static async Task<ErrorResponse?> ReadErrorAsync(HttpResponseMessage response)

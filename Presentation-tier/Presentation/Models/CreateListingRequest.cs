@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 namespace Presentation.Models;
@@ -19,6 +20,8 @@ public class CreateListingRequest
 // the standalone apartment, or one apartment type in a building ("Quantity" identical apartments)
 public class UnitDraft
 {
+    // null when creating; when editing, the existing apartment type (null = a new one)
+    public int? Id { get; set; }
     public string Name { get; set; } = "";
     public int? SizeM2 { get; set; }
     public bool Furnished { get; set; }
@@ -38,13 +41,49 @@ public class UnitDraft
 // sent as "YYYY-MM-DD"; the end date is exclusive
 public class PeriodDraft
 {
+    // null when creating; when editing, the existing rental period (null = a new one)
+    public int? Id { get; set; }
     public DateOnly? StartDate { get; set; }
     public DateOnly? EndDate { get; set; }
 }
 
 public record FieldError(string Field, string Message);
 
+// the edit form starts from the listing as it is now, keeping the ids so the server knows what changed
+public static class ListingDrafts
+{
+    public static CreateListingRequest FromListing(Listing listing) => new()
+    {
+        Type = listing.Type,
+        Title = listing.Title,
+        Description = listing.Description,
+        Street = listing.Street,
+        PostalCode = listing.PostalCode,
+        City = listing.City,
+        Units = listing.Units.Select(unit => new UnitDraft
+        {
+            Id = unit.Id,
+            Name = unit.Name,
+            SizeM2 = unit.SizeM2,
+            Furnished = unit.Furnished,
+            NumberOfRooms = unit.NumberOfRooms,
+            MonthlyRent = unit.MonthlyRent,
+            FixedUtilities = unit.FixedUtilities,
+            Deposit = unit.Deposit,
+            Quantity = unit.Quantity,
+            ApartmentNumbersText = string.Join(", ", unit.ApartmentNumbers),
+            Periods = unit.Periods.Select(period => new PeriodDraft
+            {
+                Id = period.Id,
+                StartDate = DateOnly.TryParseExact(period.StartDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) ? start : null,
+                EndDate = DateOnly.TryParseExact(period.EndDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end) ? end : null
+            }).ToList()
+        }).ToList()
+    };
+}
+
 // what happened when the listing was submitted (FR06 step 6 and ALT*1-3)
+// also used for editing a listing: Published = the changes were saved
 public abstract record CreateListingResult
 {
     public sealed record Published(Listing Listing) : CreateListingResult;

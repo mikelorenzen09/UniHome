@@ -1,6 +1,7 @@
 @page "/my-listings"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "LANDLORD")]
 @attribute [StreamRendering]
+@rendermode InteractiveServer
 @using System.Security.Claims
 @using Presentation.Models
 @using Presentation.Services
@@ -18,6 +19,11 @@
     </div>
     <a href="listings/create" class="btn btn-primary">Create listing</a>
 </div>
+
+@if (statusMessage != null)
+{
+    <div class="alert alert-success" role="status">@statusMessage</div>
+}
 
 @if (errorMessage != null)
 {
@@ -46,10 +52,15 @@ else
             <img src="@listing.MainImage" alt="@listing.Title" class="rounded align-self-start"
                  style="width: 240px; aspect-ratio: 3/2; object-fit: cover"/>
             <div class="flex-grow-1">
-                <ListingDetails Listing="listing"/>
+                <ListingDetails Listing="listing" OnEdit="() => StartEditing(listing)"/>
             </div>
         </div>
     }
+}
+
+@if (editing != null)
+{
+    <EditListingDialog Listing="editing" OnSaved="Saved" OnDeleted="Deleted" OnClose="() => editing = null"/>
 }
 
 @code {
@@ -60,6 +71,8 @@ else
     private string? landlordName;
     private string? landlordEmail;
     private int apartmentCount;
+    private Listing? editing;
+    private string? statusMessage;
 
     protected override async Task OnInitializedAsync()
     {
@@ -73,11 +86,37 @@ else
         try
         {
             listings = await ListingService.GetMyListingsAsync();
-            apartmentCount = listings.Sum(l => l.Units.Sum(u => u.Quantity));
+            CountApartments();
         }
         catch (HttpRequestException)
         {
             errorMessage = "Cannot load your listings, see if application tier is running";
         }
     }
+
+    private void StartEditing(Listing listing)
+    {
+        statusMessage = null;
+        editing = listing;
+    }
+
+    private void Saved(Listing saved)
+    {
+        var index = listings?.FindIndex(l => l.Id == saved.Id) ?? -1;
+        if (index >= 0) listings![index] = saved;
+        CountApartments();
+        editing = null;
+        statusMessage = $"Your changes to \"{saved.Title}\" are saved.";
+    }
+
+    private void Deleted(int listingId)
+    {
+        var title = listings?.FirstOrDefault(l => l.Id == listingId)?.Title;
+        listings?.RemoveAll(l => l.Id == listingId);
+        CountApartments();
+        editing = null;
+        statusMessage = $"\"{title}\" is deleted.";
+    }
+
+    private void CountApartments() => apartmentCount = listings?.Sum(l => l.Units.Sum(u => u.Quantity)) ?? 0;
 }

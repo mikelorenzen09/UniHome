@@ -24,4 +24,8 @@ public interface ListingService {
     Optional<Integer> addImage(int landlordId, int listingId, String contentType, byte[] data, boolean main);
 
     Optional<ListingImageDto> getImage(int listingId, int imageId);
+
+    ListingDto updateListing(int landlordId, int listingId, CreateListingDto dto);
+
+    void deleteListing(int landlordId, int listingId);
 }

@@ -5,10 +5,19 @@
 <article class="card mb-4">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-baseline gap-2">
         <h2 class="fs-5 mb-0">@Listing.Title</h2>
-        <span class="text-body-secondary">
-            @(Listing.Type == "BUILDING" ? "Building" : "Standalone apartment") ·
-            @ApartmentCount @(ApartmentCount == 1 ? "apartment" : "apartments")
-        </span>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="text-body-secondary">
+                @(Listing.Type == "BUILDING" ? "Building" : "Standalone apartment") ·
+                @ApartmentCount @(ApartmentCount == 1 ? "apartment" : "apartments")
+            </span>
+            @if (OnEdit.HasDelegate)
+            {
+                <button type="button" class="btn btn-outline-primary btn-sm" @onclick="OnEdit"
+                        aria-label="@($"Edit listing {Listing.Title}")">
+                    Edit listing
+                </button>
+            }
+        </div>
     </div>
     <div class="card-body">
         <p class="mb-1"><strong>Address:</strong> @Listing.Street, @Listing.PostalCode @Listing.City, Denmark</p>
@@ -76,6 +85,8 @@
     private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
 
     [Parameter, EditorRequired] public Listing Listing { get; set; } = default!;
+    // shows the "Edit listing" button (the landlord's My listings page)
+    [Parameter] public EventCallback OnEdit { get; set; }
 
     private int ApartmentCount => Listing.Units.Sum(u => u.Quantity);
 

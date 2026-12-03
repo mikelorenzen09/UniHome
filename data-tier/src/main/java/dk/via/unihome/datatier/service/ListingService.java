@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 
 @Service
@@ -27,6 +29,7 @@ public class ListingService {
 
   private static final String PUBLISHED = "PUBLISHED";
   private static final String OFFERED = "OFFERED";
+  private static final String WITHDRAWN = "WITHDRAWN";
 
   private final ListingRepository listingRepository;
   private final AccountRepository accountRepository;
@@ -57,22 +60,10 @@ public class ListingService {
 
     for (var unitDraft : draft.units()) {
       var unit = new UnitEntity();
-      unit.setName(unitDraft.name());
-      unit.setSize(unitDraft.sizeM2());
-      unit.setFurnished(unitDraft.furnished());
-      unit.setNumberOfRooms(unitDraft.numberOfRooms());
-      unit.setMonthlyRent(toDkk(unitDraft.monthlyRentOre()));
-      unit.setFixedUtilities(toDkk(unitDraft.fixedUtilitiesOre()));
-      unit.setDeposit(toDkk(unitDraft.depositOre()));
-      unit.setQuantity(unitDraft.quantity());
-      unit.setApartmentNumbers(String.join(", ", unitDraft.apartmentNumbers()));
+      copyDetails(unitDraft, unit);
       unit.setStatus(PUBLISHED);
       for (var periodDraft : unitDraft.periods()) {
-        var period = new RentalPeriodEntity();
-        period.setStartDate(periodDraft.startDate());
-        period.setEndDate(periodDraft.endDate());
-        period.setStatus(OFFERED);
-        unit.addPeriod(period);
+        unit.addPeriod(newPeriod(periodDraft));
       }
       listing.addUnit(unit);
     }
@@ -127,7 +118,7 @@ public class ListingService {
   // The listings the landlord has posted, newest first
   public List<ListingRecord> getLandlordListings(int landlordId) {
     requireLandlord(landlordId);
-    return listingRepository.findByLandlordIdOrderByIdDesc(landlordId).stream()
+    return listingRepository.findByLandlordIdAndStatusOrderByIdDesc(landlordId, PUBLISHED).stream()
         .map(this::toRecord)
         .toList();
   }
@@ -155,6 +146,107 @@ public class ListingService {
   private static ListingImageRecord toImageRecord(ListingImageEntity image) {
     return new ListingImageRecord(image.getId(), image.getListingId(), image.getContentType(), image.getData(),
         image.isMain());
+  }
+
+  // Changes the landlord's published listing. Units and periods are matched by id: an id of 0 is new,
+  // Any published unit or offered period left out of the draft is withdrawn, cuz we keep leases and chats
+  public ListingRecord updateListing(int landlordId, ListingRecord draft) {
+    requireLandlord(landlordId);
+    var listing = findOwnListing(landlordId, draft.id());
+    if (!listing.getListingType().equals(draft.type()))
+      throw new IllegalArgumentException("The type of a listing cannot be changed");
+
+    listing.setTitle(draft.title());
+    listing.setDescription(draft.description());
+    listing.setStreet(draft.street());
+    listing.setPostalCode(draft.postalCode());
+    listing.setCity(draft.city());
+
+    var published = new HashMap<Integer, UnitEntity>();
+    listing.getUnits().stream()
+        .filter(unit -> PUBLISHED.equals(unit.getStatus()))
+        .forEach(unit -> published.put(unit.getId(), unit));
+    var kept = new HashSet<Integer>();
+
+    for (var unitDraft : draft.units()) {
+      UnitEntity unit;
+      if (unitDraft.id() == 0) {
+        unit = new UnitEntity();
+        unit.setStatus(PUBLISHED);
+        listing.addUnit(unit);
+      } else {
+        unit = published.get(unitDraft.id());
+        if (unit == null || !kept.add(unit.getId()))
+          throw new IllegalArgumentException("Unit [%d] is not part of listing [%d]".formatted(unitDraft.id(), listing.getId()));
+      }
+      copyDetails(unitDraft, unit);
+      updatePeriods(unit, unitDraft.periods());
+    }
+
+    published.values().stream()
+        .filter(unit -> !kept.contains(unit.getId()))
+        .forEach(unit -> unit.setStatus(WITHDRAWN));
+
+    return toRecord(listingRepository.saveAndFlush(listing));
+  }
+
+  // the listing is withdrawn so it disappears everywhere, but the rows stay for leases and chats
+  public void withdrawListing(int landlordId, int listingId) {
+    requireLandlord(landlordId);
+    var listing = findOwnListing(landlordId, listingId);
+    listing.setStatus(WITHDRAWN);
+    listingRepository.saveAndFlush(listing);
+  }
+
+  // a published listing of this landlord
+  private ListingEntity findOwnListing(int landlordId, int listingId) {
+    return listingRepository.findByIdAndStatus(listingId, PUBLISHED)
+        .filter(listing -> listing.getLandlordId() == landlordId)
+        .orElseThrow(() -> new ListingNotFoundException(listingId));
+  }
+
+  private static void updatePeriods(UnitEntity unit, List<RentalPeriodRecord> drafts) {
+    var offered = new HashMap<Integer, RentalPeriodEntity>();
+    unit.getPeriods().stream()
+        .filter(period -> OFFERED.equals(period.getStatus()))
+        .forEach(period -> offered.put(period.getId(), period));
+    var kept = new HashSet<Integer>();
+
+    for (var draft : drafts) {
+      if (draft.id() == 0) {
+        unit.addPeriod(newPeriod(draft));
+        continue;
+      }
+      var period = offered.get(draft.id());
+      if (period == null || !kept.add(period.getId()))
+        throw new IllegalArgumentException("Rental period [%d] is not part of this unit".formatted(draft.id()));
+      period.setStartDate(draft.startDate());
+      period.setEndDate(draft.endDate());
+    }
+
+    offered.values().stream()
+        .filter(period -> !kept.contains(period.getId()))
+        .forEach(period -> period.setStatus(WITHDRAWN));
+  }
+
+  private static void copyDetails(UnitRecord draft, UnitEntity unit) {
+    unit.setName(draft.name());
+    unit.setSize(draft.sizeM2());
+    unit.setFurnished(draft.furnished());
+    unit.setNumberOfRooms(draft.numberOfRooms());
+    unit.setMonthlyRent(toDkk(draft.monthlyRentOre()));
+    unit.setFixedUtilities(toDkk(draft.fixedUtilitiesOre()));
+    unit.setDeposit(toDkk(draft.depositOre()));
+    unit.setQuantity(draft.quantity());
+    unit.setApartmentNumbers(String.join(", ", draft.apartmentNumbers()));
+  }
+
+  private static RentalPeriodEntity newPeriod(RentalPeriodRecord draft) {
+    var period = new RentalPeriodEntity();
+    period.setStartDate(draft.startDate());
+    period.setEndDate(draft.endDate());
+    period.setStatus(OFFERED);
+    return period;
   }
 
   private void requireLandlord(int accountId) {
