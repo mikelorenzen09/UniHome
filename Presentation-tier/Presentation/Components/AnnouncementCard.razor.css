@@ -28,8 +28,18 @@
                 linear-gradient(var(--notice-muted), var(--notice-muted)) center 64% / .52rem 1px no-repeat;
 }
 
-.notice h2 {
+.notice-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .35rem .75rem;
     margin-bottom: .35rem;
+}
+
+.notice-heading h2 {
+    min-width: 0;
+    margin: 0;
     font-size: 1.2rem;
     font-weight: 720;
     overflow-wrap: anywhere;

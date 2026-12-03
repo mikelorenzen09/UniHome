@@ -3,7 +3,10 @@
 <article class="notice">
     <div class="notice-icon" aria-hidden="true"><span></span></div>
     <div>
-        <h2>@Announcement.Title</h2>
+        <div class="notice-heading">
+            <h2>@Announcement.Title</h2>
+            @Actions
+        </div>
         <p class="notice-meta">
             <time datetime="@Announcement.CreatedAt.ToString("O")">@Announcement.CreatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm")</time>
             @if (!string.IsNullOrWhiteSpace(BuildingTitle))
@@ -18,4 +21,5 @@
 @code {
     [Parameter, EditorRequired] public BuildingAnnouncement Announcement { get; set; } = null!;
     [Parameter] public string? BuildingTitle { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
 }

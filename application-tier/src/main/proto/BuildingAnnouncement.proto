@@ -7,6 +7,7 @@ service BuildingAnnouncementService {
   rpc GetBuildingAnnouncements(GetBuildingAnnouncementsRequest) returns (GetBuildingAnnouncementsResponse);
   rpc GetTenantAnnouncements(GetTenantAnnouncementsRequest) returns (GetBuildingAnnouncementsResponse);
   rpc CreateBuildingAnnouncement(CreateBuildingAnnouncementRequest) returns (BuildingAnnouncement);
+  rpc DeleteBuildingAnnouncement(DeleteBuildingAnnouncementRequest) returns (DeleteBuildingAnnouncementResponse);
 }
 
 message GetBuildingAnnouncementsRequest {
@@ -27,6 +28,13 @@ message CreateBuildingAnnouncementRequest {
   string title = 3;
   string message = 4;
 }
+
+message DeleteBuildingAnnouncementRequest {
+  int32 landlord_id = 1;
+  int32 announcement_id = 2;
+}
+
+message DeleteBuildingAnnouncementResponse {}
 
 message BuildingAnnouncement {
   int32 id = 1;
