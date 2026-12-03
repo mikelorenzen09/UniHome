@@ -33,6 +33,13 @@ public class BuildingAnnouncementService(HttpClient http, ICurrentUser currentUs
                ?? throw new HttpRequestException("Publication could not be confirmed.");
     }
 
+    public async Task DeleteAsync(int announcementId)
+    {
+        using var request = await CreateRequestAsync(HttpMethod.Delete, $"{AnnouncementsPath}/{announcementId}");
+        using var response = await http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+    }
+
     private async Task<HttpRequestMessage> CreateRequestAsync(HttpMethod method, string path)
     {
         var userId = await currentUser.GetIdAsync()

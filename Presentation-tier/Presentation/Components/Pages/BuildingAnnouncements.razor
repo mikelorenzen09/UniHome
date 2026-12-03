@@ -58,20 +58,25 @@
                 <option value="oldest">Oldest first</option>
             </select>
 
-            <button type="button" class="btn announcement-primary" @onclick="StartDraft" disabled="@(draft is not null)">
+            <button type="button" class="btn announcement-primary" @onclick="StartDraft" disabled="@(draft is not null || Busy)">
                 <span aria-hidden="true">+</span> Create announcement
             </button>
         </div>
 
-        @if (publishMessage is not null)
+        @if (statusMessage is not null)
         {
-            <p class="alert alert-success" role="status">@publishMessage</p>
+            <p class="alert alert-success" role="status">@statusMessage</p>
+        }
+
+        @if (deleteError is not null)
+        {
+            <p class="alert alert-warning" role="alert">@deleteError</p>
         }
 
         @if (draft is not null)
         {
             <section class="announcement-editor" aria-labelledby="announcement-editor-title">
-                <h2 id="announcement-editor-title">@(preview ? "Preview announcement" : "Create announcement")</h2>
+                <h2 id="announcement-editor-title">Create announcement</h2>
                 <p class="text-body-secondary mb-3">Audience · Current tenants in the selected building</p>
 
                 @if (publishError is not null)
@@ -79,37 +84,9 @@
                     <p class="alert alert-warning" role="alert">@publishError</p>
                 }
 
-                @if (preview)
-                {
-                    <div class="draft-preview">
-                        <p class="notice-meta">@buildings[draft.ListingId!.Value].Title</p>
-                        <h3>@draft.Title.Trim()</h3>
-                        <p class="notice-message">@draft.Message.Trim()</p>
-                    </div>
-                    <div class="editor-actions">
-                        @if (needsFeedCheck)
-                        {
-                            <button type="button" class="btn btn-outline-secondary" @onclick="CheckFeedAsync" disabled="@saving">
-                                Check the feed
-                            </button>
-                        }
-                        else
-                        {
-                            <button type="button" class="btn announcement-primary" @onclick="PublishAsync" disabled="@saving">
-                                @(saving ? "Publishing…" : "Publish announcement")
-                            </button>
-                            <button type="button" class="btn btn-outline-secondary" @onclick="EditDraft" disabled="@saving">
-                                Back to edit
-                            </button>
-                        }
-                        <button type="button" class="btn btn-link" @onclick="CancelDraft" disabled="@saving">Close</button>
-                    </div>
-                }
-                else
-                {
-                    <EditForm Model="draft" OnValidSubmit="PreviewDraft">
-                        <DataAnnotationsValidator/>
-
+                <EditForm Model="draft" OnValidSubmit="PublishAsync">
+                    <DataAnnotationsValidator/>
+                    <fieldset disabled="@(Busy || needsFeedCheck)">
                         <div class="mb-3">
                             <label for="announcement-building" class="form-label">Building</label>
                             <InputSelect id="announcement-building" class="form-select" @bind-Value="draft.ListingId">
@@ -132,12 +109,23 @@
                                            @bind-Value="draft.Message"/>
                             <ValidationMessage For="() => draft.Message"/>
                         </div>
-                        <div class="editor-actions">
-                            <button type="submit" class="btn announcement-primary">Preview</button>
-                            <button type="button" class="btn btn-link" @onclick="CancelDraft">Cancel</button>
-                        </div>
-                    </EditForm>
-                }
+                    </fieldset>
+                    <div class="editor-actions">
+                        @if (needsFeedCheck)
+                        {
+                            <button type="button" class="btn btn-outline-secondary" @onclick="CheckFeedAsync" disabled="@Busy">
+                                Check the feed
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="submit" class="btn announcement-primary" disabled="@Busy">
+                                @(saving ? "Publishing…" : "Publish")
+                            </button>
+                        }
+                        <button type="button" class="btn btn-link" @onclick="CancelDraft" disabled="@Busy">Cancel</button>
+                    </div>
+                </EditForm>
             </section>
         }
 
@@ -152,7 +140,28 @@
                 @foreach (var announcement in visibleAnnouncements)
                 {
                     <AnnouncementCard @key="announcement.Id" Announcement="announcement"
-                                      BuildingTitle="@buildings[announcement.ListingId].Title"/>
+                                      BuildingTitle="@buildings[announcement.ListingId].Title">
+                        <Actions>
+                            @if (pendingDeleteId == announcement.Id)
+                            {
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span>Delete this announcement?</span>
+                                    <button type="button" class="btn btn-danger btn-sm" disabled="@Busy"
+                                            @onclick="() => DeleteAsync(announcement.Id)">
+                                        @(deletingId == announcement.Id ? "Deleting…" : "Confirm delete")
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Busy"
+                                            @onclick="() => pendingDeleteId = null">Cancel</button>
+                                </div>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-outline-danger btn-sm" disabled="@Busy"
+                                        aria-label="@($"Delete {announcement.Title}")"
+                                        @onclick="() => pendingDeleteId = announcement.Id">Delete</button>
+                            }
+                        </Actions>
+                    </AnnouncementCard>
                 }
             </div>
         }
@@ -168,11 +177,15 @@
     private string sortOrder = "newest";
     private bool loading;
     private bool loadError;
-    private bool preview;
     private bool saving;
     private bool needsFeedCheck;
+    private int? pendingDeleteId;
+    private int? deletingId;
     private string? publishError;
-    private string? publishMessage;
+    private string? deleteError;
+    private string? statusMessage;
+
+    private bool Busy => saving || deletingId is not null;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -220,41 +233,29 @@
         {
             ListingId = buildingFilter ?? (buildings.Count == 1 ? buildings.Keys.Single() : null)
         };
-        publishMessage = null;
-    }
-
-    private void PreviewDraft()
-    {
-        if (draft?.ListingId is not int listingId || !buildings.ContainsKey(listingId))
-        {
-            publishError = "Choose a building you own.";
-            return;
-        }
-
-        publishError = null;
-        preview = true;
-    }
-
-    private void EditDraft()
-    {
-        publishError = null;
-        preview = false;
+        statusMessage = null;
     }
 
     private void CancelDraft()
     {
         draft = null;
-        preview = false;
         needsFeedCheck = false;
         publishError = null;
     }
 
     private async Task PublishAsync()
     {
-        if (draft is null || saving || needsFeedCheck)
+        if (draft is null || Busy || needsFeedCheck)
             return;
 
+        if (draft.ListingId is not int listingId || !buildings.ContainsKey(listingId))
+        {
+            publishError = "Choose a building you own.";
+            return;
+        }
+
         saving = true;
+        statusMessage = null;
         publishError = null;
         try
         {
@@ -281,7 +282,7 @@
 
     private async Task CheckFeedAsync()
     {
-        if (draft is null || saving)
+        if (draft is null || Busy)
             return;
 
         saving = true;
@@ -319,7 +320,38 @@
         buildingFilter = announcement.ListingId;
         search = "";
         sortOrder = "newest";
-        publishMessage = "Announcement published.";
+        statusMessage = "Announcement published.";
         CancelDraft();
+    }
+
+    private async Task DeleteAsync(int announcementId)
+    {
+        if (Busy || pendingDeleteId != announcementId)
+            return;
+
+        deletingId = announcementId;
+        deleteError = null;
+        statusMessage = null;
+        try
+        {
+            await AnnouncementService.DeleteAsync(announcementId);
+            announcements.RemoveAll(announcement => announcement.Id == announcementId);
+            pendingDeleteId = null;
+            statusMessage = "Announcement deleted.";
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            announcements.RemoveAll(announcement => announcement.Id == announcementId);
+            pendingDeleteId = null;
+            deleteError = "This announcement is no longer available.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            deleteError = "Could not delete the announcement. Try again.";
+        }
+        finally
+        {
+            deletingId = null;
+        }
     }
 }

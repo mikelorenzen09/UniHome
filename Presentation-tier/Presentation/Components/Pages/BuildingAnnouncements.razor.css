@@ -2,7 +2,6 @@
     --ink: #142e29;
     --muted: #475b52;
     --line: #d7ddd4;
-    --wash: #eff3ed;
     max-width: 76rem;
     margin-inline: auto;
     padding-block: clamp(1.6rem, 3.6vw, 3.25rem) 2rem;
@@ -60,26 +59,17 @@
     background: #fff;
 }
 
-.announcement-editor h2, .empty-feed h2, .draft-preview h3 {
+.announcement-editor h2, .empty-feed h2 {
     margin-bottom: .35rem;
     font-size: 1.2rem;
     font-weight: 720;
     overflow-wrap: anywhere;
 }
 
-.notice-meta {
-    margin-bottom: .5rem;
-    color: var(--muted);
-    font-size: .9rem;
-}
-
-.notice-message { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-
 .announcement-editor, .empty-feed { padding: clamp(1rem, 2.2vw, 1.55rem); }
 .announcement-editor { margin-bottom: 1.25rem; }
 .announcement-editor form { max-width: 42rem; }
 .editor-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
-.draft-preview { padding: 1rem; margin-bottom: 1rem; background: var(--wash); border-radius: .5rem; }
 
 @media (max-width: 800px) {
     .announcement-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }

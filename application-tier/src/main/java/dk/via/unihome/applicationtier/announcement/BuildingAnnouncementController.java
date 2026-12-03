@@ -4,13 +4,16 @@ import dk.via.unihome.applicationtier.chat.user.CurrentUser;
 import dk.via.unihome.generated.BuildingAnnouncement;
 import dk.via.unihome.generated.BuildingAnnouncementServiceGrpc;
 import dk.via.unihome.generated.CreateBuildingAnnouncementRequest;
+import dk.via.unihome.generated.DeleteBuildingAnnouncementRequest;
 import dk.via.unihome.generated.GetBuildingAnnouncementsRequest;
 import dk.via.unihome.generated.GetTenantAnnouncementsRequest;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import org.springframework.grpc.client.GrpcChannelFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -78,11 +81,30 @@ public class BuildingAnnouncementController {
         }
     }
 
+    @DeleteMapping("/{announcementId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAnnouncement(@CurrentUser int landlordId, @PathVariable int announcementId) {
+        if (announcementId <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid announcement ID.");
+        }
+
+        try {
+            var request = DeleteBuildingAnnouncementRequest.newBuilder()
+                    .setLandlordId(landlordId)
+                    .setAnnouncementId(announcementId)
+                    .build();
+            announcements.withDeadlineAfter(5, TimeUnit.SECONDS).deleteBuildingAnnouncement(request);
+        } catch (StatusRuntimeException e) {
+            throw toLandlordHttpException(e);
+        }
+    }
+
     private static ResponseStatusException toLandlordHttpException(StatusRuntimeException exception) {
         return switch (exception.getStatus().getCode()) {
             case PERMISSION_DENIED -> new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Building announcements are only available to the building's landlord.");
             case INVALID_ARGUMENT -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Check the announcement title and message.");
+            case NOT_FOUND -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Announcement not found.");
             default -> unavailable(exception);
         };
     }
