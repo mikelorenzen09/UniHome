@@ -20,7 +20,7 @@ class ListingValidatorTest {
   }
 
   private static CreateListingDto listing(String type, String postalCode, String country, List<CreateUnitDto> units) {
-    return new CreateListingDto(1, type, "Nordhavn House", "Apartments near campus", "Examplevej 1", postalCode,
+    return new CreateListingDto(type, "Nordhavn House", "Apartments near campus", "Examplevej 1", postalCode,
         "Horsens", country, units);
   }
 
@@ -44,7 +44,7 @@ class ListingValidatorTest {
 
   @Test
   void reportsEveryProblemAtOnce() {
-    var bad = new CreateListingDto(1, "APARTMENT", " ", "Desc", "Street", "87", "Horsens", "Sweden",
+    var bad = new CreateListingDto("APARTMENT", " ", "Desc", "Street", "87", "Horsens", "Sweden",
         List.of(apartments("Flat", "0", List.of(), period("2026-11-01", "2026-10-01"))));
 
     var fields = fields(validator.validate(bad, TODAY));
@@ -114,12 +114,12 @@ class ListingValidatorTest {
   }
 
   @Test
-  void missingLandlordAndTypeAreReported() {
-    var dto = new CreateListingDto(null, "HOUSE", "T", "D", "S", "8700", "Horsens", "Denmark", List.of());
+  void unknownTypeIsReported() {
+    var dto = new CreateListingDto("HOUSE", "T", "D", "S", "8700", "Horsens", "Denmark", List.of());
 
     var fields = fields(validator.validate(dto, TODAY));
 
-    assertTrue(fields.containsAll(List.of("landlordId", "type")), fields.toString());
+    assertTrue(fields.contains("type"), fields.toString());
   }
 
   @Test
@@ -139,7 +139,7 @@ class ListingValidatorTest {
   @Test
   void editKeepsAnExistingPeriodThatAlreadyStarted() {
     var started = new CreateRentalPeriodDto("2026-09-01", "2027-09-01", 100);
-    var edit = new CreateListingDto(null, "APARTMENT", "Nordhavn House", "New description", "Examplevej 1", "8700",
+    var edit = new CreateListingDto("APARTMENT", "Nordhavn House", "New description", "Examplevej 1", "8700",
         "Horsens", "Denmark", List.of(apartments("Flat", "6000", List.of(), started)));
 
     assertEquals(List.of(), validator.validateEdit(edit, TODAY));

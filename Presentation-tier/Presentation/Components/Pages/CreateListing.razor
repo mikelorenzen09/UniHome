@@ -2,7 +2,6 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "LANDLORD")]
 @rendermode InteractiveServer
 @using System.Globalization
-@using System.Security.Claims
 @using Presentation.Models
 @using Presentation.Services
 @inject ListingService ListingService
@@ -310,8 +309,6 @@ else if (step == Step.Review)
 @code {
     private enum Step { Edit, Review, Published }
 
-    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
-
     private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
 
     private CreateListingRequest listing = new();
@@ -352,7 +349,7 @@ else if (step == Step.Review)
         saving = true;
         try
         {
-            var result = await ListingService.CreateListingAsync(await BuildRequestAsync());
+            var result = await ListingService.CreateListingAsync(BuildRequest());
             switch (result)
             {
                 case CreateListingResult.Published ok:
@@ -418,16 +415,9 @@ else if (step == Step.Review)
         }
     }
 
-    // the landlord id comes from the login cookie, never from the form
-    private async Task<CreateListingRequest> BuildRequestAsync()
+    // the landlord is not part of the form: ListingService sends the signed-in user from the login cookie
+    private CreateListingRequest BuildRequest()
     {
-        int? landlordId = null;
-        if (AuthenticationState != null)
-        {
-            var user = (await AuthenticationState).User;
-            if (int.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id)) landlordId = id;
-        }
-
         var units = VisibleUnits().Select((unit, u) => new UnitDraft
         {
             Name = UnitName(unit, u),
@@ -444,7 +434,6 @@ else if (step == Step.Review)
 
         return new CreateListingRequest
         {
-            LandlordId = landlordId,
             Type = listing.Type,
             Title = listing.Title,
             Description = listing.Description,

@@ -126,6 +126,58 @@ class ListingServiceTest {
   }
 
   @Test
+  void pagesAreNewestFirstAndCountAllPublishedListings() {
+    int landlordId = accountId("landlord@example.test");
+    var start = LocalDate.now().plusMonths(1);
+    ListingRecord newest = null;
+    for (int i = 0; i < 3; i++) {
+      newest = listingService.createListing(landlordId,
+          draft("APARTMENT", "Test page " + i, List.of(unit("Entire apartment", 500000, List.of(), start, start.plusYears(1)))));
+    }
+    long published = listingService.getListings().size();
+
+    var first = listingService.getListingsPage(1, 2, "");
+    var second = listingService.getListingsPage(2, 2, "");
+
+    assertEquals(newest.id(), first.listings().get(0).id(), "page 1 starts with the newest listing");
+    assertEquals(2, first.listings().size());
+    assertEquals(published, first.totalCount());
+    assertEquals((int) Math.ceil(published / 2.0), first.totalPages());
+    assertTrue(second.listings().get(0).id() < first.listings().get(1).id(), "page 2 continues where page 1 ended");
+  }
+
+  @Test
+  void invalidPageIsRejected() {
+    assertThrows(IllegalArgumentException.class, () -> listingService.getListingsPage(0, 12, ""));
+    assertThrows(IllegalArgumentException.class, () -> listingService.getListingsPage(1, 0, ""));
+    assertThrows(IllegalArgumentException.class, () -> listingService.getListingsPage(1, 12, "x".repeat(101)));
+  }
+
+  @Test
+  void citySearchMatchesPartOfTheNameIgnoringLetterCase() {
+    var start = LocalDate.now().plusMonths(1);
+    var inTestCity = new ListingRecord(0, 0, "APARTMENT", "Test city search", "Created by ListingServiceTest",
+        "Testvej 1", "9999", "Testby Øst", List.of(unit("Entire apartment", 500000, List.of(), start, start.plusYears(1))), List.of());
+    var created = listingService.createListing(accountId("landlord@example.test"), inTestCity);
+
+    var page = listingService.getListingsPage(1, 100, "  TESTBY ø ");
+
+    assertTrue(page.listings().stream().anyMatch(listing -> listing.id() == created.id()));
+    assertTrue(page.listings().stream().allMatch(listing -> listing.city().toLowerCase().contains("testby ø")));
+    assertEquals(page.listings().size(), page.totalCount());
+  }
+
+  @Test
+  void citiesAreListedOnceAndSorted() {
+    var cities = listingService.getCities();
+
+    var lowerCase = cities.stream().map(String::toLowerCase).toList();
+    assertEquals(lowerCase.stream().distinct().count(), cities.size(), "each city once, whatever its letter case");
+    assertEquals(cities.stream().sorted(String.CASE_INSENSITIVE_ORDER).toList(), cities);
+    assertTrue(cities.contains("Horsens"), "the example listings are in Horsens");
+  }
+
+  @Test
   void tenantCannotGetLandlordListings() {
     int tenantId = accountId("tenant@example.test");
 

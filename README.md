@@ -21,20 +21,20 @@ The proof of concept covers one use case end to end: **listings** (create, list 
 | Application tier REST | http://localhost:8080 |
 | Data tier gRPC | localhost:9090 |
 | PostgreSQL | localhost:5432 |
-| Database name | `uni_home` |
-| Database user / password | `postgres` / use your locally configured password |
+| Database / schema | `postgres` (the default database) / `unihome_eer` |
+| Database user / password | `postgres` / your own local password, from the `DB_PASSWORD` environment variable |
 
-The database settings live in `data-tier/src/main/resources/application.properties`. If your local password differs, do not commit it. Override it in IntelliJ instead (Run configuration > Program arguments: `--spring.datasource.password=yourpassword`).
+The database settings live in `data-tier/src/main/resources/application.properties`. The password is never committed: set `DB_PASSWORD` to your local PostgreSQL password in IntelliJ (Run configuration of `DataTierApplication` > Environment variables: `DB_PASSWORD=yourpassword`, and the same for the data-tier tests). Without it, `postgres` is used.
 
 ## Database setup
 
-Create the `uni_home` PostgreSQL database once, then connect to it and run the single setup script from the project directory:
+The script uses the default `postgres` database, so nothing has to be created first. Run it from the project directory:
 
 ```powershell
-psql -U postgres -d uni_home -v ON_ERROR_STOP=1 -f database/unihome-eer.sql
+psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f database/unihome-eer.sql
 ```
 
-The script creates the existing application's `public.listing` table and the `unihome_eer` schema, applies the account rules, and adds examples only when the EER schema is new. It can be rerun without duplicating the examples. Back up an existing development database before applying schema changes. A case-insensitive email index requires existing emails not to differ only by letter case.
+The script creates the `unihome_eer` schema with all tables (it does not need a `public` schema), applies the account rules, and adds examples only when the EER schema is new. It can be rerun without duplicating the examples. Back up an existing development database before applying schema changes. A case-insensitive email index requires existing emails not to differ only by letter case.
 
 For an older prototype schema, the script adds the `password` column and copies existing `password_hash` values literally. Do not use this migration on a database containing real password hashes. Hibernate does not create or change tables.
 
@@ -54,6 +54,8 @@ Each tier needs the one below it, so start them bottom-up.
 | Method | URL | Body | Response |
 | --- | --- | --- | --- |
 | `GET` | `/api/listings` | - | `200` + list of published listings |
+| `GET` | `/api/listings/page?page=1&size=12&city=aarhus` | - | `200` + one page of published listings, newest first: `{ listings, page, pageSize, totalCount, totalPages }`. Pages start at 1; out-of-range values are adjusted (page >= 1, size 1-50). `city` is optional: only listings whose city contains it, ignoring letter case (`aarhus` finds "Aarhus C") |
+| `GET` | `/api/listings/cities` | - | `200` + the cities that have published listings, sorted, each once (for search suggestions) |
 | `GET` | `/api/listings/{id}` | - | `200` + listing, or `404` if the ID does not exist |
 | `POST` | `/api/listings` | create-listing JSON (below) | `201` + created listing; `400` + every field to correct; `403` if the account is not a landlord; `503` if the save could not be confirmed |
 | `GET` | `/api/saved-listings` | - | `200` + the tenant's saved published listings, newest save first; `403` if the account is not a tenant |
@@ -63,14 +65,13 @@ Each tier needs the one below it, so start them bottom-up.
 | `PUT` | `/api/my-listings/{listingId}` | create-listing JSON, with the `id` of each unit and period to keep | `200` + changed listing; `400` + every field to correct; `403` if not a landlord; `404` if the listing is deleted or another landlord's; `503` if the save could not be confirmed |
 | `DELETE` | `/api/my-listings/{listingId}` | - | `204`; `403` if not a landlord; `404` if the listing is deleted or another landlord's; `503` if the deletion could not be confirmed |
 
+Creating a listing, adding images, and the saved-listings and my-listings endpoints identify the caller by the `X-User-Id` header, which Blazor sets from the login cookie (same as the chat API). A request without it gets `400`.
 Editing a listing (`PUT /api/my-listings/{listingId}`) cannot change its `type`. A unit or period with an `id` is changed, one without an `id` is added, and any left out is withdrawn. Existing periods may have started already; new ones must start today or later. Deleting a listing withdraws it (`status = 'WITHDRAWN'`): it disappears from every page, but its rows stay because leases, chats and saves refer to them.
 
-The saved-listings and my-listings endpoints identify the caller by the `X-User-Id` header, which Blazor sets from the login cookie (same as the chat API).
-
-FR06 create-listing JSON (camelCase, amounts in DKK, dates `YYYY-MM-DD`, end date exclusive). Blazor fills `landlordId` from the login cookie:
+FR06 create-listing JSON (camelCase, amounts in DKK, dates `YYYY-MM-DD`, end date exclusive). There is no landlord id in the JSON: the landlord is the signed-in user from the `X-User-Id` header:
 
 ```json
-{ "landlordId": 1, "type": "BUILDING", "title": "...", "description": "...",
+{ "type": "BUILDING", "title": "...", "description": "...",
   "street": "...", "postalCode": "8700", "city": "Horsens", "country": "Denmark",
   "units": [ { "name": "2-room apartment", "sizeM2": 45, "furnished": true, "numberOfRooms": 2,
                "monthlyRent": 6500, "fixedUtilities": 450, "deposit": 13000,
@@ -97,6 +98,9 @@ Defined in `UniHome.proto`, service `ListingService`:
 | `GetLandlordListings` | `GetLandlordListingsRequest { landlord_id }` | `GetListingsResponse` (published only), or `PERMISSION_DENIED` if not a landlord |
 | `UpdateListing` | `UpdateListingRequest { landlord_id, Listing listing }` (`listing.id` = listing to change) | changed `Listing`; `PERMISSION_DENIED` if not a landlord; `NOT_FOUND` if withdrawn or another landlord's; `INVALID_ARGUMENT` if the type changes or a unit/period id isn't part of the listing |
 | `DeleteListing` | `DeleteListingRequest { landlord_id, listing_id }` | `DeleteListingResponse {}` (listing withdrawn); `PERMISSION_DENIED` or `NOT_FOUND` as above |
+| `GetLandlordListings` | `GetLandlordListingsRequest { landlord_id }` | `GetListingsResponse` (newest first), or `PERMISSION_DENIED` if not a landlord |
+| `GetListingsPage` | `GetListingsPageRequest { page, page_size, city }` | `GetListingsPageResponse { repeated Listing listings, page, page_size, total_count, total_pages }`, or `INVALID_ARGUMENT` if page < 1, page size is not 1-100 or city is longer than 100 characters. `city` "" means all cities |
+| `GetCities` | `GetCitiesRequest {}` | `GetCitiesResponse { repeated string cities }`: each city once (letter case merged), sorted |
 
 A `Listing` holds `repeated Unit units`, and each `Unit` holds `quantity`, `repeated string apartment_numbers` and `repeated RentalPeriod periods`, matching the `unihome_eer.listing`, `unit` and `rental_period` tables (`unit.apartment_numbers` stores the numbers as `'1, 2, 3'`). IDs are integers, amounts are whole øre (`int64`, 3500.00 DKK = 350000), dates are `"YYYY-MM-DD"` strings. The data tier saves a listing with all its units and periods in one save call.
 
@@ -122,16 +126,16 @@ Note: the data-tier tests (`ListingServiceTest`) use the real database and the e
 | Connection refused on 9090 / `UNAVAILABLE` | Data tier is not running, or wrong gRPC port |
 | Connection refused on 8080 / Blazor shows "Cannot load listings" | Application tier is not running |
 | REST returns `500` | Usually the data tier is down: check the application tier console |
-| Password authentication failed | Database user/password differs from your local PostgreSQL |
-| `relation "listing" does not exist` | `database/unihome-eer.sql` has not been run on `uni_home` |
-| `database "uni_home" does not exist` | Database not created yet (see Database setup) |
+| Password authentication failed | `DB_PASSWORD` is not set, or differs from your local PostgreSQL password |
+| `relation "listing" does not exist` (or `listing_image`) | `database/unihome-eer.sql` has not been run (again) on the `postgres` database |
 | Generated gRPC classes not found | Project not rebuilt after changing the `.proto` file |
+| `cannot find symbol` inside `src/main/java/dk/via/unihome/generated/` | A message was renamed or removed in the `.proto`, and its old generated class is still there (`mvnw clean` does not remove it). Delete the `generated` folder in that tier, then `mvnw clean compile` (a plain rebuild does not recreate the folder) |
 | A deleted class still runs (e.g. an old test console) | Stale build output: Build > Rebuild Project (or `mvnw clean package`) |
 | Fields arrive empty in Blazor | JSON field names do not match (use camelCase) |
 
 ## EER account database setup
 
-The one setup script also creates the account tables and constraints. The example accounts use placeholder passwords and cannot be used to sign in. The existing listing proof of concept still reads `public.listing`, separately from the EER listing table.
+The one setup script also creates the account tables and constraints. The example accounts use placeholder passwords and cannot be used to sign in. All listing data is in `unihome_eer.listing`; the old proof-of-concept table `public.listing` is no longer created or used.
 
 ## Local registration and login
 

@@ -26,12 +26,12 @@ public class ListingServiceImpl implements ListingService {
     private final ListingValidator validator;
 
     @Override
-    public ListingDto createListing(CreateListingDto dto) {
+    public ListingDto createListing(int landlordId, CreateListingDto dto) {
         var errors = validator.validate(dto, LocalDate.now(DENMARK));
         if (!errors.isEmpty()) throw new InvalidListingException(errors);
 
         try {
-            return toDto(listingClient.createListing(dto.landlordId(), toProto(dto)));
+            return toDto(listingClient.createListing(landlordId, toProto(dto)));
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotALandlordException();
             if (e.getStatus().getCode() == Status.Code.INVALID_ARGUMENT)
@@ -44,6 +44,24 @@ public class ListingServiceImpl implements ListingService {
     @Override
     public List<ListingDto> getListings() {
         return listingClient.getListings().stream().map(ListingServiceImpl::toDto).toList();
+    }
+
+    @Override
+    public ListingPageDto getListingsPage(int page, int pageSize, String city) {
+        // Out-of-range values from the URL are adjusted instead of failing the page
+        var safePage = Math.max(1, page);
+        var safeSize = Math.clamp(pageSize, 1, 50);
+        var search = city == null ? "" : city.strip();
+        if (search.length() > 100) search = search.substring(0, 100);
+        var result = listingClient.getListingsPage(safePage, safeSize, search);
+        var listings = result.getListingsList().stream().map(ListingServiceImpl::toDto).toList();
+        return new ListingPageDto(listings, result.getPage(), result.getPageSize(), result.getTotalCount(),
+                result.getTotalPages());
+    }
+
+    @Override
+    public List<String> getCities() {
+        return listingClient.getCities();
     }
 
     @Override

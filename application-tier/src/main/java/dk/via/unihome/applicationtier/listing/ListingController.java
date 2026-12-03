@@ -26,10 +26,11 @@ public class ListingController {
 
     private final ListingService listingService;
 
+    // the landlord is the signed-in user (X-User-Id header), never a value from the JSON body
     @PostMapping
-    public ResponseEntity<?> createListing(@RequestBody CreateListingDto request) {
+    public ResponseEntity<?> createListing(@CurrentUser int userId, @RequestBody CreateListingDto request) {
         try {
-            ListingDto created = listingService.createListing(request);
+            ListingDto created = listingService.createListing(userId, request);
 
             // build location URI for the new listing, e.g. /api/listings/8
             URI location = ServletUriComponentsBuilder
@@ -53,6 +54,20 @@ public class ListingController {
     @GetMapping
     public List<ListingDto> getListings() {
         return listingService.getListings();
+    }
+
+    // e.g. /api/listings/page?page=2&size=12&city=aarhus (pages start at 1, city is optional)
+    @GetMapping("/page")
+    public ListingPageDto getListingsPage(@RequestParam(defaultValue = "1") int page,
+                                          @RequestParam(defaultValue = "12") int size,
+                                          @RequestParam(defaultValue = "") String city) {
+        return listingService.getListingsPage(page, size, city);
+    }
+
+    // the cities with published listings, for search suggestions
+    @GetMapping("/cities")
+    public List<String> getCities() {
+        return listingService.getCities();
     }
 
     @GetMapping("/{id}")

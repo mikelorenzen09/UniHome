@@ -1,6 +1,7 @@
 package dk.via.unihome.datatier.service;
 
 import dk.via.unihome.datatier.model.ListingEntity;
+import dk.via.unihome.datatier.model.ListingPageRecord;
 import dk.via.unihome.datatier.model.ListingImageEntity;
 import dk.via.unihome.datatier.model.ListingImageRecord;
 import dk.via.unihome.datatier.model.ListingRecord;
@@ -14,6 +15,8 @@ import dk.via.unihome.datatier.repository.ListingImageRepository;
 import dk.via.unihome.datatier.repository.ListingRepository;
 import dk.via.unihome.datatier.repository.SavedListingRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +26,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.TreeMap;
 
 @Service
 public class ListingService {
@@ -113,6 +117,39 @@ public class ListingService {
         .sorted(Comparator.comparingInt(listing -> listingIds.indexOf(listing.getId())))
         .map(this::toRecord)
         .toList();
+  }
+
+  // One page of published listings, newest first. Pages start at 1.
+  // A city ("" for all) keeps only listings whose city contains that text, ignoring letter case.
+  public ListingPageRecord getListingsPage(int page, int pageSize, String city) {
+    if (page < 1 || pageSize < 1 || pageSize > 100) {
+      throw new IllegalArgumentException("Page must be 1 or more and page size between 1 and 100");
+    }
+    var search = city == null ? "" : city.strip();
+    if (search.length() > 100) {
+      throw new IllegalArgumentException("City can be at most 100 characters");
+    }
+    // PageRequest counts pages from 0
+    var pageable = PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "id"));
+    var result = search.isEmpty()
+        ? listingRepository.findByStatus(PUBLISHED, pageable)
+        : listingRepository.findByStatusAndCityContainingIgnoreCase(PUBLISHED, search, pageable);
+    var listings = result.getContent().stream()
+        .map(this::toRecord)
+        .toList();
+    return new ListingPageRecord(listings, page, pageSize, result.getTotalElements(), result.getTotalPages());
+  }
+
+  // The cities with published listings, each once and sorted. The same city can be stored with
+  // different letter case ("Horsens", "horsens"), so they are merged, keeping a capitalised spelling.
+  public List<String> getCities() {
+    var cities = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
+    for (var city : listingRepository.findCitiesByStatus(PUBLISHED)) {
+      var name = city.strip();
+      if (name.isEmpty()) continue;
+      cities.merge(name, name, (kept, other) -> Character.isUpperCase(kept.charAt(0)) ? kept : other);
+    }
+    return List.copyOf(cities.values());
   }
 
   // The listings the landlord has posted, newest first

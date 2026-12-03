@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-// Each test runs in a transaction that is rolled back, so nothing is left in the uni_home database.
+// Each test runs in a transaction that is rolled back, so nothing is left in the database.
 @SpringBootTest(properties = "spring.grpc.server.port=0")
 @Transactional
 class MessageServiceTest {

@@ -12,6 +12,20 @@ public class ListingService(HttpClient http, ICurrentUser currentUser)
         return await http.GetFromJsonAsync<List<Listing>>("api/listings") ?? [];
     }
 
+    // one page of published listings, newest first (pages start at 1);
+    // city keeps only listings whose city contains that text ("" for all cities)
+    public async Task<ListingPage> GetListingsPageAsync(int page, int pageSize, string city = "")
+    {
+        var url = $"api/listings/page?page={page}&size={pageSize}&city={Uri.EscapeDataString(city)}";
+        return await http.GetFromJsonAsync<ListingPage>(url) ?? new ListingPage([], page, pageSize, 0, 0);
+    }
+
+    // the cities that have published listings, for search suggestions
+    public async Task<List<string>> GetCitiesAsync()
+    {
+        return await http.GetFromJsonAsync<List<string>>("api/listings/cities") ?? [];
+    }
+
     public async Task<Listing?> GetListingAsync(int id)
     {
         using var response = await http.GetAsync($"api/listings/{id}");
@@ -31,10 +45,16 @@ public class ListingService(HttpClient http, ICurrentUser currentUser)
 
     public async Task<CreateListingResult> CreateListingAsync(CreateListingRequest listing)
     {
+        // the landlord is the signed-in user (login cookie), sent as the X-User-Id header
+        if (await currentUser.GetIdAsync() is null)
+            return new CreateListingResult.Refused("Sign in as a landlord to publish a listing.");
+
         HttpResponseMessage response;
         try
         {
-            response = await http.PostAsJsonAsync("api/listings", listing);
+            using var request = await LandlordRequestAsync(HttpMethod.Post, "api/listings");
+            request.Content = JsonContent.Create(listing);
+            response = await http.SendAsync(request);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {

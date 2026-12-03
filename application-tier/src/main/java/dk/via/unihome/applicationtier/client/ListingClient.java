@@ -66,6 +66,21 @@ public class ListingClient
     return withTimeout().getSavedListings(request).getListingsList();
   }
 
+  // One page of published listings, newest first. Pages start at 1.
+  // city "" means all cities
+  public GetListingsPageResponse getListingsPage(int page, int pageSize, String city)
+  {
+    GetListingsPageRequest request = GetListingsPageRequest.newBuilder()
+        .setPage(page).setPageSize(pageSize).setCity(city).build();
+    return withTimeout().getListingsPage(request);
+  }
+
+  // The cities that have published listings, sorted
+  public List<String> getCities()
+  {
+    return withTimeout().getCities(GetCitiesRequest.newBuilder().build()).getCitiesList();
+  }
+
   // Throws StatusRuntimeException: PERMISSION_DENIED if the account isn't a landlord
   public List<Listing> getLandlordListings(int landlordId)
   {

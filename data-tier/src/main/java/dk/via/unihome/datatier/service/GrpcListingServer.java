@@ -1,5 +1,6 @@
 package dk.via.unihome.datatier.service;
 
+import dk.via.unihome.datatier.model.ListingPageRecord;
 import com.google.protobuf.ByteString;
 import dk.via.unihome.datatier.model.ListingImageRecord;
 import dk.via.unihome.datatier.model.ListingRecord;
@@ -7,11 +8,15 @@ import dk.via.unihome.datatier.model.RentalPeriodRecord;
 import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.generated.AddListingImageRequest;
 import dk.via.unihome.generated.CreateListingRequest;
+import dk.via.unihome.generated.GetCitiesRequest;
+import dk.via.unihome.generated.GetCitiesResponse;
 import dk.via.unihome.generated.DeleteListingRequest;
 import dk.via.unihome.generated.DeleteListingResponse;
 import dk.via.unihome.generated.GetLandlordListingsRequest;
 import dk.via.unihome.generated.GetListingImageRequest;
 import dk.via.unihome.generated.GetListingRequest;
+import dk.via.unihome.generated.GetListingsPageRequest;
+import dk.via.unihome.generated.GetListingsPageResponse;
 import dk.via.unihome.generated.GetListingsRequest;
 import dk.via.unihome.generated.GetListingsResponse;
 import dk.via.unihome.generated.GetSavedListingsRequest;
@@ -153,6 +158,37 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
     }
     responseObserver.onNext(response.build());
     LOG.info("{} listing(s) retrieved for landlord [{}]", listings.size(), request.getLandlordId());
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void getListingsPage(GetListingsPageRequest request, StreamObserver<GetListingsPageResponse> responseObserver) {
+    ListingPageRecord page;
+    try {
+      page = listingService.getListingsPage(request.getPage(), request.getPageSize(), request.getCity());
+    } catch (IllegalArgumentException e) {
+      responseObserver.onError(Status.INVALID_ARGUMENT.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    }
+    var response = GetListingsPageResponse.newBuilder()
+        .setPage(page.page())
+        .setPageSize(page.pageSize())
+        .setTotalCount(page.totalCount())
+        .setTotalPages(page.totalPages());
+    for (var listing : page.listings()) {
+      response.addListings(ListingMapper.toProto(listing));
+    }
+    responseObserver.onNext(response.build());
+    LOG.info("Page {} of {} retrieved ({} listing(s), city \"{}\")", page.page(), page.totalPages(),
+        page.listings().size(), request.getCity());
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void getCities(GetCitiesRequest request, StreamObserver<GetCitiesResponse> responseObserver) {
+    var cities = listingService.getCities();
+    responseObserver.onNext(GetCitiesResponse.newBuilder().addAllCities(cities).build());
+    LOG.info("{} cities retrieved", cities.size());
     responseObserver.onCompleted();
   }
 

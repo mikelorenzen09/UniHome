@@ -11,6 +11,8 @@ service ListingService {
   rpc UnsaveListing(SavedListingRequest) returns (SavedListingResponse);
   rpc GetSavedListings(GetSavedListingsRequest) returns (GetListingsResponse);
   rpc GetLandlordListings(GetLandlordListingsRequest) returns (GetListingsResponse);
+  rpc GetListingsPage(GetListingsPageRequest) returns (GetListingsPageResponse);
+  rpc GetCities(GetCitiesRequest) returns (GetCitiesResponse);
   rpc AddListingImage(AddListingImageRequest) returns (ListingImage);
   rpc GetListingImage(GetListingImageRequest) returns (ListingImage);
   rpc UpdateListing(UpdateListingRequest) returns (Listing);
@@ -124,6 +126,28 @@ message DeleteListingRequest {
 }
 
 message DeleteListingResponse {}
+
+// One page of published listings, newest first. Pages start at 1.
+message GetListingsPageRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  string city = 3;           // part of a city name, any letter case; "" = all cities
+}
+
+message GetListingsPageResponse {
+  repeated Listing listings = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int64 total_count = 4;     // published listings in total (in the city, when one is given)
+  int32 total_pages = 5;
+}
+
+// The cities that have published listings, for search suggestions
+message GetCitiesRequest {}
+
+message GetCitiesResponse {
+  repeated string cities = 1;  // sorted, each city once
+}
 
 service AccountService {
   rpc CreateAccount(CreateAccountRequest) returns (Account);
