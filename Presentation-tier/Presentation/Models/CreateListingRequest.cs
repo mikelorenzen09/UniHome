@@ -3,10 +3,10 @@ using System.Text.Json.Serialization;
 
 namespace Presentation.Models;
 
-// form for the 'Create listing' page, sent as JSON to POST api/listings
+// form for the 'Create listing' page, sent as JSON to POST api/listings.
+// No landlord id: ListingService sends the signed-in user as the X-User-Id header.
 public class CreateListingRequest
 {
-    public int? LandlordId { get; set; }
     public string Type { get; set; } = "APARTMENT";
     public string Title { get; set; } = "";
     public string Description { get; set; } = "";

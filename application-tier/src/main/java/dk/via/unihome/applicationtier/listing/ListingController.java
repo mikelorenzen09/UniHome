@@ -26,10 +26,11 @@ public class ListingController {
 
     private final ListingService listingService;
 
+    // the landlord is the signed-in user (X-User-Id header), never a value from the JSON body
     @PostMapping
-    public ResponseEntity<?> createListing(@RequestBody CreateListingDto request) {
+    public ResponseEntity<?> createListing(@CurrentUser int userId, @RequestBody CreateListingDto request) {
         try {
-            ListingDto created = listingService.createListing(request);
+            ListingDto created = listingService.createListing(userId, request);
 
             // build location URI for the new listing, e.g. /api/listings/8
             URI location = ServletUriComponentsBuilder

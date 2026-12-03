@@ -6,7 +6,7 @@ import java.util.Optional;
 public interface ListingService {
 
     // Throws InvalidListingException (ALT*1), NotALandlordException (ALT*2) or SaveNotConfirmedException (ALT*3)
-    ListingDto createListing(CreateListingDto dto);
+    ListingDto createListing(int landlordId, CreateListingDto dto);
 
     List<ListingDto> getListings();
 

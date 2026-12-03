@@ -3,9 +3,9 @@
 
 @* One listing as a card with a picture, used by the front page and Browse homes. Styles are in home.css. *@
 <article class="home-property">
-    <a class="home-property-link" href="listings">
-        @* picture placeholder until listings have photos *@
-        <div class="home-photo-placeholder" aria-hidden="true"><span></span></div>
+    <a class="home-property-link" href="listings/@Listing.Id">
+        @* the main photo, or images/no-photo.svg when the listing has none *@
+        <img class="home-photo" src="@Listing.MainImage" alt="@Listing.Title"/>
         <div class="home-property-copy">
             <p class="home-location">@Listing.City <span aria-hidden="true">/</span> @TypeLabel</p>
             <h3>@Listing.Title</h3>

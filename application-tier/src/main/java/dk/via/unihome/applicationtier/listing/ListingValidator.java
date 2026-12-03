@@ -45,7 +45,6 @@ public class ListingValidator {
       return errors;
     }
 
-    if (!editing && listing.landlordId() == null) errors.add(new FieldErrorDto("landlordId", "Sign in as a landlord to publish a listing."));
     if (listing.type() == null || !TYPES.contains(listing.type()))
       errors.add(new FieldErrorDto("type", "Choose a standalone apartment or a building with rooms."));
     requiredText(errors, "title", "Title", listing.title(), 255);

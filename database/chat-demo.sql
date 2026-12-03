@@ -1,6 +1,6 @@
 -- Development only: creates a lease between an existing LANDLORD and TENANT so they can chat.
 -- Run after unihome-eer.sql, using two accounts registered through the UI:
--- psql -U postgres -d uni_home -v ON_ERROR_STOP=1 -v landlord_email=a@x.dk -v tenant_email=b@x.dk -f database/chat-demo.sql
+-- psql -U postgres -d postgres -v ON_ERROR_STOP=1 -v landlord_email=a@x.dk -v tenant_email=b@x.dk -f database/chat-demo.sql
 BEGIN;
 -- psql variables are not replaced inside $$ blocks, so pass them through settings.
 SELECT set_config('chat_demo.landlord', :'landlord_email', true),

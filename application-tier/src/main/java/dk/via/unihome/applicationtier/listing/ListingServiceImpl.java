@@ -26,12 +26,12 @@ public class ListingServiceImpl implements ListingService {
     private final ListingValidator validator;
 
     @Override
-    public ListingDto createListing(CreateListingDto dto) {
+    public ListingDto createListing(int landlordId, CreateListingDto dto) {
         var errors = validator.validate(dto, LocalDate.now(DENMARK));
         if (!errors.isEmpty()) throw new InvalidListingException(errors);
 
         try {
-            return toDto(listingClient.createListing(dto.landlordId(), toProto(dto)));
+            return toDto(listingClient.createListing(landlordId, toProto(dto)));
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotALandlordException();
             if (e.getStatus().getCode() == Status.Code.INVALID_ARGUMENT)

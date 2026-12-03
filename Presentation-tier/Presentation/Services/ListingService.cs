@@ -45,10 +45,16 @@ public class ListingService(HttpClient http, ICurrentUser currentUser)
 
     public async Task<CreateListingResult> CreateListingAsync(CreateListingRequest listing)
     {
+        // the landlord is the signed-in user (login cookie), sent as the X-User-Id header
+        if (await currentUser.GetIdAsync() is null)
+            return new CreateListingResult.Refused("Sign in as a landlord to publish a listing.");
+
         HttpResponseMessage response;
         try
         {
-            response = await http.PostAsJsonAsync("api/listings", listing);
+            using var request = await LandlordRequestAsync(HttpMethod.Post, "api/listings");
+            request.Content = JsonContent.Create(listing);
+            response = await http.SendAsync(request);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
