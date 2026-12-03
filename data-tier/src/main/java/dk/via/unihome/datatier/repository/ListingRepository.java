@@ -1,7 +1,11 @@
 package dk.via.unihome.datatier.repository;
 
 import dk.via.unihome.datatier.model.ListingEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -11,7 +15,18 @@ public interface ListingRepository extends JpaRepository<ListingEntity, Integer>
   List<ListingEntity> findByStatusOrderByIdDesc(String status);
 
   Optional<ListingEntity> findByIdAndStatus(Integer id, String status);
+  
 
+  // One page of listings with this status. Spring Data adds LIMIT/OFFSET from the Pageable
+  // and runs a COUNT query for the total.
+  Page<ListingEntity> findByStatus(String status, Pageable pageable);
+
+  // The same, only listings whose city contains the text, ignoring letter case ("aarhus" finds "Aarhus C")
+  Page<ListingEntity> findByStatusAndCityContainingIgnoreCase(String status, String city, Pageable pageable);
+
+  // Each city with listings of this status. Derived query names can't select one column, so this is JPQL.
+  @Query("SELECT DISTINCT l.city FROM ListingEntity l WHERE l.status = :status")
+  List<String> findCitiesByStatus(@Param("status") String status);
   // What a landlord has posted with this status, newest first
   List<ListingEntity> findByLandlordIdAndStatusOrderByIdDesc(Integer landlordId, String status);
 }

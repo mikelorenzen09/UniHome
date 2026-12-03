@@ -55,6 +55,20 @@ public class ListingController {
         return listingService.getListings();
     }
 
+    // e.g. /api/listings/page?page=2&size=12&city=aarhus (pages start at 1, city is optional)
+    @GetMapping("/page")
+    public ListingPageDto getListingsPage(@RequestParam(defaultValue = "1") int page,
+                                          @RequestParam(defaultValue = "12") int size,
+                                          @RequestParam(defaultValue = "") String city) {
+        return listingService.getListingsPage(page, size, city);
+    }
+
+    // the cities with published listings, for search suggestions
+    @GetMapping("/cities")
+    public List<String> getCities() {
+        return listingService.getCities();
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ListingDto> getListing(@PathVariable int id) {
         return listingService.getListing(id)

@@ -78,3 +78,16 @@ main > .content:has(> .home-landing) { max-width: none; padding: 0; }
     .hero-search button { transition: background .18s ease; }
     @keyframes home-entry { from { opacity: .85; transform: translateY(7px); } to { opacity: 1; transform: none; } }
 }
+
+/* Browse homes: page buttons under the grid */
+.home-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem 1.2rem; margin-top: clamp(2rem, 4vw, 3.2rem); padding-top: 1.4rem; border-top: 1px solid #cdcec2; }
+.home-pagination ol { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.home-pagination .page-number { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0 .6rem; border: 1px solid #cdcec2; border-radius: 4px; color: var(--home-ink); font-weight: 650; text-decoration: none; }
+.home-pagination a.page-number:hover { border-color: var(--home-ink); }
+.home-pagination .page-number.current { border-color: var(--home-ink); background: var(--home-ink); color: #fffdf7; }
+.home-pagination .page-gap { display: grid; place-items: center; min-width: 24px; color: #8c988c; }
+.home-pagination .page-step { display: inline-flex; align-items: center; gap: .7rem; min-height: 44px; color: var(--home-ink); font-weight: 650; text-underline-offset: .27rem; }
+.home-arrow.back { transform: scaleX(-1); }
+
+/* Browse homes: the search box under the heading */
+.browse-search { margin-bottom: 1.7rem; }
