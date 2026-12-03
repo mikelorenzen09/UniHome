@@ -11,6 +11,13 @@ public class ListingService(HttpClient http, ICurrentUser currentUser)
         return await http.GetFromJsonAsync<List<Listing>>("api/listings") ?? [];
     }
 
+    // one page of published listings, newest first (pages start at 1)
+    public async Task<ListingPage> GetListingsPageAsync(int page, int pageSize)
+    {
+        return await http.GetFromJsonAsync<ListingPage>($"api/listings/page?page={page}&size={pageSize}")
+               ?? new ListingPage([], page, pageSize, 0, 0);
+    }
+
     // the listings the signed-in landlord has posted; the landlord id comes from the login cookie
     public async Task<List<Listing>> GetMyListingsAsync()
     {

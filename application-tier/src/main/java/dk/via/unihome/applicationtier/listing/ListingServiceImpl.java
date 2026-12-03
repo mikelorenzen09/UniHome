@@ -47,6 +47,17 @@ public class ListingServiceImpl implements ListingService {
     }
 
     @Override
+    public ListingPageDto getListingsPage(int page, int pageSize) {
+        // Out-of-range values from the URL are adjusted instead of failing the page
+        var safePage = Math.max(1, page);
+        var safeSize = Math.clamp(pageSize, 1, 50);
+        var result = listingClient.getListingsPage(safePage, safeSize);
+        var listings = result.getListingsList().stream().map(ListingServiceImpl::toDto).toList();
+        return new ListingPageDto(listings, result.getPage(), result.getPageSize(), result.getTotalCount(),
+                result.getTotalPages());
+    }
+
+    @Override
     public Optional<ListingDto> getListing(int id) {
         return listingClient.getListing(id).map(ListingServiceImpl::toDto);
     }

@@ -11,6 +11,7 @@ service ListingService {
   rpc UnsaveListing(SavedListingRequest) returns (SavedListingResponse);
   rpc GetSavedListings(GetSavedListingsRequest) returns (GetListingsResponse);
   rpc GetLandlordListings(GetLandlordListingsRequest) returns (GetListingsResponse);
+  rpc GetListingsPage(GetListingsPageRequest) returns (GetListingsPageResponse);
 }
 
 enum ListingType {
@@ -82,6 +83,20 @@ message GetSavedListingsRequest {
 // The listings a landlord has posted (newest first)
 message GetLandlordListingsRequest {
   int32 landlord_id = 1;
+}
+
+// One page of published listings, newest first. Pages start at 1.
+message GetListingsPageRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+
+message GetListingsPageResponse {
+  repeated Listing listings = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int64 total_count = 4;     // published listings in total
+  int32 total_pages = 5;
 }
 
 service AccountService {

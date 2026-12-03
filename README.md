@@ -54,13 +54,15 @@ Each tier needs the one below it, so start them bottom-up.
 | Method | URL | Body | Response |
 | --- | --- | --- | --- |
 | `GET` | `/api/listings` | - | `200` + list of published listings |
+| `GET` | `/api/listings/page?page=1&size=12` | - | `200` + one page of published listings, newest first: `{ listings, page, pageSize, totalCount, totalPages }`. Pages start at 1; out-of-range values are adjusted (page >= 1, size 1-50) |
 | `GET` | `/api/listings/{id}` | - | `200` + listing, or `404` if the ID does not exist |
 | `POST` | `/api/listings` | create-listing JSON (below) | `201` + created listing; `400` + every field to correct; `403` if the account is not a landlord; `503` if the save could not be confirmed |
 | `GET` | `/api/saved-listings` | - | `200` + the tenant's saved published listings, newest save first; `403` if the account is not a tenant |
 | `PUT` | `/api/saved-listings/{listingId}` | - | `204` (also when already saved); `403` if the account is not a tenant; `404` if the listing does not exist |
 | `DELETE` | `/api/saved-listings/{listingId}` | - | `204` (also when not saved) |
+| `GET` | `/api/my-listings` | - | `200` + the listings the signed-in landlord has posted, newest first; `403` if the account is not a landlord |
 
-The saved-listings endpoints identify the caller by the `X-User-Id` header, which Blazor sets from the login cookie (same as the chat API).
+The saved-listings and my-listings endpoints identify the caller by the `X-User-Id` header, which Blazor sets from the login cookie (same as the chat API).
 
 FR06 create-listing JSON (camelCase, amounts in DKK, dates `YYYY-MM-DD`, end date exclusive). Blazor fills `landlordId` from the login cookie:
 
@@ -89,6 +91,8 @@ Defined in `UniHome.proto`, service `ListingService`:
 | `SaveListing` | `SavedListingRequest { tenant_id, listing_id }` | `SavedListingResponse {}`, `PERMISSION_DENIED` if not a tenant, or `NOT_FOUND` |
 | `UnsaveListing` | `SavedListingRequest { tenant_id, listing_id }` | `SavedListingResponse {}` |
 | `GetSavedListings` | `GetSavedListingsRequest { tenant_id }` | `GetListingsResponse`, or `PERMISSION_DENIED` if not a tenant |
+| `GetLandlordListings` | `GetLandlordListingsRequest { landlord_id }` | `GetListingsResponse` (newest first), or `PERMISSION_DENIED` if not a landlord |
+| `GetListingsPage` | `GetListingsPageRequest { page, page_size }` | `GetListingsPageResponse { repeated Listing listings, page, page_size, total_count, total_pages }`, or `INVALID_ARGUMENT` if page < 1 or page size is not 1-100 |
 
 A `Listing` holds `repeated Unit units`, and each `Unit` holds `quantity`, `repeated string apartment_numbers` and `repeated RentalPeriod periods`, matching the `unihome_eer.listing`, `unit` and `rental_period` tables (`unit.apartment_numbers` stores the numbers as `'1, 2, 3'`). IDs are integers, amounts are whole øre (`int64`, 3500.00 DKK = 350000), dates are `"YYYY-MM-DD"` strings. The data tier saves a listing with all its units and periods in one save call.
 
@@ -118,6 +122,7 @@ Note: the data-tier tests (`ListingServiceTest`) use the real database and the e
 | `relation "listing" does not exist` | `database/unihome-eer.sql` has not been run on `uni_home` |
 | `database "uni_home" does not exist` | Database not created yet (see Database setup) |
 | Generated gRPC classes not found | Project not rebuilt after changing the `.proto` file |
+| `cannot find symbol` inside `src/main/java/dk/via/unihome/generated/` | A message was renamed or removed in the `.proto`, and its old generated class is still there (`mvnw clean` does not remove it). Delete the `generated` folder in that tier and rebuild |
 | A deleted class still runs (e.g. an old test console) | Stale build output: Build > Rebuild Project (or `mvnw clean package`) |
 | Fields arrive empty in Blazor | JSON field names do not match (use camelCase) |
 

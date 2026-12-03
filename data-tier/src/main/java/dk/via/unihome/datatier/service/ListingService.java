@@ -1,6 +1,7 @@
 package dk.via.unihome.datatier.service;
 
 import dk.via.unihome.datatier.model.ListingEntity;
+import dk.via.unihome.datatier.model.ListingPageRecord;
 import dk.via.unihome.datatier.model.ListingRecord;
 import dk.via.unihome.datatier.model.RentalPeriodEntity;
 import dk.via.unihome.datatier.model.RentalPeriodRecord;
@@ -11,6 +12,8 @@ import dk.via.unihome.datatier.repository.AccountRepository;
 import dk.via.unihome.datatier.repository.ListingRepository;
 import dk.via.unihome.datatier.repository.SavedListingRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -117,6 +120,20 @@ public class ListingService {
         .sorted(Comparator.comparingInt(listing -> listingIds.indexOf(listing.getId())))
         .map(ListingService::toRecord)
         .toList();
+  }
+
+  // One page of published listings, newest first. Pages start at 1.
+  public ListingPageRecord getListingsPage(int page, int pageSize) {
+    if (page < 1 || pageSize < 1 || pageSize > 100) {
+      throw new IllegalArgumentException("Page must be 1 or more and page size between 1 and 100");
+    }
+    // PageRequest counts pages from 0
+    var result = listingRepository.findByStatus(PUBLISHED,
+        PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "id")));
+    var listings = result.getContent().stream()
+        .map(ListingService::toRecord)
+        .toList();
+    return new ListingPageRecord(listings, page, pageSize, result.getTotalElements(), result.getTotalPages());
   }
 
   // The listings the landlord has posted, newest first

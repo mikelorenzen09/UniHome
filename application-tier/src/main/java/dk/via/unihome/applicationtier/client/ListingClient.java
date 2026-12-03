@@ -65,6 +65,13 @@ public class ListingClient
     return withTimeout().getSavedListings(request).getListingsList();
   }
 
+  // One page of published listings, newest first. Pages start at 1.
+  public GetListingsPageResponse getListingsPage(int page, int pageSize)
+  {
+    GetListingsPageRequest request = GetListingsPageRequest.newBuilder().setPage(page).setPageSize(pageSize).build();
+    return withTimeout().getListingsPage(request);
+  }
+
   // Throws StatusRuntimeException: PERMISSION_DENIED if the account isn't a landlord
   public List<Listing> getLandlordListings(int landlordId)
   {

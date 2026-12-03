@@ -11,3 +11,6 @@ public record ListingUnit(int Id, string Name, int SizeM2, bool Furnished, int? 
     int Quantity, List<string> ApartmentNumbers, List<ListingPeriod> Periods);
 
 public record ListingPeriod(int Id, string StartDate, string EndDate);
+
+// one page of listings from GET api/listings/page (pages start at 1)
+public record ListingPage(List<Listing> Listings, int Page, int PageSize, long TotalCount, int TotalPages);

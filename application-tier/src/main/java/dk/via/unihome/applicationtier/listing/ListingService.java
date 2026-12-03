@@ -10,6 +10,9 @@ public interface ListingService {
 
     List<ListingDto> getListings();
 
+    // One page of published listings, newest first. Out-of-range values are adjusted (page >= 1, size 1-50).
+    ListingPageDto getListingsPage(int page, int pageSize);
+
     Optional<ListingDto> getListing(int id);
 
     boolean saveListing(int tenantId, int listingId);

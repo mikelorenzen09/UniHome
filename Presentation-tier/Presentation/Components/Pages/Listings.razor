@@ -5,49 +5,137 @@
 @inject ListingService ListingService
 @inject SavedListingService SavedListings
 
-<PageTitle>Listings</PageTitle>
+<PageTitle>Browse homes</PageTitle>
 
-<h1>Listings</h1>
+@* All published listings as cards, 12 per page. The page number is in the URL: /listings?page=2 *@
+<div class="home-landing">
+    <section class="home-inner home-listings" aria-labelledby="browse-title">
+        <div class="home-section-heading">
+            <h2 id="browse-title">Browse homes</h2>
+            @if (result != null && result.TotalCount > 0)
+            {
+                <span class="home-state">@result.TotalCount @(result.TotalCount == 1 ? "home" : "homes")</span>
+            }
+        </div>
 
-@if (errorMessage != null)
-{
-    <div class="alert alert-danger" role="alert">@errorMessage</div>
-}
-else if (listings == null)
-{
-    <p>
-        <em>Loading...</em>
-    </p>
-}
-else if (listings.Count == 0)
-{
-    <p>No listings yet.</p>
-}
-else
-{
-    <ListingTable Listings="listings">
-        <Action>
-            <SaveListingButton @rendermode="InteractiveServer" ListingId="context.Id" Title="@context.Title"
-                               Saved="savedIds.Contains(context.Id)"/>
-        </Action>
-    </ListingTable>
-}
+        @if (errorMessage != null)
+        {
+            <p class="home-state" role="status">@errorMessage</p>
+        }
+        else if (result == null)
+        {
+            <p class="home-state" role="status">Loading homes…</p>
+        }
+        else if (result.TotalCount == 0)
+        {
+            <p class="home-state">There are no published homes yet.</p>
+        }
+        else if (result.Listings.Count == 0)
+        {
+            @* e.g. /listings?page=99 *@
+            <p class="home-state">There are no homes on this page. <a href="listings">Go to the first page</a></p>
+        }
+        else
+        {
+            <div class="home-grid">
+                @foreach (var listing in result.Listings)
+                {
+                    <ListingCard @key="listing.Id" Listing="listing" Saved="savedIds.Contains(listing.Id)"/>
+                }
+            </div>
+        }
+
+        @* only when this page has homes, so ?page=99 doesn't offer "Previous" to another empty page *@
+        @if (result != null && result.TotalPages > 1 && result.Listings.Count > 0)
+        {
+            <nav class="home-pagination" aria-label="Pages">
+                @if (CurrentPage > 1)
+                {
+                    <a class="page-step" href="@PageUrl(CurrentPage - 1)">
+                        <span class="home-arrow back" aria-hidden="true"></span> Previous
+                    </a>
+                }
+                <ol>
+                    @foreach (var number in PageNumbers())
+                    {
+                        if (number == 0)
+                        {
+                            <li class="page-gap" aria-hidden="true">…</li>
+                        }
+                        else if (number == CurrentPage)
+                        {
+                            <li><span class="page-number current" aria-current="page">@number</span></li>
+                        }
+                        else
+                        {
+                            <li><a class="page-number" href="@PageUrl(number)" aria-label="Page @number">@number</a></li>
+                        }
+                    }
+                </ol>
+                @if (CurrentPage < result.TotalPages)
+                {
+                    <a class="page-step" href="@PageUrl(CurrentPage + 1)">
+                        Next <span class="home-arrow" aria-hidden="true"></span>
+                    </a>
+                }
+            </nav>
+        }
+    </section>
+</div>
 
 @code {
-    private List<Listing>? listings;
+    private const int PageSize = 12;
+
+    // ?page=2 in the URL; missing or invalid means page 1
+    [SupplyParameterFromQuery(Name = "page")] public int? RequestedPage { get; set; }
+
+    private ListingPage? result;
     private List<int> savedIds = [];
     private string? errorMessage;
 
-    protected override async Task OnInitializedAsync()
+    private int CurrentPage => Math.Max(1, RequestedPage ?? 1);
+
+    // runs again when only the ?page= part of the URL changes
+    protected override async Task OnParametersSetAsync()
     {
         try
         {
-            listings = await ListingService.GetListingsAsync();
+            result = await ListingService.GetListingsPageAsync(CurrentPage, PageSize);
+            errorMessage = null;
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "We couldn’t load the current homes. Check that the application tier is running.";
+            return;
+        }
+
+        // the filled hearts are extra: if they can't be loaded, the homes are still shown
+        try
+        {
             savedIds = await SavedListings.GetSavedIdsAsync();
         }
         catch (HttpRequestException)
         {
-            errorMessage = "Cannot load listings, see if application tier is running";
+            savedIds = [];
         }
+    }
+
+    private static string PageUrl(int page) => page == 1 ? "listings" : $"listings?page={page}";
+
+    // the first, the last and the pages around the current one; 0 marks a gap ("…"),
+    // e.g. 1 … 4 5 6 … 10
+    private List<int> PageNumbers()
+    {
+        var total = result!.TotalPages;
+        var numbers = new List<int>();
+        for (var page = 1; page <= total; page++)
+        {
+            if (page == 1 || page == total || Math.Abs(page - CurrentPage) <= 1)
+            {
+                if (numbers.Count > 0 && page - numbers[^1] > 1) numbers.Add(0);
+                numbers.Add(page);
+            }
+        }
+        return numbers;
     }
 }

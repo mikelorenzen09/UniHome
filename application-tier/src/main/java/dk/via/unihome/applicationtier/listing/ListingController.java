@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -48,6 +49,13 @@ public class ListingController {
     @GetMapping
     public List<ListingDto> getListings() {
         return listingService.getListings();
+    }
+
+    // e.g. /api/listings/page?page=2&size=12 (pages start at 1)
+    @GetMapping("/page")
+    public ListingPageDto getListingsPage(@RequestParam(defaultValue = "1") int page,
+                                          @RequestParam(defaultValue = "12") int size) {
+        return listingService.getListingsPage(page, size);
     }
 
     @GetMapping("/{id}")
