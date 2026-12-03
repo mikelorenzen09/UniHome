@@ -21,7 +21,7 @@
     @foreach (var listing in Listings)
     {
         <tr @key="listing.Id">
-            <td>@listing.Title</td>
+            <td><a href="listings/@listing.Id">@listing.Title</a></td>
             <td>@(listing.Type == "BUILDING" ? "Building" : "Apartment")</td>
             <td>@listing.City</td>
             <td>@listing.Units.Sum(u => u.Quantity)</td>

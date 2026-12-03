@@ -11,6 +11,14 @@ public class ListingService(HttpClient http, ICurrentUser currentUser)
         return await http.GetFromJsonAsync<List<Listing>>("api/listings") ?? [];
     }
 
+    public async Task<Listing?> GetListingAsync(int id)
+    {
+        using var response = await http.GetAsync($"api/listings/{id}");
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Listing>();
+    }
+
     // the listings the signed-in landlord has posted; the landlord id comes from the login cookie
     public async Task<List<Listing>> GetMyListingsAsync()
     {

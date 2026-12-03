@@ -1,0 +1,58 @@
+@page "/listings/{Id:int}"
+@attribute [StreamRendering]
+@using Presentation.Models
+@using Presentation.Services
+@inject ListingService ListingService
+@inject SavedListingService SavedListings
+
+<PageTitle>@(listing?.Title ?? "Listing")</PageTitle>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
+else if (loading)
+{
+    <p>
+        <em>Loading...</em>
+    </p>
+}
+else if (listing == null)
+{
+    <h1>Listing not found</h1>
+    <p>There is no listing with this id.</p>
+    <p><a href="listings">Back to listings</a></p>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <a href="listings">Back to listings</a>
+        <SaveListingButton @rendermode="InteractiveServer" ListingId="listing.Id" Title="@listing.Title"
+                           Saved="savedIds.Contains(listing.Id)"/>
+    </div>
+    <ListingDetails Listing="listing"/>
+    <p class="form-text">Monthly total includes fixed monthly utilities.</p>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Listing? listing;
+    private List<int> savedIds = [];
+    private bool loading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            listing = await ListingService.GetListingAsync(Id);
+            savedIds = await SavedListings.GetSavedIdsAsync();
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "Cannot load listing, see if application tier is running";
+        }
+        loading = false;
+    }
+}
