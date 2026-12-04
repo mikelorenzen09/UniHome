@@ -59,6 +59,9 @@ public class MyListingController {
             return notALandlord();
         } catch (ListingNotFoundException e) {
             return notFound();
+        } catch (ListingRentedException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new ErrorResponseDto(e.getMessage(), List.of()));
         } catch (SaveNotConfirmedException e) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(new ErrorResponseDto("The listing could not be confirmed as deleted.", List.of()));

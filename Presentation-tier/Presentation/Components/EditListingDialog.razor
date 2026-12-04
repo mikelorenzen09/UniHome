@@ -290,8 +290,8 @@
                 </div>
                 <div class="modal-body" id="delete-listing-text">
                     <p>
-                        <strong>@Listing.Title</strong> will be removed from My listings and hidden from tenants,
-                        including tenants who saved it. You can't undo this.
+                        <strong>@Listing.Title</strong> will be deleted, with its apartments, rental periods and photos,
+                        and tenants who saved it will no longer see it. You can't undo this.
                     </p>
                     @if (deleteError != null)
                     {
@@ -669,7 +669,7 @@
         {
             var count = removed.Quantity;
             groups.Add(new ChangeGroup($"Removed: \"{removed.Name}\"",
-                [new Change("Apartment type", Before: $"{count} {(count == 1 ? "apartment" : "apartments")}, hidden from tenants")]));
+                [new Change("Apartment type", Before: $"{count} {(count == 1 ? "apartment" : "apartments")}, deleted")]));
         }
         return groups;
     }

@@ -89,6 +89,13 @@ public class JdbcAnnouncementRepository implements AnnouncementRepository {
                 .update() == 1;
     }
 
+    @Override
+    public void deleteByListing(int listingId) {
+        jdbc.sql("DELETE FROM unihome_eer.announcement WHERE listing_id = :listingId")
+                .param("listingId", listingId)
+                .update();
+    }
+
     private static AnnouncementRecord readAnnouncement(ResultSet row, String buildingTitle) throws SQLException {
         return new AnnouncementRecord(row.getInt("announcement_id"), row.getInt("listing_id"),
                 row.getString("title"), row.getString("content"),

@@ -41,7 +41,7 @@ class SavedListingTest {
   private int landlordId;
   private int listingId;
 
-  // One listing for all tests, withdrawn afterwards so it doesn't show on the public pages
+  // One listing for all tests, deleted afterwards so it doesn't show on the public pages
   @BeforeAll
   void createListing() {
     tenantId = accountRepository.findByEmailIgnoreCase("tenant@example.test").orElseThrow().getId();
@@ -59,10 +59,8 @@ class SavedListingTest {
   }
 
   @AfterAll
-  void withdrawListing() {
-    var listing = listingRepository.findById(listingId).orElseThrow();
-    listing.setStatus("WITHDRAWN");
-    listingRepository.save(listing);
+  void deleteListing() {
+    listingService.deleteListing(landlordId, listingId);
   }
 
   private List<Integer> savedIds() {

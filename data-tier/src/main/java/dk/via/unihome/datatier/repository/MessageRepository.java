@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 // Storing and reading messages. Who belongs to a conversation is in ConversationRepository.
@@ -35,4 +36,6 @@ public interface MessageRepository extends JpaRepository<MessageEntity, Integer>
         WHERE lease_id = :leaseId AND sender_id <> :userId AND NOT is_read
         """, nativeQuery = true)
     int markRead(@Param("leaseId") int leaseId, @Param("userId") int userId);
+
+    void deleteByLeaseIdIn(Collection<Integer> leaseIds);
 }

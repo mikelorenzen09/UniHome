@@ -153,6 +153,16 @@ class MyListingControllerTest {
   }
 
   @Test
+  void deletingARentedListingIs409WithTheReason() throws Exception {
+    doThrow(Status.FAILED_PRECONDITION.withDescription("This listing is rented until 2027-07-01, so it can't be changed or deleted.")
+        .asRuntimeException()).when(listingClient).deleteListing(7, 5);
+
+    mvc.perform(delete("/api/my-listings/5").header("X-User-Id", 7))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value("This listing is rented until 2027-07-01, so it can't be changed or deleted."));
+  }
+
+  @Test
   void deleteWhenDataTierIsDownIs503() throws Exception {
     doThrow(Status.UNAVAILABLE.asRuntimeException()).when(listingClient).deleteListing(7, 5);
 
