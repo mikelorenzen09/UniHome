@@ -1,0 +1,39 @@
+package dk.via.unihome.applicationtier.client;
+
+import dk.via.unihome.generated.*;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+@Service
+public class LeaseClient
+{
+  private static final long TIMEOUT_SECONDS = 5;
+
+  private final LeaseServiceGrpc.LeaseServiceBlockingStub stub;
+
+  public LeaseClient(LeaseServiceGrpc.LeaseServiceBlockingStub stub)
+  {
+    this.stub = stub;
+  }
+
+  private LeaseServiceGrpc.LeaseServiceBlockingStub withTimeout()
+  {
+    return stub.withDeadlineAfter(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+  }
+
+  public List<RentOption> getRentOptions(int listingId)
+  {
+    GetRentOptionsRequest request = GetRentOptionsRequest.newBuilder().setListingId(listingId).build();
+    return withTimeout().getRentOptions(request).getOptionsList();
+  }
+
+  public Lease rent(int tenantId, int listingId, int periodId, String apartmentNumber)
+  {
+    RentUnitRequest request = RentUnitRequest.newBuilder()
+        .setTenantId(tenantId).setListingId(listingId).setPeriodId(periodId)
+        .setApartmentNumber(apartmentNumber).build();
+    return withTimeout().rentUnit(request);
+  }
+}

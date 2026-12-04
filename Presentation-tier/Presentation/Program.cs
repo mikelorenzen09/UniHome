@@ -18,6 +18,8 @@ builder.Services.AddHttpClient<BuildingAnnouncementService>(client =>
     client.BaseAddress = new Uri(builder.Configuration["ApplicationTier:BaseUrl"]!));
 builder.Services.AddHttpClient<SavedListingService>(client =>
     client.BaseAddress = new Uri(builder.Configuration["ApplicationTier:BaseUrl"]!));
+builder.Services.AddHttpClient<LeaseService>(client =>
+    client.BaseAddress = new Uri(builder.Configuration["ApplicationTier:BaseUrl"]!));
 
 // Chat: REST client, per-tab chat state, the shared event registry, and the RabbitMQ subscriber.
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();

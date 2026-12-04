@@ -134,6 +134,8 @@ public class ListingServiceImpl implements ListingService {
                 case NOT_FOUND -> throw new ListingNotFoundException();
                 case INVALID_ARGUMENT -> throw new InvalidListingException(
                         List.of(new FieldErrorDto("", "The changes could not be saved. Check the details.")));
+                case FAILED_PRECONDITION -> throw new InvalidListingException(
+                        List.of(new FieldErrorDto("", e.getStatus().getDescription())));
                 default -> throw new SaveNotConfirmedException(e);
             }
         }

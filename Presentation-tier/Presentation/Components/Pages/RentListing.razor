@@ -1,0 +1,165 @@
+@page "/listings/{Id:int}/rent"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "TENANT")]
+@rendermode InteractiveServer
+@using System.Globalization
+@using Presentation.Models
+@using Presentation.Services
+@inject ListingService ListingService
+@inject LeaseService LeaseService
+
+<PageTitle>Rent</PageTitle>
+
+<p><a href="listings/@Id">Back to listing</a></p>
+
+@if (loading)
+{
+    <p><em>Loading...</em></p>
+}
+else if (listing == null)
+{
+    <h1>Listing not found</h1>
+    <p>@(errorMessage ?? "This listing is not available anymore.")</p>
+}
+else if (lease != null)
+{
+    <h1>You rented it!</h1>
+    <div class="alert alert-success" role="alert">
+        Payment of @Dkk(lease.PaidNow) received. Your lease number is @lease.Id.
+    </div>
+    <pre class="border rounded p-3 bg-light" style="white-space: pre-wrap">@lease.ContractText</pre>
+}
+else
+{
+    <h1>Rent @listing.Title</h1>
+
+    @if (options.Count == 0)
+    {
+        <p>There is nothing free to rent in this listing right now.</p>
+    }
+    else
+    {
+        <div class="mb-3" style="max-width: 500px">
+            <label class="form-label" for="period">Rental period</label>
+            <select id="period" class="form-select" @onchange="PeriodChanged">
+                @for (var i = 0; i < options.Count; i++)
+                {
+                    <option value="@i" selected="@(i == selectedOption)">@OptionText(options[i])</option>
+                }
+            </select>
+        </div>
+        <div class="mb-3" style="max-width: 500px">
+            <label class="form-label" for="apartment">Apartment number</label>
+            <select id="apartment" class="form-select" @bind="apartmentNumber">
+                @foreach (var number in Option.ApartmentNumbers)
+                {
+                    <option value="@number">@(number == "" ? "The apartment" : number)</option>
+                }
+            </select>
+        </div>
+
+        <h2 class="h4">Contract</h2>
+        <table class="table" style="max-width: 500px">
+            <tbody>
+            <tr><th>Address</th><td>@listing.Street, @listing.PostalCode @listing.City</td></tr>
+            <tr><th>Unit</th><td>@Unit.Name</td></tr>
+            <tr><th>Apartment number</th><td>@(apartmentNumber == "" ? "-" : apartmentNumber)</td></tr>
+            <tr><th>Period</th><td>@Date(Period.StartDate) – @Date(Period.EndDate)</td></tr>
+            <tr><th>Monthly rent</th><td>@Dkk(Unit.MonthlyRent)</td></tr>
+            <tr><th>Fixed monthly utilities</th><td>@Dkk(Unit.FixedUtilities)</td></tr>
+            <tr><th>Deposit</th><td>@Dkk(Unit.Deposit)</td></tr>
+            <tr><th>To pay now</th><td><strong>@Dkk(Unit.Deposit + Unit.MonthlyRent + Unit.FixedUtilities)</strong></td></tr>
+            </tbody>
+        </table>
+        <p class="form-text">You pay the deposit and the first month now. The payment is simulated.</p>
+
+        <div class="form-check mb-3">
+            <input id="accept" type="checkbox" class="form-check-input" @bind="accepted"/>
+            <label class="form-check-label" for="accept">I accept the contract</label>
+        </div>
+
+        @if (errorMessage != null)
+        {
+            <div class="alert alert-danger" role="alert">@errorMessage</div>
+        }
+
+        <button class="btn btn-primary" disabled="@(!accepted || paying)" @onclick="PayAsync">
+            @(paying ? "Paying..." : "Pay")
+        </button>
+    }
+}
+
+@code {
+    private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
+
+    [Parameter] public int Id { get; set; }
+
+    private Listing? listing;
+    private List<RentOption> options = [];
+    private int selectedOption;
+    private string apartmentNumber = "";
+    private bool accepted;
+    private bool paying;
+    private bool loading = true;
+    private string? errorMessage;
+    private Lease? lease;
+
+    private RentOption Option => options[selectedOption];
+    private ListingUnit Unit => listing!.Units.First(u => u.Id == Option.UnitId);
+    private ListingPeriod Period => Unit.Periods.First(p => p.Id == Option.PeriodId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            listing = await ListingService.GetListingAsync(Id);
+            if (listing != null)
+            {
+                options = (await LeaseService.GetRentOptionsAsync(Id))
+                    .Where(o => listing.Units.Any(u => u.Id == o.UnitId && u.Periods.Any(p => p.Id == o.PeriodId)))
+                    .ToList();
+                if (options.Count > 0) apartmentNumber = options[0].ApartmentNumbers[0];
+            }
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "Cannot load listing, see if application tier is running";
+        }
+        loading = false;
+    }
+
+    private void PeriodChanged(ChangeEventArgs e)
+    {
+        selectedOption = int.Parse(e.Value?.ToString() ?? "0");
+        apartmentNumber = Option.ApartmentNumbers[0];
+        accepted = false;
+    }
+
+    private async Task PayAsync()
+    {
+        paying = true;
+        errorMessage = null;
+        try
+        {
+            lease = await LeaseService.RentAsync(Id, new RentRequest(Option.PeriodId, apartmentNumber, accepted));
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            errorMessage = e.Message;
+        }
+        paying = false;
+    }
+
+    private string OptionText(RentOption option)
+    {
+        var unit = listing!.Units.First(u => u.Id == option.UnitId);
+        var period = unit.Periods.First(p => p.Id == option.PeriodId);
+        return $"{unit.Name}: {Date(period.StartDate)} – {Date(period.EndDate)}";
+    }
+
+    private static string Dkk(decimal amount) => amount.ToString("N2", Danish) + " kr.";
+
+    private static string Date(string isoDate) =>
+        DateOnly.TryParse(isoDate, CultureInfo.InvariantCulture, out var date)
+            ? date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)
+            : isoDate;
+}

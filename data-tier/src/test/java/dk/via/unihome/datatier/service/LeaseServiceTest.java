@@ -1,0 +1,120 @@
+package dk.via.unihome.datatier.service;
+
+import dk.via.unihome.datatier.model.ListingRecord;
+import dk.via.unihome.datatier.model.RentalPeriodRecord;
+import dk.via.unihome.datatier.model.UnitRecord;
+import dk.via.unihome.datatier.repository.AccountRepository;
+import dk.via.unihome.datatier.repository.InvoiceRepository;
+import dk.via.unihome.datatier.repository.LeaseRepository;
+import dk.via.unihome.datatier.repository.ListingRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest(properties = "spring.grpc.server.port=0")
+class LeaseServiceTest {
+
+  @Autowired
+  private LeaseService leaseService;
+
+  @Autowired
+  private ListingService listingService;
+
+  @Autowired
+  private AccountRepository accountRepository;
+
+  @Autowired
+  private ListingRepository listingRepository;
+
+  @Autowired
+  private LeaseRepository leaseRepository;
+
+  @Autowired
+  private InvoiceRepository invoiceRepository;
+
+  private int landlordId;
+  private int tenantId;
+  private ListingRecord listing;
+
+  @BeforeEach
+  void createListing() {
+    landlordId = accountRepository.findByEmailIgnoreCase("landlord@example.test").orElseThrow().getId();
+    tenantId = accountRepository.findByEmailIgnoreCase("tenant@example.test").orElseThrow().getId();
+    var start = LocalDate.now().plusMonths(1);
+    var unit = new UnitRecord(0, "Studio", 30, true, 1, 500000, 50000, 1000000, 2, List.of("1", "2"),
+        List.of(new RentalPeriodRecord(0, start, start.plusYears(1))));
+    listing = listingService.createListing(landlordId, new ListingRecord(0, 0, "BUILDING", "Test rent building",
+        "Created by LeaseServiceTest", "Testvej 9", "8700", "Horsens", List.of(unit), List.of()));
+  }
+
+  @AfterEach
+  void deleteListing() {
+    for (var lease : leaseRepository.findByListingId(listing.id())) {
+      invoiceRepository.deleteAll(invoiceRepository.findByLeaseIdOrderByPeriodStart(lease.getId()));
+      leaseRepository.delete(lease);
+    }
+    listingRepository.deleteById(listing.id());
+  }
+
+  @Test
+  void tenantRentsAnApartmentAndPaysDepositAndFirstMonth() {
+    var period = listing.units().get(0).periods().get(0);
+    assertEquals(List.of("1", "2"), leaseService.getRentOptions(listing.id()).get(0).apartmentNumbers());
+
+    var lease = leaseService.rent(tenantId, listing.id(), period.id(), "1");
+
+    assertEquals(period.startDate(), lease.startDate());
+    assertEquals(period.endDate(), lease.endDate());
+    assertEquals(500000, lease.monthlyRentOre());
+    assertTrue(lease.contractText().contains("Studio, number 1"));
+    var invoices = invoiceRepository.findByLeaseIdOrderByPeriodStart(lease.id());
+    assertEquals(1, invoices.size());
+    assertNotNull(invoices.get(0).getPaidAt());
+    assertEquals(0, new BigDecimal("10000.00").compareTo(invoices.get(0).getDepositAmount()));
+    assertEquals(period.startDate().plusMonths(1), invoices.get(0).getPeriodEnd());
+    assertEquals(List.of("2"), leaseService.getRentOptions(listing.id()).get(0).apartmentNumbers());
+    assertTrue(leaseService.getTenantLeases(tenantId).stream().anyMatch(l -> l.id() == lease.id()));
+    assertEquals(1, leaseService.getListingLeases(landlordId, listing.id()).size());
+  }
+
+  @Test
+  void sameApartmentCannotBeRentedTwice() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+    leaseService.rent(tenantId, listing.id(), periodId, "1");
+
+    assertThrows(RentException.class, () -> leaseService.rent(tenantId, listing.id(), periodId, "1"));
+    assertEquals(1, leaseRepository.findByListingId(listing.id()).size());
+  }
+
+  @Test
+  void landlordCannotRent() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+
+    assertThrows(NotATenantException.class, () -> leaseService.rent(landlordId, listing.id(), periodId, "1"));
+    assertTrue(leaseRepository.findByListingId(listing.id()).isEmpty());
+  }
+
+  @Test
+  void rentedPeriodCannotBeMovedByTheLandlord() {
+    var unit = listing.units().get(0);
+    var period = unit.periods().get(0);
+    leaseService.rent(tenantId, listing.id(), period.id(), "2");
+
+    var moved = new UnitRecord(unit.id(), unit.name(), 30, true, 1, 500000, 50000, 1000000, 2, List.of("1", "2"),
+        List.of(new RentalPeriodRecord(period.id(), period.startDate().plusMonths(1), period.endDate())));
+    var draft = new ListingRecord(listing.id(), 0, "BUILDING", listing.title(), "Edited", "Testvej 9", "8700",
+        "Horsens", List.of(moved), List.of());
+
+    assertThrows(AlreadyRentedException.class, () -> listingService.updateListing(landlordId, draft));
+    var reread = listingService.getListingById(listing.id());
+    assertEquals(period.startDate(), reread.units().get(0).periods().get(0).startDate());
+  }
+}

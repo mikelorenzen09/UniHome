@@ -1,6 +1,7 @@
 package dk.via.unihome.datatier.service;
 
 import dk.via.unihome.datatier.model.AccountEntity;
+import dk.via.unihome.datatier.model.LeaseEntity;
 import dk.via.unihome.datatier.model.ListingEntity;
 import dk.via.unihome.datatier.model.ListingRecord;
 import dk.via.unihome.datatier.model.RentalPeriodEntity;
@@ -8,6 +9,7 @@ import dk.via.unihome.datatier.model.RentalPeriodRecord;
 import dk.via.unihome.datatier.model.UnitEntity;
 import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.datatier.repository.AccountRepository;
+import dk.via.unihome.datatier.repository.LeaseRepository;
 import dk.via.unihome.datatier.repository.ListingImageRepository;
 import dk.via.unihome.datatier.repository.ListingRepository;
 import dk.via.unihome.datatier.repository.SavedListingRepository;
@@ -31,7 +33,8 @@ class ListingServiceEditTest {
   private final AccountRepository accounts = mock(AccountRepository.class);
   private final SavedListingRepository saved = mock(SavedListingRepository.class);
   private final ListingImageRepository images = mock(ListingImageRepository.class);
-  private final ListingService service = new ListingService(listings, accounts, saved, images);
+  private final LeaseRepository leases = mock(LeaseRepository.class);
+  private final ListingService service = new ListingService(listings, accounts, saved, images, leases);
 
   private ListingEntity building;
   private UnitEntity twoRoom;
@@ -148,6 +151,61 @@ class ListingServiceEditTest {
 
     assertEquals(1, service.getLandlordListings(LANDLORD).size());
     verify(listings).findByLandlordIdAndStatusOrderByIdDesc(LANDLORD, "PUBLISHED");
+  }
+
+  @Test
+  void rentedPeriodCannotBeChanged() {
+    rented(100, "10");
+    var draft = listing(5, "BUILDING", "Old title",
+        unitRecord(10, "2-room", periodRecord(100, "2027-03-01", "2027-07-01")),
+        unitRecord(11, "Studio", periodRecord(101, "2027-01-01", "2027-07-01")));
+
+    assertThrows(AlreadyRentedException.class, () -> service.updateListing(LANDLORD, draft));
+    verify(listings, never()).saveAndFlush(any());
+  }
+
+  @Test
+  void rentedPeriodCannotBeRemoved() {
+    rented(100, "10");
+    var draft = listing(5, "BUILDING", "Old title",
+        unitRecord(10, "2-room", periodRecord(0, "2028-01-01", "2028-07-01")),
+        unitRecord(11, "Studio", periodRecord(101, "2027-01-01", "2027-07-01")));
+
+    assertThrows(AlreadyRentedException.class, () -> service.updateListing(LANDLORD, draft));
+    verify(listings, never()).saveAndFlush(any());
+  }
+
+  @Test
+  void rentedApartmentNumberCannotBeRemoved() {
+    rented(100, "10");
+    var draft = listing(5, "BUILDING", "Old title",
+        new UnitRecord(10, "2-room", 50, false, 2, 650000, 40000, 1800000, 1, List.of("99"),
+            List.of(periodRecord(100, "2027-01-01", "2027-07-01"))),
+        unitRecord(11, "Studio", periodRecord(101, "2027-01-01", "2027-07-01")));
+
+    assertThrows(AlreadyRentedException.class, () -> service.updateListing(LANDLORD, draft));
+    verify(listings, never()).saveAndFlush(any());
+  }
+
+  @Test
+  void listingWithRentedPeriodCanStillBeEdited() {
+    rented(100, "10");
+    var draft = listing(5, "BUILDING", "New title",
+        unitRecord(10, "2-room", periodRecord(100, "2027-01-01", "2027-07-01")),
+        unitRecord(11, "Studio", periodRecord(101, "2027-01-01", "2027-07-01")));
+
+    service.updateListing(LANDLORD, draft);
+
+    assertEquals("New title", building.getTitle());
+  }
+
+  private void rented(int periodId, String apartmentNumber) {
+    var lease = new LeaseEntity();
+    lease.setPeriodId(periodId);
+    lease.setApartmentNumber(apartmentNumber);
+    lease.setStartDate(LocalDate.parse("2027-01-01"));
+    lease.setEndDate(LocalDate.parse("2027-07-01"));
+    when(leases.findByListingId(5)).thenReturn(List.of(lease));
   }
 
   private void account(int id, String role) {

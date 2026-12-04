@@ -232,6 +232,9 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
     } catch (ListingNotFoundException e) {
       responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
       return;
+    } catch (AlreadyRentedException e) {
+      responseObserver.onError(Status.FAILED_PRECONDITION.withDescription(e.getMessage()).asRuntimeException());
+      return;
     } catch (IllegalArgumentException | DateTimeParseException | DataIntegrityViolationException e) {
       // application tier validates first, so this only happens if a request skips it
       responseObserver.onError(Status.INVALID_ARGUMENT.withDescription("Invalid listing data").asRuntimeException());

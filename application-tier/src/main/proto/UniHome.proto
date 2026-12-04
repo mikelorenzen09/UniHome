@@ -224,3 +224,37 @@ message GetMessagesResponse { repeated ChatMessage messages = 1; } // oldest fir
 message SendMessageRequest { int32 lease_id = 1; int32 sender_id = 2; string content = 3; }
 message MarkConversationReadRequest { int32 lease_id = 1; int32 user_id = 2; }
 message MarkConversationReadResponse { int32 marked = 1; }
+
+// renting
+service LeaseService {
+  rpc GetRentOptions(GetRentOptionsRequest) returns (GetRentOptionsResponse);
+  rpc RentUnit(RentUnitRequest) returns (Lease);
+  rpc GetTenantLeases(GetTenantLeasesRequest) returns (GetLeasesResponse);
+  rpc GetListingLeases(GetListingLeasesRequest) returns (GetLeasesResponse);
+}
+
+message RentOption {
+  int32 unit_id = 1;
+  int32 period_id = 2;
+  repeated string apartment_numbers = 3;
+}
+
+message Lease {
+  int32 id = 1;
+  int32 period_id = 2;
+  int32 tenant_id = 3;
+  string apartment_number = 4;
+  string start_date = 5;     // "YYYY-MM-DD"
+  string end_date = 6;       // "YYYY-MM-DD"
+  int64 monthly_rent_ore = 7;
+  int64 fixed_utilities_ore = 8;
+  int64 deposit_ore = 9;
+  string contract_text = 10;
+}
+
+message GetRentOptionsRequest { int32 listing_id = 1; }
+message GetRentOptionsResponse { repeated RentOption options = 1; }
+message RentUnitRequest { int32 tenant_id = 1; int32 listing_id = 2; int32 period_id = 3; string apartment_number = 4; }
+message GetTenantLeasesRequest { int32 tenant_id = 1; }
+message GetListingLeasesRequest { int32 landlord_id = 1; int32 listing_id = 2; }
+message GetLeasesResponse { repeated Lease leases = 1; }

@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS unihome_eer.lease (
  fixed_utilities numeric(12,2) NOT NULL CHECK(fixed_utilities >= 0),
  deposit numeric(12,2) NOT NULL CHECK(deposit >= 0), contract_text text NOT NULL,
  accepted_at timestamptz NOT NULL, deposit_refunded_at timestamptz, cancellation_notice_date date,
+ apartment_number varchar(20) NOT NULL DEFAULT '',
  CHECK(end_date > start_date AND original_end_date >= end_date),
  CHECK(cancellation_notice_date IS NULL OR end_date >= (cancellation_notice_date + INTERVAL '2 months')::date)
 );
@@ -100,6 +101,11 @@ ALTER TABLE unihome_eer.account ADD COLUMN IF NOT EXISTS password varchar(255);
 -- apartment_numbers = their numbers, e.g. '1, 2, 3, 4' (one per apartment).
 ALTER TABLE unihome_eer.unit ADD COLUMN IF NOT EXISTS quantity integer NOT NULL DEFAULT 1 CHECK(quantity > 0);
 ALTER TABLE unihome_eer.unit ADD COLUMN IF NOT EXISTS apartment_numbers varchar(1000) NOT NULL DEFAULT '';
+
+-- renting
+ALTER TABLE unihome_eer.lease ADD COLUMN IF NOT EXISTS apartment_number varchar(20) NOT NULL DEFAULT '';
+CREATE UNIQUE INDEX IF NOT EXISTS lease_period_apartment_unique
+    ON unihome_eer.lease (period_id, apartment_number);
 
 -- Keep the old column and its data; this prototype used it for plain text.
 DO $$
@@ -182,16 +188,16 @@ INSERT INTO unihome_eer.account(email,password,first_name,last_name,role) VALUES
 INSERT INTO unihome_eer.listing(landlord_id,title,description,english_description,street,postal_code,city,listing_type,status) VALUES
  (1,'Example Student Building','Fictional shared building','Fictional shared building','Examplevej 1','8700','Horsens','BUILDING','PUBLISHED'),
  (1,'Example Apartment','Fictional apartment','Fictional apartment','Examplevej 2','8700','Horsens','APARTMENT','PUBLISHED');
-INSERT INTO unihome_eer.unit(listing_id,name,size,furnished,monthly_rent,fixed_utilities,deposit,status,number_of_rooms) VALUES
- (1,'Room 1',18,true,3500,400,3500,'PUBLISHED',1),
- (1,'Room 2',16,false,3200,400,3200,'PUBLISHED',1),
- (2,'Entire apartment',45,true,7000,600,7000,'PUBLISHED',2);
+INSERT INTO unihome_eer.unit(listing_id,name,size,furnished,monthly_rent,fixed_utilities,deposit,status,number_of_rooms,apartment_numbers) VALUES
+ (1,'Room 1',18,true,3500,400,3500,'PUBLISHED',1,'1'),
+ (1,'Room 2',16,false,3200,400,3200,'PUBLISHED',1,'2'),
+ (2,'Entire apartment',45,true,7000,600,7000,'PUBLISHED',2,'');
 INSERT INTO unihome_eer.rental_period(unit_id,start_date,end_date,status) VALUES
  (1,DATE '2026-12-01',DATE '2027-12-01','OFFERED'),
  (2,DATE '2026-12-01',DATE '2027-12-01','OFFERED'),
  (3,DATE '2026-12-01',DATE '2027-12-01','OFFERED');
-INSERT INTO unihome_eer.lease(period_id,tenant_id,start_date,end_date,original_end_date,monthly_rent,fixed_utilities,deposit,contract_text,accepted_at) VALUES
- (1,2,DATE '2026-12-01',DATE '2027-12-01',DATE '2027-12-01',3500,400,3500,'Synthetic example contract; not legally binding.','2026-11-26 12:00:00+01');
+INSERT INTO unihome_eer.lease(period_id,tenant_id,start_date,end_date,original_end_date,monthly_rent,fixed_utilities,deposit,contract_text,accepted_at,apartment_number) VALUES
+ (1,2,DATE '2026-12-01',DATE '2027-12-01',DATE '2027-12-01',3500,400,3500,'Synthetic example contract; not legally binding.','2026-11-26 12:00:00+01','1');
 INSERT INTO unihome_eer.invoice(lease_id,period_start,period_end,due_date,rent_amount,utilities_amount,deposit_amount,paid_at) VALUES
  (1,DATE '2026-12-01',DATE '2027-01-01',DATE '2026-12-01',3500,400,3500,'2026-11-26 12:00:00+01');
 INSERT INTO unihome_eer.message(lease_id,sender_id,content) VALUES (1,2,'Example: Hello, I have a question about the room.');

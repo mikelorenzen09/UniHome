@@ -1,5 +1,6 @@
 package dk.via.unihome.datatier.service;
 
+import dk.via.unihome.datatier.model.LeaseEntity;
 import dk.via.unihome.datatier.model.ListingEntity;
 import dk.via.unihome.datatier.model.ListingPageRecord;
 import dk.via.unihome.datatier.model.ListingImageEntity;
@@ -11,6 +12,7 @@ import dk.via.unihome.datatier.model.SavedListingEntity;
 import dk.via.unihome.datatier.model.UnitEntity;
 import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.datatier.repository.AccountRepository;
+import dk.via.unihome.datatier.repository.LeaseRepository;
 import dk.via.unihome.datatier.repository.ListingImageRepository;
 import dk.via.unihome.datatier.repository.ListingRepository;
 import dk.via.unihome.datatier.repository.SavedListingRepository;
@@ -39,13 +41,16 @@ public class ListingService {
   private final AccountRepository accountRepository;
   private final SavedListingRepository savedListingRepository;
   private final ListingImageRepository listingImageRepository;
+  private final LeaseRepository leaseRepository;
 
   public ListingService(ListingRepository listingRepository, AccountRepository accountRepository,
-                        SavedListingRepository savedListingRepository, ListingImageRepository listingImageRepository) {
+                        SavedListingRepository savedListingRepository, ListingImageRepository listingImageRepository,
+                        LeaseRepository leaseRepository) {
     this.listingRepository = listingRepository;
     this.accountRepository = accountRepository;
     this.savedListingRepository = savedListingRepository;
     this.listingImageRepository = listingImageRepository;
+    this.leaseRepository = leaseRepository;
   }
 
   public ListingRecord createListing(int landlordId, ListingRecord draft) {
@@ -239,7 +244,25 @@ public class ListingService {
         .filter(unit -> !kept.contains(unit.getId()))
         .forEach(unit -> unit.setStatus(WITHDRAWN));
 
+    checkLeases(listing, leaseRepository.findByListingId(listing.getId()));
     return toRecord(listingRepository.saveAndFlush(listing));
+  }
+
+  private static void checkLeases(ListingEntity listing, List<LeaseEntity> leases) {
+    for (var lease : leases) {
+      for (var unit : listing.getUnits()) {
+        for (var period : unit.getPeriods()) {
+          if (!lease.getPeriodId().equals(period.getId())) continue;
+          if (!PUBLISHED.equals(unit.getStatus()) || !OFFERED.equals(period.getStatus())
+              || !period.getStartDate().equals(lease.getStartDate()) || !period.getEndDate().equals(lease.getEndDate()))
+            throw new AlreadyRentedException("%s is rented from %s to %s, so this rental period can't be removed or changed."
+                .formatted(unit.getName(), lease.getStartDate(), lease.getEndDate()));
+          if (!LeaseService.apartmentOptions(unit.getApartmentNumbers()).contains(lease.getApartmentNumber()))
+            throw new AlreadyRentedException("Apartment number %s of %s is rented, so it can't be removed."
+                .formatted(lease.getApartmentNumber(), unit.getName()));
+        }
+      }
+    }
   }
 
   // the listing is withdrawn so it disappears everywhere, but the rows stay for leases and chats

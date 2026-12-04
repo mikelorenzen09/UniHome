@@ -1,0 +1,121 @@
+package dk.via.unihome.datatier.service;
+
+import dk.via.unihome.datatier.model.LeaseRecord;
+import dk.via.unihome.datatier.model.RentOptionRecord;
+import dk.via.unihome.generated.GetLeasesResponse;
+import dk.via.unihome.generated.GetListingLeasesRequest;
+import dk.via.unihome.generated.GetRentOptionsRequest;
+import dk.via.unihome.generated.GetRentOptionsResponse;
+import dk.via.unihome.generated.GetTenantLeasesRequest;
+import dk.via.unihome.generated.Lease;
+import dk.via.unihome.generated.LeaseServiceGrpc;
+import dk.via.unihome.generated.RentOption;
+import dk.via.unihome.generated.RentUnitRequest;
+import io.grpc.Status;
+import io.grpc.stub.StreamObserver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.grpc.server.service.GrpcService;
+
+import java.util.List;
+
+@GrpcService
+public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
+  private static final Logger LOG = LoggerFactory.getLogger(GrpcLeaseServer.class);
+
+  private final LeaseService leaseService;
+
+  public GrpcLeaseServer(LeaseService leaseService) {
+    this.leaseService = leaseService;
+  }
+
+  @Override
+  public void getRentOptions(GetRentOptionsRequest request, StreamObserver<GetRentOptionsResponse> responseObserver) {
+    List<RentOptionRecord> options;
+    try {
+      options = leaseService.getRentOptions(request.getListingId());
+    } catch (ListingNotFoundException e) {
+      responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    }
+    var response = GetRentOptionsResponse.newBuilder();
+    for (var option : options) {
+      response.addOptions(RentOption.newBuilder()
+          .setUnitId(option.unitId())
+          .setPeriodId(option.periodId())
+          .addAllApartmentNumbers(option.apartmentNumbers()));
+    }
+    responseObserver.onNext(response.build());
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void rentUnit(RentUnitRequest request, StreamObserver<Lease> responseObserver) {
+    LeaseRecord lease;
+    try {
+      lease = leaseService.rent(request.getTenantId(), request.getListingId(), request.getPeriodId(),
+          request.getApartmentNumber());
+    } catch (NotATenantException e) {
+      responseObserver.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    } catch (ListingNotFoundException e) {
+      responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    } catch (RentException e) {
+      responseObserver.onError(Status.FAILED_PRECONDITION.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    } catch (DataIntegrityViolationException e) {
+      responseObserver.onError(Status.FAILED_PRECONDITION
+          .withDescription("This apartment is already rented for this period.").asRuntimeException());
+      return;
+    }
+    responseObserver.onNext(toProto(lease));
+    LOG.info("Lease [{}] created for tenant [{}], period [{}], apartment \"{}\"",
+        lease.id(), lease.tenantId(), lease.periodId(), lease.apartmentNumber());
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void getTenantLeases(GetTenantLeasesRequest request, StreamObserver<GetLeasesResponse> responseObserver) {
+    var leases = leaseService.getTenantLeases(request.getTenantId());
+    responseObserver.onNext(toProto(leases));
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void getListingLeases(GetListingLeasesRequest request, StreamObserver<GetLeasesResponse> responseObserver) {
+    List<LeaseRecord> leases;
+    try {
+      leases = leaseService.getListingLeases(request.getLandlordId(), request.getListingId());
+    } catch (ListingNotFoundException e) {
+      responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    }
+    responseObserver.onNext(toProto(leases));
+    responseObserver.onCompleted();
+  }
+
+  private static GetLeasesResponse toProto(List<LeaseRecord> leases) {
+    var response = GetLeasesResponse.newBuilder();
+    for (var lease : leases) {
+      response.addLeases(toProto(lease));
+    }
+    return response.build();
+  }
+
+  private static Lease toProto(LeaseRecord lease) {
+    return Lease.newBuilder()
+        .setId(lease.id())
+        .setPeriodId(lease.periodId())
+        .setTenantId(lease.tenantId())
+        .setApartmentNumber(lease.apartmentNumber())
+        .setStartDate(lease.startDate().toString())
+        .setEndDate(lease.endDate().toString())
+        .setMonthlyRentOre(lease.monthlyRentOre())
+        .setFixedUtilitiesOre(lease.fixedUtilitiesOre())
+        .setDepositOre(lease.depositOre())
+        .setContractText(lease.contractText())
+        .build();
+  }
+}

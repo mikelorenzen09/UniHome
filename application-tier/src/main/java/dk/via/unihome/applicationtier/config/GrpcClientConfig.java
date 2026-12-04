@@ -1,6 +1,7 @@
 package dk.via.unihome.applicationtier.config;
 
 import dk.via.unihome.generated.ChatServiceGrpc;
+import dk.via.unihome.generated.LeaseServiceGrpc;
 import dk.via.unihome.generated.ListingServiceGrpc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -19,5 +20,10 @@ public class GrpcClientConfig {
   @Bean
   public ChatServiceGrpc.ChatServiceBlockingStub chatStub(GrpcChannelFactory channels) {
     return ChatServiceGrpc.newBlockingStub(channels.createChannel("datatier"));
+  }
+
+  @Bean
+  public LeaseServiceGrpc.LeaseServiceBlockingStub leaseStub(GrpcChannelFactory channels) {
+    return LeaseServiceGrpc.newBlockingStub(channels.createChannel("datatier"));
   }
 }

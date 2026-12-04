@@ -27,8 +27,13 @@ else
 {
     <div class="d-flex justify-content-between align-items-center mb-3">
         <a href="listings">Back to listings</a>
-        <SaveListingButton @rendermode="InteractiveServer" ListingId="listing.Id" Title="@listing.Title"
-                           Saved="savedIds.Contains(listing.Id)"/>
+        <div class="d-flex gap-2 align-items-center">
+            <AuthorizeView Roles="TENANT">
+                <a class="btn btn-primary" href="listings/@listing.Id/rent">Rent</a>
+            </AuthorizeView>
+            <SaveListingButton @rendermode="InteractiveServer" ListingId="listing.Id" Title="@listing.Title"
+                               Saved="savedIds.Contains(listing.Id)"/>
+        </div>
     </div>
     @if (listing.MainImageId > 0)
     {
