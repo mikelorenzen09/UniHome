@@ -47,7 +47,7 @@ class ListingEditDatabaseTest {
   }
 
   @Test
-  void editAddsKeepsAndWithdrawsUnitsThenDeleteHidesTheListing() {
+  void editAddsKeepsAndDeletesUnitsThenDeleteRemovesTheListing() {
     var landlordId = landlordId();
     var start = LocalDate.now().plusMonths(1);
     var created = create(landlordId, new ListingRecord(0, 0, "BUILDING", "Test edited building",
@@ -68,6 +68,7 @@ class ListingEditDatabaseTest {
     var penthouse = edited.units().get(1);
     assertTrue(penthouse.id() > 0);
     assertTrue(penthouse.periods().get(0).id() > 0);
+    assertEquals(2, listingRepository.findById(created.id()).orElseThrow().getUnits().size());
 
     var moved = period(penthouse.periods().get(0).id(), start.plusMonths(2));
     var again = listingService.updateListing(landlordId, new ListingRecord(created.id(), 0, "BUILDING",
@@ -78,12 +79,13 @@ class ListingEditDatabaseTest {
     assertEquals(1, again.units().get(0).periods().size());
     assertEquals(start.plusMonths(2), again.units().get(1).periods().get(0).startDate());
 
-    listingService.withdrawListing(landlordId, created.id());
+    listingService.deleteListing(landlordId, created.id());
 
+    assertTrue(listingRepository.findById(created.id()).isEmpty());
     assertNull(listingService.getListingById(created.id()));
     assertTrue(listingService.getListings().stream().noneMatch(listing -> listing.id() == created.id()));
     assertTrue(listingService.getLandlordListings(landlordId).stream().noneMatch(listing -> listing.id() == created.id()));
-    assertThrows(ListingNotFoundException.class, () -> listingService.withdrawListing(landlordId, created.id()));
+    assertThrows(ListingNotFoundException.class, () -> listingService.deleteListing(landlordId, created.id()));
   }
 
   @Test

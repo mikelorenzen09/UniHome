@@ -103,6 +103,32 @@ class LeaseServiceTest {
   }
 
   @Test
+  void rentedListingCannotBeDeleted() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+    leaseService.rent(tenantId, listing.id(), periodId, "1");
+
+    assertThrows(AlreadyRentedException.class, () -> listingService.deleteListing(landlordId, listing.id()));
+    assertNotNull(listingService.getListingById(listing.id()));
+  }
+
+  @Test
+  void deletingAListingWithAnEndedLeaseDeletesTheLeaseAndItsInvoices() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+    var lease = leaseRepository.findById(leaseService.rent(tenantId, listing.id(), periodId, "1").id()).orElseThrow();
+    // move the lease into the past, so it no longer blocks the delete
+    lease.setStartDate(LocalDate.now().minusYears(1));
+    lease.setEndDate(LocalDate.now().minusMonths(1));
+    lease.setOriginalEndDate(lease.getEndDate());
+    leaseRepository.saveAndFlush(lease);
+
+    listingService.deleteListing(landlordId, listing.id());
+
+    assertTrue(listingRepository.findById(listing.id()).isEmpty());
+    assertTrue(leaseRepository.findById(lease.getId()).isEmpty());
+    assertTrue(invoiceRepository.findByLeaseIdOrderByPeriodStart(lease.getId()).isEmpty());
+  }
+
+  @Test
   void rentedPeriodCannotBeMovedByTheLandlord() {
     var unit = listing.units().get(0);
     var period = unit.periods().get(0);

@@ -5,6 +5,11 @@ import dk.via.unihome.datatier.model.ListingEntity;
 import dk.via.unihome.datatier.model.SavedListingEntity;
 import dk.via.unihome.datatier.repository.AccountRepository;
 import dk.via.unihome.datatier.repository.LeaseRepository;
+import dk.via.unihome.datatier.repository.AnnouncementRepository;
+import dk.via.unihome.datatier.repository.InvoiceRepository;
+import dk.via.unihome.datatier.repository.MessageRepository;
+import dk.via.unihome.datatier.repository.RentalPeriodRepository;
+import dk.via.unihome.datatier.repository.UnitRepository;
 import dk.via.unihome.datatier.repository.ListingImageRepository;
 import dk.via.unihome.datatier.repository.ListingRepository;
 import dk.via.unihome.datatier.repository.SavedListingRepository;
@@ -24,7 +29,8 @@ class ListingServiceTenantTest {
   private final SavedListingRepository saved = mock(SavedListingRepository.class);
   private final ListingImageRepository images = mock(ListingImageRepository.class);
   private final ListingService service = new ListingService(listings, accounts, saved, images,
-      mock(LeaseRepository.class));
+      mock(LeaseRepository.class), mock(MessageRepository.class), mock(InvoiceRepository.class),
+      mock(AnnouncementRepository.class), mock(UnitRepository.class), mock(RentalPeriodRepository.class));
 
   private void account(int id, String role) {
     var account = new AccountEntity();

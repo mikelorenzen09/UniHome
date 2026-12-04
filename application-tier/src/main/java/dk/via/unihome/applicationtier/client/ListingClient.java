@@ -95,7 +95,7 @@ public class ListingClient
     return withTimeout().updateListing(request);
   }
 
-  // withdraws (hides) the listing
+  // deletes the listing from the database
   public void deleteListing(int landlordId, int listingId)
   {
     DeleteListingRequest request = DeleteListingRequest.newBuilder()

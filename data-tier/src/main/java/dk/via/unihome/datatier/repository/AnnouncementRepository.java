@@ -14,4 +14,6 @@ public interface AnnouncementRepository {
     Optional<AnnouncementRecord> createForBuildingOwner(int landlordId, int listingId, String title, String message);
 
     boolean deleteForBuildingOwner(int landlordId, int announcementId);
+
+    void deleteByListing(int listingId);
 }

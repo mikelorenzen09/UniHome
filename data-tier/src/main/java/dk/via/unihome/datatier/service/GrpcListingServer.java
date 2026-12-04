@@ -290,16 +290,19 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
   @Override
   public void deleteListing(DeleteListingRequest request, StreamObserver<DeleteListingResponse> responseObserver) {
     try {
-      listingService.withdrawListing(request.getLandlordId(), request.getListingId());
+      listingService.deleteListing(request.getLandlordId(), request.getListingId());
     } catch (NotALandlordException e) {
       responseObserver.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
       return;
     } catch (ListingNotFoundException e) {
       responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
       return;
+    } catch (AlreadyRentedException e) {
+      responseObserver.onError(Status.FAILED_PRECONDITION.withDescription(e.getMessage()).asRuntimeException());
+      return;
     }
     responseObserver.onNext(DeleteListingResponse.getDefaultInstance());
-    LOG.info("Listing [{}] withdrawn by landlord [{}]", request.getListingId(), request.getLandlordId());
+    LOG.info("Listing [{}] deleted by landlord [{}]", request.getListingId(), request.getLandlordId());
     responseObserver.onCompleted();
   }
 

@@ -12,10 +12,15 @@ import dk.via.unihome.datatier.model.SavedListingEntity;
 import dk.via.unihome.datatier.model.UnitEntity;
 import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.datatier.repository.AccountRepository;
+import dk.via.unihome.datatier.repository.AnnouncementRepository;
+import dk.via.unihome.datatier.repository.InvoiceRepository;
 import dk.via.unihome.datatier.repository.LeaseRepository;
 import dk.via.unihome.datatier.repository.ListingImageRepository;
 import dk.via.unihome.datatier.repository.ListingRepository;
+import dk.via.unihome.datatier.repository.MessageRepository;
+import dk.via.unihome.datatier.repository.RentalPeriodRepository;
 import dk.via.unihome.datatier.repository.SavedListingRepository;
+import dk.via.unihome.datatier.repository.UnitRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -23,7 +28,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -35,22 +43,33 @@ public class ListingService {
 
   private static final String PUBLISHED = "PUBLISHED";
   private static final String OFFERED = "OFFERED";
-  private static final String WITHDRAWN = "WITHDRAWN";
 
   private final ListingRepository listingRepository;
   private final AccountRepository accountRepository;
   private final SavedListingRepository savedListingRepository;
   private final ListingImageRepository listingImageRepository;
   private final LeaseRepository leaseRepository;
+  private final MessageRepository messageRepository;
+  private final InvoiceRepository invoiceRepository;
+  private final AnnouncementRepository announcementRepository;
+  private final UnitRepository unitRepository;
+  private final RentalPeriodRepository rentalPeriodRepository;
 
   public ListingService(ListingRepository listingRepository, AccountRepository accountRepository,
                         SavedListingRepository savedListingRepository, ListingImageRepository listingImageRepository,
-                        LeaseRepository leaseRepository) {
+                        LeaseRepository leaseRepository, MessageRepository messageRepository,
+                        InvoiceRepository invoiceRepository, AnnouncementRepository announcementRepository,
+                        UnitRepository unitRepository, RentalPeriodRepository rentalPeriodRepository) {
     this.listingRepository = listingRepository;
     this.accountRepository = accountRepository;
     this.savedListingRepository = savedListingRepository;
     this.listingImageRepository = listingImageRepository;
     this.leaseRepository = leaseRepository;
+    this.messageRepository = messageRepository;
+    this.invoiceRepository = invoiceRepository;
+    this.announcementRepository = announcementRepository;
+    this.unitRepository = unitRepository;
+    this.rentalPeriodRepository = rentalPeriodRepository;
   }
 
   public ListingRecord createListing(int landlordId, ListingRecord draft) {
@@ -206,10 +225,13 @@ public class ListingService {
   }
 
   // Changes the landlord's published listing. Units and periods are matched by id: an id of 0 is new,
-  // Any published unit or offered period left out of the draft is withdrawn, cuz we keep leases and chats
+  // and any unit or period left out of the draft is deleted. A listing that is rented cannot be changed.
+  @Transactional
   public ListingRecord updateListing(int landlordId, ListingRecord draft) {
     requireLandlord(landlordId);
     var listing = findOwnListing(landlordId, draft.id());
+    var today = LocalDate.now();
+    requireNotRented(listing, today);
     if (!listing.getListingType().equals(draft.type()))
       throw new IllegalArgumentException("The type of a listing cannot be changed");
 
@@ -224,6 +246,7 @@ public class ListingService {
         .filter(unit -> PUBLISHED.equals(unit.getStatus()))
         .forEach(unit -> published.put(unit.getId(), unit));
     var kept = new HashSet<Integer>();
+    var removedPeriods = new ArrayList<RentalPeriodEntity>();
 
     for (var unitDraft : draft.units()) {
       UnitEntity unit;
@@ -237,40 +260,71 @@ public class ListingService {
           throw new IllegalArgumentException("Unit [%d] is not part of listing [%d]".formatted(unitDraft.id(), listing.getId()));
       }
       copyDetails(unitDraft, unit);
-      updatePeriods(unit, unitDraft.periods());
+      removedPeriods.addAll(updatePeriods(unit, unitDraft.periods()));
     }
 
-    published.values().stream()
+    var removedUnits = published.values().stream()
         .filter(unit -> !kept.contains(unit.getId()))
-        .forEach(unit -> unit.setStatus(WITHDRAWN));
+        .toList();
+    var removedUnitIds = removedUnits.stream().map(UnitEntity::getId).toList();
+    var removedPeriodIds = new ArrayList<>(removedPeriods.stream().map(RentalPeriodEntity::getId).toList());
+    removedUnits.forEach(unit -> removedPeriodIds.addAll(periodIds(unit)));
 
-    checkLeases(listing, leaseRepository.findByListingId(listing.getId()));
+    // rows that point at the removed units and periods go first, then the periods and units themselves
+    deleteEndedLeases(removedPeriodIds, today);
+    if (!removedUnitIds.isEmpty()) savedListingRepository.deleteByUnitIdIn(removedUnitIds);
+    // out of the sets too, or saving the listing (cascade = ALL) would try to save them again
+    removedPeriods.forEach(period -> period.getUnit().getPeriods().remove(period));
+    removedUnits.forEach(unit -> listing.getUnits().remove(unit));
+    rentalPeriodRepository.deleteAll(removedPeriods);
+    // deleting a unit also deletes its periods (cascade = ALL on UnitEntity.periods)
+    unitRepository.deleteAll(removedUnits);
     return toRecord(listingRepository.saveAndFlush(listing));
   }
 
-  private static void checkLeases(ListingEntity listing, List<LeaseEntity> leases) {
-    for (var lease : leases) {
-      for (var unit : listing.getUnits()) {
-        for (var period : unit.getPeriods()) {
-          if (!lease.getPeriodId().equals(period.getId())) continue;
-          if (!PUBLISHED.equals(unit.getStatus()) || !OFFERED.equals(period.getStatus())
-              || !period.getStartDate().equals(lease.getStartDate()) || !period.getEndDate().equals(lease.getEndDate()))
-            throw new AlreadyRentedException("%s is rented from %s to %s, so this rental period can't be removed or changed."
-                .formatted(unit.getName(), lease.getStartDate(), lease.getEndDate()));
-          if (!LeaseService.apartmentOptions(unit.getApartmentNumbers()).contains(lease.getApartmentNumber()))
-            throw new AlreadyRentedException("Apartment number %s of %s is rented, so it can't be removed."
-                .formatted(lease.getApartmentNumber(), unit.getName()));
-        }
-      }
-    }
-  }
-
-  // the listing is withdrawn so it disappears everywhere, but the rows stay for leases and chats
-  public void withdrawListing(int landlordId, int listingId) {
+  // deletes the listing from the database
+  // a listing that is rented cannot be deleted
+  @Transactional
+  public void deleteListing(int landlordId, int listingId) {
     requireLandlord(landlordId);
     var listing = findOwnListing(landlordId, listingId);
-    listing.setStatus(WITHDRAWN);
-    listingRepository.saveAndFlush(listing);
+    var today = LocalDate.now();
+    requireNotRented(listing, today);
+
+    deleteEndedLeases(listing.getUnits().stream().flatMap(unit -> periodIds(unit).stream()).toList(), today);
+    savedListingRepository.deleteByListingId(listingId);
+    announcementRepository.deleteByListing(listingId);
+    listingRepository.delete(listing);
+  }
+
+  // Ended leases of these periods, with their messages and invoices
+  // a lease that is still running is kept, so if one was signed after requireNotRented, deleting its period fails and all is rolled back
+  private void deleteEndedLeases(Collection<Integer> periodIds, LocalDate today) {
+    if (periodIds.isEmpty()) return;
+    var ended = leaseRepository.findByPeriodIdIn(periodIds).stream()
+        .filter(lease -> !lease.getEndDate().isAfter(today))
+        .toList();
+    if (ended.isEmpty()) return;
+    var leaseIds = ended.stream().map(LeaseEntity::getId).toList();
+    messageRepository.deleteByLeaseIdIn(leaseIds);
+    invoiceRepository.deleteByLeaseIdIn(leaseIds);
+    leaseRepository.deleteAll(ended);
+  }
+
+  private static List<Integer> periodIds(UnitEntity unit) {
+    return unit.getPeriods().stream().map(RentalPeriodEntity::getId).toList();
+  }
+
+  // rented = a lease that hasn't ended yet, like LeaseService counts an ended period
+  private void requireNotRented(ListingEntity listing, LocalDate today) {
+    leaseRepository.findByListingId(listing.getId()).stream()
+        .map(LeaseEntity::getEndDate)
+        .filter(end -> end.isAfter(today))
+        .max(Comparator.naturalOrder())
+        .ifPresent(end -> {
+          throw new AlreadyRentedException("This listing is rented until %s, so it can't be changed or deleted."
+              .formatted(end));
+        });
   }
 
   // a published listing of this landlord
@@ -280,7 +334,8 @@ public class ListingService {
         .orElseThrow(() -> new ListingNotFoundException(listingId));
   }
 
-  private static void updatePeriods(UnitEntity unit, List<RentalPeriodRecord> drafts) {
+  // returns the periods left out of the drafts, which the caller deletes
+  private static List<RentalPeriodEntity> updatePeriods(UnitEntity unit, List<RentalPeriodRecord> drafts) {
     var offered = new HashMap<Integer, RentalPeriodEntity>();
     unit.getPeriods().stream()
         .filter(period -> OFFERED.equals(period.getStatus()))
@@ -299,9 +354,9 @@ public class ListingService {
       period.setEndDate(draft.endDate());
     }
 
-    offered.values().stream()
+    return offered.values().stream()
         .filter(period -> !kept.contains(period.getId()))
-        .forEach(period -> period.setStatus(WITHDRAWN));
+        .toList();
   }
 
   private static void copyDetails(UnitRecord draft, UnitEntity unit) {

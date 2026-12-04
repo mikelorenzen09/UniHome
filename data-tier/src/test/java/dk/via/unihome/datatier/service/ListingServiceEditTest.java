@@ -9,10 +9,15 @@ import dk.via.unihome.datatier.model.RentalPeriodRecord;
 import dk.via.unihome.datatier.model.UnitEntity;
 import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.datatier.repository.AccountRepository;
+import dk.via.unihome.datatier.repository.AnnouncementRepository;
+import dk.via.unihome.datatier.repository.InvoiceRepository;
 import dk.via.unihome.datatier.repository.LeaseRepository;
 import dk.via.unihome.datatier.repository.ListingImageRepository;
 import dk.via.unihome.datatier.repository.ListingRepository;
+import dk.via.unihome.datatier.repository.MessageRepository;
+import dk.via.unihome.datatier.repository.RentalPeriodRepository;
 import dk.via.unihome.datatier.repository.SavedListingRepository;
+import dk.via.unihome.datatier.repository.UnitRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -23,6 +28,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 class ListingServiceEditTest {
@@ -34,7 +40,13 @@ class ListingServiceEditTest {
   private final SavedListingRepository saved = mock(SavedListingRepository.class);
   private final ListingImageRepository images = mock(ListingImageRepository.class);
   private final LeaseRepository leases = mock(LeaseRepository.class);
-  private final ListingService service = new ListingService(listings, accounts, saved, images, leases);
+  private final MessageRepository messages = mock(MessageRepository.class);
+  private final InvoiceRepository invoices = mock(InvoiceRepository.class);
+  private final AnnouncementRepository announcements = mock(AnnouncementRepository.class);
+  private final UnitRepository units = mock(UnitRepository.class);
+  private final RentalPeriodRepository periods = mock(RentalPeriodRepository.class);
+  private final ListingService service = new ListingService(listings, accounts, saved, images, leases, messages,
+      invoices, announcements, units, periods);
 
   private ListingEntity building;
   private UnitEntity twoRoom;
@@ -82,22 +94,27 @@ class ListingServiceEditTest {
     assertEquals("New title", building.getTitle());
     assertEquals("Bigger 2-room", twoRoom.getName());
     assertEquals(LocalDate.parse("2027-02-01"), twoRoom.getPeriods().iterator().next().getStartDate());
-    assertEquals("WITHDRAWN", studio.getStatus());
-    assertEquals(3, building.getUnits().size());
+    assertFalse(building.getUnits().contains(studio));
+    verify(units).deleteAll(List.of(studio));
     assertEquals(List.of("Bigger 2-room", "Penthouse"), result.units().stream().map(UnitRecord::name).toList());
+    verify(saved).deleteByUnitIdIn(List.of(11));
+    verify(leases).findByPeriodIdIn(List.of(101));
   }
 
   @Test
-  void periodLeftOutIsWithdrawn() {
+  void periodLeftOutIsDeleted() {
     var draft = listing(5, "BUILDING", "Old title",
         unitRecord(10, "2-room", periodRecord(0, "2028-01-01", "2028-07-01")),
         unitRecord(11, "Studio", periodRecord(101, "2027-01-01", "2027-07-01")));
 
     service.updateListing(LANDLORD, draft);
 
-    var periods = twoRoom.getPeriods().stream().map(RentalPeriodEntity::getStatus).toList();
-    assertTrue(periods.contains("WITHDRAWN"));
-    assertTrue(periods.contains("OFFERED"));
+    assertEquals(1, twoRoom.getPeriods().size());
+    assertEquals(LocalDate.parse("2028-01-01"), twoRoom.getPeriods().iterator().next().getStartDate());
+    verify(leases).findByPeriodIdIn(List.of(100));
+    verify(periods).deleteAll(argThat((List<RentalPeriodEntity> deleted) ->
+        deleted.size() == 1 && deleted.get(0).getId() == 100));
+    verify(saved, never()).deleteByUnitIdIn(any());
   }
 
   @Test
@@ -105,20 +122,20 @@ class ListingServiceEditTest {
     var draft = listing(5, "BUILDING", "Taken over", unitRecord(10, "2-room", periodRecord(100, "2027-01-01", "2027-07-01")));
 
     assertThrows(ListingNotFoundException.class, () -> service.updateListing(3, draft));
-    assertThrows(ListingNotFoundException.class, () -> service.withdrawListing(3, 5));
+    assertThrows(ListingNotFoundException.class, () -> service.deleteListing(3, 5));
 
     assertEquals("Old title", building.getTitle());
-    assertEquals("PUBLISHED", building.getStatus());
     verify(listings, never()).saveAndFlush(any());
+    verify(listings, never()).delete(any());
   }
 
   @Test
   void tenantCannotEdit() {
     account(7, "TENANT");
 
-    assertThrows(NotALandlordException.class, () -> service.withdrawListing(7, 5));
+    assertThrows(NotALandlordException.class, () -> service.deleteListing(7, 5));
 
-    verify(listings, never()).saveAndFlush(any());
+    verify(listings, never()).delete(any());
   }
 
   @Test
@@ -138,11 +155,35 @@ class ListingServiceEditTest {
   }
 
   @Test
-  void deleteWithdrawsTheListing() {
-    service.withdrawListing(LANDLORD, 5);
+  void deleteRemovesTheListingAndWhatPointsAtIt() {
+    service.deleteListing(LANDLORD, 5);
 
-    assertEquals("WITHDRAWN", building.getStatus());
-    verify(listings).saveAndFlush(building);
+    verify(saved).deleteByListingId(5);
+    verify(announcements).deleteByListing(5);
+    verify(listings).delete(building);
+  }
+
+  @Test
+  void rentedListingCannotBeDeleted() {
+    leaseEnding(LocalDate.now().plusMonths(3));
+
+    var e = assertThrows(AlreadyRentedException.class, () -> service.deleteListing(LANDLORD, 5));
+    assertTrue(e.getMessage().contains("rented until"));
+    verify(listings, never()).delete(any());
+  }
+
+  @Test
+  void deletingAListingAlsoDeletesItsEndedLeases() {
+    var ended = leaseEnding(LocalDate.now().minusDays(1));
+    ended.setId(40);
+    when(leases.findByPeriodIdIn(List.of(100, 101))).thenReturn(List.of(ended));
+
+    service.deleteListing(LANDLORD, 5);
+
+    verify(messages).deleteByLeaseIdIn(List.of(40));
+    verify(invoices).deleteByLeaseIdIn(List.of(40));
+    verify(leases).deleteAll(List.of(ended));
+    verify(listings).delete(building);
   }
 
   @Test
@@ -154,42 +195,21 @@ class ListingServiceEditTest {
   }
 
   @Test
-  void rentedPeriodCannotBeChanged() {
-    rented(100, "10");
-    var draft = listing(5, "BUILDING", "Old title",
-        unitRecord(10, "2-room", periodRecord(100, "2027-03-01", "2027-07-01")),
+  void rentedListingCannotBeChangedAtAll() {
+    leaseEnding(LocalDate.now().plusMonths(3));
+    var draft = listing(5, "BUILDING", "New title",
+        unitRecord(10, "2-room", periodRecord(100, "2027-01-01", "2027-07-01")),
         unitRecord(11, "Studio", periodRecord(101, "2027-01-01", "2027-07-01")));
 
     assertThrows(AlreadyRentedException.class, () -> service.updateListing(LANDLORD, draft));
+
+    assertEquals("Old title", building.getTitle());
     verify(listings, never()).saveAndFlush(any());
   }
 
   @Test
-  void rentedPeriodCannotBeRemoved() {
-    rented(100, "10");
-    var draft = listing(5, "BUILDING", "Old title",
-        unitRecord(10, "2-room", periodRecord(0, "2028-01-01", "2028-07-01")),
-        unitRecord(11, "Studio", periodRecord(101, "2027-01-01", "2027-07-01")));
-
-    assertThrows(AlreadyRentedException.class, () -> service.updateListing(LANDLORD, draft));
-    verify(listings, never()).saveAndFlush(any());
-  }
-
-  @Test
-  void rentedApartmentNumberCannotBeRemoved() {
-    rented(100, "10");
-    var draft = listing(5, "BUILDING", "Old title",
-        new UnitRecord(10, "2-room", 50, false, 2, 650000, 40000, 1800000, 1, List.of("99"),
-            List.of(periodRecord(100, "2027-01-01", "2027-07-01"))),
-        unitRecord(11, "Studio", periodRecord(101, "2027-01-01", "2027-07-01")));
-
-    assertThrows(AlreadyRentedException.class, () -> service.updateListing(LANDLORD, draft));
-    verify(listings, never()).saveAndFlush(any());
-  }
-
-  @Test
-  void listingWithRentedPeriodCanStillBeEdited() {
-    rented(100, "10");
+  void listingWhoseLeaseEndsTodayCanBeChanged() {
+    leaseEnding(LocalDate.now());
     var draft = listing(5, "BUILDING", "New title",
         unitRecord(10, "2-room", periodRecord(100, "2027-01-01", "2027-07-01")),
         unitRecord(11, "Studio", periodRecord(101, "2027-01-01", "2027-07-01")));
@@ -199,13 +219,14 @@ class ListingServiceEditTest {
     assertEquals("New title", building.getTitle());
   }
 
-  private void rented(int periodId, String apartmentNumber) {
+  private LeaseEntity leaseEnding(LocalDate end) {
     var lease = new LeaseEntity();
-    lease.setPeriodId(periodId);
-    lease.setApartmentNumber(apartmentNumber);
-    lease.setStartDate(LocalDate.parse("2027-01-01"));
-    lease.setEndDate(LocalDate.parse("2027-07-01"));
+    lease.setPeriodId(100);
+    lease.setApartmentNumber("10");
+    lease.setStartDate(end.minusMonths(6));
+    lease.setEndDate(end);
     when(leases.findByListingId(5)).thenReturn(List.of(lease));
+    return lease;
   }
 
   private void account(int id, String role) {
