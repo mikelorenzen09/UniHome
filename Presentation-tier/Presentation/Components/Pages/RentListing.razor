@@ -9,93 +9,154 @@
 
 <PageTitle>Rent</PageTitle>
 
-<p><a href="listings/@Id">Back to listing</a></p>
+<div class="rent-page">
+    <a class="back-link" href="listings/@Id">← Back to listing</a>
 
-@if (loading)
-{
-    <p><em>Loading...</em></p>
-}
-else if (listing == null)
-{
-    <h1>Listing not found</h1>
-    <p>@(errorMessage ?? "This listing is not available anymore.")</p>
-}
-else if (lease != null)
-{
-    <h1>You rented it!</h1>
-    <div class="alert alert-success" role="alert">
-        Payment of @Dkk(lease.PaidNow) received. Your lease number is @lease.Id.
-    </div>
-    <pre class="border rounded p-3 bg-light" style="white-space: pre-wrap">@lease.ContractText</pre>
-}
-else
-{
-    <h1>Rent @listing.Title</h1>
-
-    @if (options.Count == 0)
+    @if (loading)
     {
-        <p>There is nothing free to rent in this listing right now.</p>
+        <p><em>Loading...</em></p>
+    }
+    else if (listing == null)
+    {
+        <h1>Listing not found</h1>
+        <p>@(errorMessage ?? "This listing is not available anymore.")</p>
+    }
+    else if (lease != null)
+    {
+        <div class="done">
+            <div class="check">✓</div>
+            <h1>You're renting it!</h1>
+            <p class="muted">Payment of @Dkk(lease.PaidNow) received. Your lease number is @lease.Id.</p>
+            <div class="done-summary">
+                <div class="row-line"><span>Home</span><span>@listing.Title@(lease.ApartmentNumber == "" ? "" : ", no. " + lease.ApartmentNumber)</span></div>
+                <div class="row-line"><span>Period</span><span>@Date(lease.StartDate) – @Date(lease.EndDate)</span></div>
+                <div class="row-line"><span>Paid</span><span>@Dkk(lease.PaidNow)</span></div>
+            </div>
+            <pre class="contract-text">@lease.ContractText</pre>
+            <a class="pay-button" href="listings/@Id">Back to listing</a>
+        </div>
     }
     else
     {
-        <div class="mb-3" style="max-width: 500px">
-            <label class="form-label" for="period">Rental period</label>
-            <select id="period" class="form-select" @onchange="PeriodChanged">
-                @for (var i = 0; i < options.Count; i++)
-                {
-                    <option value="@i" selected="@(i == selectedOption)">@OptionText(options[i])</option>
-                }
-            </select>
-        </div>
-        <div class="mb-3" style="max-width: 500px">
-            <label class="form-label" for="apartment">Apartment number</label>
-            <select id="apartment" class="form-select" @bind="apartmentNumber">
-                @foreach (var number in Option.ApartmentNumbers)
-                {
-                    <option value="@number">@(number == "" ? "The apartment" : number)</option>
-                }
-            </select>
-        </div>
+        <h1>Rent @listing.Title</h1>
+        <p class="muted">@listing.Street, @listing.PostalCode @listing.City</p>
 
-        <h2 class="h4">Contract</h2>
-        <table class="table" style="max-width: 500px">
-            <tbody>
-            <tr><th>Address</th><td>@listing.Street, @listing.PostalCode @listing.City</td></tr>
-            <tr><th>Unit</th><td>@Unit.Name</td></tr>
-            <tr><th>Apartment number</th><td>@(apartmentNumber == "" ? "-" : apartmentNumber)</td></tr>
-            <tr><th>Period</th><td>@Date(Period.StartDate) – @Date(Period.EndDate)</td></tr>
-            <tr><th>Monthly rent</th><td>@Dkk(Unit.MonthlyRent)</td></tr>
-            <tr><th>Fixed monthly utilities</th><td>@Dkk(Unit.FixedUtilities)</td></tr>
-            <tr><th>Deposit</th><td>@Dkk(Unit.Deposit)</td></tr>
-            <tr><th>To pay now</th><td><strong>@Dkk(Unit.Deposit + Unit.MonthlyRent + Unit.FixedUtilities)</strong></td></tr>
-            </tbody>
-        </table>
-        <p class="form-text">You pay the deposit and the first month now. The payment is simulated.</p>
-
-        <div class="form-check mb-3">
-            <input id="accept" type="checkbox" class="form-check-input" @bind="accepted"/>
-            <label class="form-check-label" for="accept">I accept the contract</label>
-        </div>
-
-        @if (errorMessage != null)
+        @if (options.Count == 0)
         {
-            <div class="alert alert-danger" role="alert">@errorMessage</div>
+            <p>There is nothing free to rent in this listing right now.</p>
         }
+        else
+        {
+            <div class="layout">
+                <div>
+                    <section class="step">
+                        <h2><span>1</span> Choose a rental period</h2>
+                        <p class="muted small">You rent the whole period.</p>
+                        <div class="period-list">
+                            @foreach (var option in options)
+                            {
+                                var unit = UnitOf(option);
+                                var period = PeriodOf(option);
+                                <label class="period-card @(option.PeriodId == selectedPeriodId ? "selected" : "")">
+                                    <input type="radio" name="period" checked="@(option.PeriodId == selectedPeriodId)"
+                                           @onchange="() => SelectPeriod(option.PeriodId)"/>
+                                    <span class="period-main">
+                                        <strong>@Date(period.StartDate) – @Date(period.EndDate)</strong>
+                                        <small>@unit.Name · @Months(period) months · @Dkk(unit.MonthlyTotal) / month</small>
+                                    </span>
+                                    <span class="free">@FreeText(option)</span>
+                                </label>
+                            }
+                        </div>
+                    </section>
 
-        <button class="btn btn-primary" disabled="@(!accepted || paying)" @onclick="PayAsync">
-            @(paying ? "Paying..." : "Pay")
-        </button>
+                    <section class="step">
+                        <h2><span>2</span> Choose an apartment</h2>
+                        @if (Unit.ApartmentNumbers.Count == 0)
+                        {
+                            <p>The whole apartment.</p>
+                        }
+                        else
+                        {
+                            <p class="muted small">@Option.ApartmentNumbers.Count of @Unit.ApartmentNumbers.Count apartments are free in this period.</p>
+                            <div class="numbers">
+                                @foreach (var number in Unit.ApartmentNumbers)
+                                {
+                                    var free = Option.ApartmentNumbers.Contains(number);
+                                    <button type="button" class="number @(number == apartmentNumber ? "selected" : "")"
+                                            disabled="@(!free)" @onclick="() => SelectNumber(number)">
+                                        @number
+                                        @if (!free)
+                                        {
+                                            <small>rented</small>
+                                        }
+                                    </button>
+                                }
+                            </div>
+                        }
+                    </section>
+
+                    <section class="step">
+                        <h2><span>3</span> Read and accept the contract</h2>
+                        <div class="contract">
+                            <p>
+                                Lease of <strong>@Unit.Name@(apartmentNumber == "" ? "" : ", apartment no. " + apartmentNumber)</strong>
+                                at @listing.Street, @listing.PostalCode @listing.City.
+                            </p>
+                            <p>The lease runs from <strong>@Date(Period.StartDate)</strong> to <strong>@Date(Period.EndDate)</strong>.</p>
+                            <p>
+                                Monthly rent is @Dkk(Unit.MonthlyRent) plus @Dkk(Unit.FixedUtilities) in fixed utilities.
+                                The deposit is @Dkk(Unit.Deposit).
+                            </p>
+                            <p>The deposit and the first month are paid when the contract is accepted.</p>
+                        </div>
+                        <div class="form-check mt-3">
+                            <input id="accept" type="checkbox" class="form-check-input" @bind="accepted"/>
+                            <label class="form-check-label" for="accept">I accept the contract</label>
+                        </div>
+                    </section>
+                </div>
+
+                <aside class="summary">
+                    <div class="summary-head">
+                        <img src="@listing.MainImage" alt="@listing.Title"/>
+                        <div>
+                            <strong>@listing.Title</strong>
+                            <small>@listing.City</small>
+                        </div>
+                    </div>
+                    <div class="row-line"><span>Apartment</span><span>@Unit.Name@(apartmentNumber == "" ? "" : ", no. " + apartmentNumber)</span></div>
+                    <div class="row-line"><span>Period</span><span>@Date(Period.StartDate) – @Date(Period.EndDate)</span></div>
+                    <div class="row-line"><span>Monthly rent</span><span>@Dkk(Unit.MonthlyRent)</span></div>
+                    <div class="row-line"><span>Utilities</span><span>@Dkk(Unit.FixedUtilities)</span></div>
+                    <div class="row-line"><span>Deposit</span><span>@Dkk(Unit.Deposit)</span></div>
+                    <div class="row-line total"><span>To pay now</span><span>@Dkk(Unit.Deposit + Unit.MonthlyRent + Unit.FixedUtilities)</span></div>
+
+                    @if (errorMessage != null)
+                    {
+                        <div class="alert alert-danger mt-3" role="alert">@errorMessage</div>
+                    }
+
+                    <button class="pay-button" disabled="@(!accepted || paying)" @onclick="PayAsync">
+                        @(paying ? "Paying..." : "Pay " + Dkk(Unit.Deposit + Unit.MonthlyRent + Unit.FixedUtilities))
+                    </button>
+                    <p class="muted small text-center mt-2">Simulated payment, no money is taken.</p>
+                </aside>
+            </div>
+        }
     }
-}
+</div>
 
 @code {
     private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
 
     [Parameter] public int Id { get; set; }
 
+    [SupplyParameterFromQuery(Name = "period")] public int? StartPeriod { get; set; }
+
     private Listing? listing;
     private List<RentOption> options = [];
-    private int selectedOption;
+    private int selectedPeriodId;
     private string apartmentNumber = "";
     private bool accepted;
     private bool paying;
@@ -103,9 +164,9 @@ else
     private string? errorMessage;
     private Lease? lease;
 
-    private RentOption Option => options[selectedOption];
-    private ListingUnit Unit => listing!.Units.First(u => u.Id == Option.UnitId);
-    private ListingPeriod Period => Unit.Periods.First(p => p.Id == Option.PeriodId);
+    private RentOption Option => options.First(o => o.PeriodId == selectedPeriodId);
+    private ListingUnit Unit => UnitOf(Option);
+    private ListingPeriod Period => PeriodOf(Option);
 
     protected override async Task OnInitializedAsync()
     {
@@ -117,7 +178,11 @@ else
                 options = (await LeaseService.GetRentOptionsAsync(Id))
                     .Where(o => listing.Units.Any(u => u.Id == o.UnitId && u.Periods.Any(p => p.Id == o.PeriodId)))
                     .ToList();
-                if (options.Count > 0) apartmentNumber = options[0].ApartmentNumbers[0];
+                if (options.Count > 0)
+                {
+                    var start = options.FirstOrDefault(o => o.PeriodId == StartPeriod) ?? options[0];
+                    SelectPeriod(start.PeriodId);
+                }
             }
         }
         catch (HttpRequestException)
@@ -127,10 +192,16 @@ else
         loading = false;
     }
 
-    private void PeriodChanged(ChangeEventArgs e)
+    private void SelectPeriod(int periodId)
     {
-        selectedOption = int.Parse(e.Value?.ToString() ?? "0");
+        selectedPeriodId = periodId;
         apartmentNumber = Option.ApartmentNumbers[0];
+        accepted = false;
+    }
+
+    private void SelectNumber(string number)
+    {
+        apartmentNumber = number;
         accepted = false;
     }
 
@@ -149,11 +220,21 @@ else
         paying = false;
     }
 
-    private string OptionText(RentOption option)
+    private ListingUnit UnitOf(RentOption option) => listing!.Units.First(u => u.Id == option.UnitId);
+
+    private ListingPeriod PeriodOf(RentOption option) => UnitOf(option).Periods.First(p => p.Id == option.PeriodId);
+
+    private static string FreeText(RentOption option)
     {
-        var unit = listing!.Units.First(u => u.Id == option.UnitId);
-        var period = unit.Periods.First(p => p.Id == option.PeriodId);
-        return $"{unit.Name}: {Date(period.StartDate)} – {Date(period.EndDate)}";
+        if (option.ApartmentNumbers.Count == 1 && option.ApartmentNumbers[0] == "") return "free";
+        return $"{option.ApartmentNumbers.Count} free";
+    }
+
+    private static int Months(ListingPeriod period)
+    {
+        var start = DateOnly.Parse(period.StartDate, CultureInfo.InvariantCulture);
+        var end = DateOnly.Parse(period.EndDate, CultureInfo.InvariantCulture);
+        return (int)Math.Round((end.DayNumber - start.DayNumber) / 30.4);
     }
 
     private static string Dkk(decimal amount) => amount.ToString("N2", Danish) + " kr.";

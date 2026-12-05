@@ -1,9 +1,11 @@
 @page "/listings/{Id:int}"
-@attribute [StreamRendering]
+@rendermode InteractiveServer
+@using System.Globalization
 @using Presentation.Models
 @using Presentation.Services
 @inject ListingService ListingService
 @inject SavedListingService SavedListings
+@inject LeaseService LeaseService
 
 <PageTitle>@(listing?.Title ?? "Listing")</PageTitle>
 
@@ -13,9 +15,7 @@
 }
 else if (loading)
 {
-    <p>
-        <em>Loading...</em>
-    </p>
+    <p><em>Loading...</em></p>
 }
 else if (listing == null)
 {
@@ -25,51 +25,244 @@ else if (listing == null)
 }
 else
 {
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <a href="listings">Back to listings</a>
-        <div class="d-flex gap-2 align-items-center">
-            <AuthorizeView Roles="TENANT">
-                <a class="btn btn-primary" href="listings/@listing.Id/rent">Rent</a>
-            </AuthorizeView>
-            <SaveListingButton @rendermode="InteractiveServer" ListingId="listing.Id" Title="@listing.Title"
-                               Saved="savedIds.Contains(listing.Id)"/>
+    <div class="listing-page">
+        <div class="top-bar">
+            <a class="back-link" href="listings">← Back to listings</a>
+            <SaveListingButton ListingId="listing.Id" Title="@listing.Title" Saved="savedIds.Contains(listing.Id)"/>
         </div>
-    </div>
-    @if (listing.MainImageId > 0)
-    {
-        <img src="@listing.MainImage" alt="@listing.Title" class="img-fluid rounded mb-2"
-             style="width: 100%; max-height: 480px; object-fit: cover"/>
-    }
-    @if (listing.OtherImageIds.Count > 0)
-    {
-        <div class="row g-2 mb-3">
-            @foreach (var imageId in listing.OtherImageIds)
+
+        <div class="title-row">
+            <div>
+                <div class="eyebrow">@(listing.Type == "BUILDING" ? "Building" : "Apartment") · @listing.City</div>
+                <h1>@listing.Title</h1>
+                <div class="address">@listing.Street, @listing.PostalCode @listing.City</div>
+            </div>
+        </div>
+
+        <div class="gallery gallery-@Math.Min(photos.Count, 5)">
+            @for (var i = 0; i < Math.Min(photos.Count, 5); i++)
             {
-                <div class="col-6 col-md-4">
-                    <img src="listing-images/@listing.Id/@imageId" alt="@listing.Title" class="img-fluid rounded"
-                         style="width: 100%; aspect-ratio: 3/2; object-fit: cover"/>
+                <div class="photo">
+                    <img src="@photos[i]" alt="@listing.Title"/>
                 </div>
             }
+            @if (listing.ImageIds.Count > 1)
+            {
+                <button type="button" class="show-all" @onclick="() => showAllPhotos = true">
+                    Show all @listing.ImageIds.Count photos
+                </button>
+            }
         </div>
-    }
-    <ListingDetails Listing="listing"/>
-    <p class="form-text">Monthly total includes fixed monthly utilities.</p>
+
+        @if (showAllPhotos)
+        {
+            <div class="all-photos">
+                <div class="all-photos-bar">
+                    <strong>@listing.Title · @listing.ImageIds.Count photos</strong>
+                    <button type="button" class="btn btn-light" @onclick="() => showAllPhotos = false">Close</button>
+                </div>
+                <div class="all-photos-list">
+                    @foreach (var photo in photos)
+                    {
+                        <img src="@photo" alt="@listing.Title"/>
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="layout">
+            <div>
+                <section class="block">
+                    <h2>About this place</h2>
+                    <p class="description">@listing.Description</p>
+                </section>
+
+                <section class="block">
+                    <h2>@(listing.Units.Count == 1 ? "The apartment" : "Apartment types")</h2>
+                    @if (listing.Units.Count == 0)
+                    {
+                        <p class="muted">No apartments are offered right now.</p>
+                    }
+                    @foreach (var unit in listing.Units)
+                    {
+                        var free = FreeNumbers(unit.Id);
+                        var showAllNumbers = openNumbers.Contains(unit.Id);
+                        var showAllPeriods = openPeriods.Contains(unit.Id);
+                        <div class="unit-card @(unit.Id == selectedUnitId ? "selected" : "")" @onclick="() => SelectUnit(unit.Id)">
+                            <div class="unit-head">
+                                <div>
+                                    <h3>@unit.Name</h3>
+                                    <div class="facts">
+                                        <span>@(unit.Furnished ? "Furnished" : "Unfurnished")</span>
+                                        @if (unit.NumberOfRooms != null)
+                                        {
+                                            <span>@unit.NumberOfRooms @(unit.NumberOfRooms == 1 ? "room" : "rooms")</span>
+                                        }
+                                        <span>@unit.SizeM2 m²</span>
+                                        @if (unit.Quantity > 1)
+                                        {
+                                            <span>@unit.Quantity apartments</span>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="unit-price">@Dkk(unit.MonthlyTotal)<small>per month</small></div>
+                            </div>
+
+                            <div class="money">
+                                <div><small>Rent</small>@Dkk(unit.MonthlyRent)</div>
+                                <div><small>Utilities</small>@Dkk(unit.FixedUtilities)</div>
+                                <div><small>Monthly total</small>@Dkk(unit.MonthlyTotal)</div>
+                                <div><small>Deposit</small>@Dkk(unit.Deposit)</div>
+                            </div>
+
+                            @if (unit.ApartmentNumbers.Count > 0)
+                            {
+                                <div class="label">Apartment numbers <span class="muted">(@free.Count free of @unit.ApartmentNumbers.Count@(unit.Id == selectedUnitId && selectedPeriodId > 0 ? " in the chosen period" : ""))</span></div>
+                                <div class="chips">
+                                    @foreach (var number in showAllNumbers ? unit.ApartmentNumbers : unit.ApartmentNumbers.Take(12))
+                                    {
+                                        <span class="chip @(free.Contains(number) ? "free" : "taken")">@number</span>
+                                    }
+                                </div>
+                                @if (unit.ApartmentNumbers.Count > 12)
+                                {
+                                    <button type="button" class="more" @onclick="() => Toggle(openNumbers, unit.Id)" @onclick:stopPropagation>
+                                        @(showAllNumbers ? "Show less" : $"+{unit.ApartmentNumbers.Count - 12} more")
+                                    </button>
+                                }
+                            }
+
+                            <div class="label">Rental periods</div>
+                            @if (unit.Periods.Count == 0)
+                            {
+                                <p class="muted">No rental periods yet.</p>
+                            }
+                            <div class="periods">
+                                @foreach (var period in showAllPeriods ? unit.Periods : unit.Periods.Take(4))
+                                {
+                                    var option = options.FirstOrDefault(o => o.PeriodId == period.Id);
+                                    <div class="period @(option == null ? "taken" : "")">
+                                        <span>@Date(period.StartDate) – @Date(period.EndDate)</span>
+                                        <small>@FreeText(option)</small>
+                                    </div>
+                                }
+                            </div>
+                            @if (unit.Periods.Count > 4)
+                            {
+                                <button type="button" class="more" @onclick="() => Toggle(openPeriods, unit.Id)" @onclick:stopPropagation>
+                                    @(showAllPeriods ? "Show less" : $"Show all {unit.Periods.Count} periods")
+                                </button>
+                            }
+                        </div>
+                    }
+                    <p class="muted small">Monthly total includes fixed monthly utilities.</p>
+                </section>
+            </div>
+
+            <aside class="booking">
+                @if (SelectedUnit == null)
+                {
+                    <p class="muted">Nothing to rent here right now.</p>
+                }
+                else
+                {
+                    <div class="booking-price">@Dkk(SelectedUnit.MonthlyTotal) <small>/ month</small></div>
+
+                    @if (listing.Units.Count > 1)
+                    {
+                        <label class="form-label" for="unit">Apartment type</label>
+                        <select id="unit" class="form-select mb-2" value="@selectedUnitId" @onchange="UnitChanged">
+                            @foreach (var unit in listing.Units)
+                            {
+                                <option value="@unit.Id">@unit.Name</option>
+                            }
+                        </select>
+                    }
+
+                    @if (UnitOptions.Count == 0)
+                    {
+                        <p class="muted">Nothing free to rent right now.</p>
+                    }
+                    else
+                    {
+                        <label class="form-label" for="period">Rental period</label>
+                        <select id="period" class="form-select mb-3" @bind="selectedPeriodId">
+                            @foreach (var option in UnitOptions)
+                            {
+                                var period = SelectedUnit.Periods.First(p => p.Id == option.PeriodId);
+                                <option value="@option.PeriodId">@Date(period.StartDate) – @Date(period.EndDate) (@FreeText(option))</option>
+                            }
+                        </select>
+                    }
+
+                    <div class="row-line"><span>Monthly rent</span><span>@Dkk(SelectedUnit.MonthlyRent)</span></div>
+                    <div class="row-line"><span>Utilities</span><span>@Dkk(SelectedUnit.FixedUtilities)</span></div>
+                    <div class="row-line"><span>Deposit</span><span>@Dkk(SelectedUnit.Deposit)</span></div>
+                    <div class="row-line total">
+                        <span>To pay when renting</span>
+                        <span>@Dkk(SelectedUnit.Deposit + SelectedUnit.MonthlyTotal)</span>
+                    </div>
+
+                    <AuthorizeView>
+                        <Authorized>
+                            @if (!context.User.IsInRole("TENANT"))
+                            {
+                                <p class="muted small mt-3">Only tenant accounts can rent.</p>
+                            }
+                            else if (UnitOptions.Count > 0)
+                            {
+                                <a class="rent-button" href="listings/@listing.Id/rent?period=@selectedPeriodId">Rent this apartment</a>
+                                <p class="muted small text-center mt-2">Deposit and first month are paid when you rent.</p>
+                            }
+                        </Authorized>
+                        <NotAuthorized>
+                            <a class="rent-button" href="login">Log in to rent</a>
+                        </NotAuthorized>
+                    </AuthorizeView>
+                }
+            </aside>
+        </div>
+    </div>
 }
 
 @code {
+    private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
+
     [Parameter] public int Id { get; set; }
 
     private Listing? listing;
     private List<int> savedIds = [];
+    private List<RentOption> options = [];
+    private List<string> photos = [];
+    private HashSet<int> openNumbers = [];
+    private HashSet<int> openPeriods = [];
+    private bool showAllPhotos;
+    private int selectedUnitId;
+    private int selectedPeriodId;
     private bool loading = true;
     private string? errorMessage;
+
+    private ListingUnit? SelectedUnit => listing?.Units.FirstOrDefault(u => u.Id == selectedUnitId);
+
+    private List<RentOption> UnitOptions => options.Where(o => o.UnitId == selectedUnitId).ToList();
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
             listing = await ListingService.GetListingAsync(Id);
-            savedIds = await SavedListings.GetSavedIdsAsync();
+            if (listing != null)
+            {
+                savedIds = await SavedListings.GetSavedIdsAsync();
+                options = await LeaseService.GetRentOptionsAsync(Id);
+
+                if (listing.MainImageId > 0) photos.Add(listing.MainImage);
+                foreach (var imageId in listing.OtherImageIds) photos.Add($"listing-images/{listing.Id}/{imageId}");
+                if (photos.Count == 0) photos.Add(listing.MainImage);
+
+                var firstFree = listing.Units.FirstOrDefault(u => options.Any(o => o.UnitId == u.Id));
+                SelectUnit((firstFree ?? listing.Units.FirstOrDefault())?.Id ?? 0);
+            }
         }
         catch (HttpRequestException)
         {
@@ -77,4 +270,42 @@ else
         }
         loading = false;
     }
+
+    private void SelectUnit(int unitId)
+    {
+        if (unitId == selectedUnitId) return;
+        selectedUnitId = unitId;
+        selectedPeriodId = UnitOptions.FirstOrDefault()?.PeriodId ?? 0;
+    }
+
+    private void UnitChanged(ChangeEventArgs e)
+    {
+        SelectUnit(int.Parse(e.Value?.ToString() ?? "0"));
+    }
+
+    private static void Toggle(HashSet<int> open, int unitId)
+    {
+        if (!open.Remove(unitId)) open.Add(unitId);
+    }
+
+    private List<string> FreeNumbers(int unitId)
+    {
+        if (unitId == selectedUnitId && selectedPeriodId > 0)
+            return options.First(o => o.PeriodId == selectedPeriodId).ApartmentNumbers;
+        return options.Where(o => o.UnitId == unitId).SelectMany(o => o.ApartmentNumbers).Distinct().ToList();
+    }
+
+    private static string FreeText(RentOption? option)
+    {
+        if (option == null) return "not available";
+        if (option.ApartmentNumbers.Count == 1 && option.ApartmentNumbers[0] == "") return "free";
+        return $"{option.ApartmentNumbers.Count} free";
+    }
+
+    private static string Dkk(decimal amount) => amount.ToString("N0", Danish) + " kr.";
+
+    private static string Date(string isoDate) =>
+        DateOnly.TryParse(isoDate, CultureInfo.InvariantCulture, out var date)
+            ? date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)
+            : isoDate;
 }

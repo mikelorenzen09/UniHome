@@ -1,0 +1,269 @@
+.rent-page {
+    --ink: #142e29;
+    --ink-2: #2c4a44;
+    --muted: #6b7a76;
+    --line: #e4dfd3;
+    --cream: #f7f4ed;
+    --ok: #2f7d5b;
+    color: var(--ink);
+    font-family: var(--home-sans);
+}
+
+.back-link {
+    display: inline-block;
+    margin-bottom: 1rem;
+    color: var(--ink-2);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.back-link:hover {
+    text-decoration: underline;
+}
+
+h1 {
+    font-family: var(--home-display);
+    font-weight: 400;
+    font-size: 2.4rem;
+    overflow-wrap: anywhere;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 3rem;
+    align-items: start;
+    margin-top: 1.5rem;
+}
+
+.step {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1.3rem;
+    margin-bottom: 1.2rem;
+    background: #fff;
+}
+
+.step h2 {
+    font-size: 1.2rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+}
+
+.step h2 span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 50%;
+    background: var(--ink);
+    color: #fff;
+    font-size: .9rem;
+}
+
+.period-list {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    max-height: 340px;
+    overflow-y: auto;
+    padding-right: .3rem;
+}
+
+.period-card {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: .7rem .9rem;
+    cursor: pointer;
+}
+
+.period-card.selected {
+    border-color: var(--ink);
+    background: var(--cream);
+}
+
+.period-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.period-main small {
+    display: block;
+    color: var(--muted);
+}
+
+.free {
+    color: var(--ok);
+    font-size: .85rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.numbers {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+    gap: .45rem;
+    max-height: 260px;
+    overflow-y: auto;
+    padding-right: .3rem;
+}
+
+.number {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    padding: .45rem .3rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.number small {
+    display: block;
+    font-size: .7rem;
+    font-weight: 400;
+}
+
+.number.selected {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+}
+
+.number:disabled {
+    color: var(--muted);
+    background: var(--cream);
+    text-decoration: line-through;
+}
+
+.contract {
+    background: var(--cream);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    overflow-wrap: anywhere;
+}
+
+.contract p:last-child {
+    margin-bottom: 0;
+}
+
+.summary {
+    position: sticky;
+    top: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 1.3rem;
+    background: #fff;
+    box-shadow: 0 6px 20px rgba(20, 46, 41, .08);
+}
+
+.summary-head {
+    display: flex;
+    gap: .8rem;
+    align-items: center;
+    padding-bottom: 1rem;
+    margin-bottom: .6rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.summary-head img {
+    width: 84px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+
+.summary-head small {
+    display: block;
+    color: var(--muted);
+}
+
+.row-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .3rem 0;
+}
+
+.row-line span:last-child {
+    text-align: right;
+}
+
+.row-line.total {
+    border-top: 1px solid var(--line);
+    margin-top: .4rem;
+    padding-top: .7rem;
+    font-weight: 600;
+}
+
+.pay-button {
+    display: block;
+    width: 100%;
+    margin-top: 1rem;
+    padding: .75rem;
+    border: none;
+    border-radius: 10px;
+    background: var(--ink);
+    color: #fff;
+    text-align: center;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.pay-button:disabled {
+    opacity: .45;
+}
+
+.done {
+    max-width: 640px;
+    margin: 1rem auto;
+    text-align: center;
+}
+
+.check {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 1rem;
+    border-radius: 50%;
+    background: var(--ok);
+    color: #fff;
+    font-size: 2rem;
+    line-height: 64px;
+}
+
+.done-summary {
+    text-align: left;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1rem 1.2rem;
+    margin: 1.5rem 0;
+}
+
+.contract-text {
+    text-align: left;
+    white-space: pre-wrap;
+    background: var(--cream);
+    border-radius: 10px;
+    padding: 1rem;
+}
+
+@media (max-width: 900px) {
+    .layout {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .summary {
+        position: static;
+    }
+}
