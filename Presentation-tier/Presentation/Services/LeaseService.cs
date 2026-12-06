@@ -27,6 +27,48 @@ public class LeaseService(HttpClient http, ICurrentUser currentUser)
         throw new HttpRequestException(error?.Message ?? "The rent could not be completed. Try again.");
     }
 
+    public async Task<List<Lease>> GetMyLeasesAsync()
+    {
+        using var request = await TenantRequestAsync(HttpMethod.Get, "api/my-leases");
+        using var response = await http.SendAsync(request);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException((await ReadErrorAsync(response))?.Message ?? "Your leases could not be loaded.");
+        return await response.Content.ReadFromJsonAsync<List<Lease>>() ?? [];
+    }
+
+    public async Task<LeasePayments> GetPaymentsAsync(int leaseId)
+    {
+        using var request = await TenantRequestAsync(HttpMethod.Get, $"api/my-leases/{leaseId}/payments");
+        using var response = await http.SendAsync(request);
+        if (response.IsSuccessStatusCode)
+            return await response.Content.ReadFromJsonAsync<LeasePayments>()
+                   ?? throw new HttpRequestException("The payments could not be loaded.");
+
+        var error = await ReadErrorAsync(response);
+        throw new HttpRequestException(error?.Message ?? "The payments could not be loaded.");
+    }
+
+    public async Task<Payment> PayNextMonthAsync(int leaseId)
+    {
+        using var request = await TenantRequestAsync(HttpMethod.Post, $"api/my-leases/{leaseId}/payments");
+        request.Content = JsonContent.Create(new PayRequest(true));
+        using var response = await http.SendAsync(request);
+        if (response.IsSuccessStatusCode)
+            return await response.Content.ReadFromJsonAsync<Payment>()
+                   ?? throw new HttpRequestException("The payment could not be confirmed.");
+
+        var error = await ReadErrorAsync(response);
+        throw new HttpRequestException(error?.Message ?? "The payment could not be completed. Try again.");
+    }
+
+    private async Task<HttpRequestMessage> TenantRequestAsync(HttpMethod method, string url)
+    {
+        var userId = await currentUser.GetIdAsync() ?? throw new HttpRequestException("Sign in as a tenant.");
+        var request = new HttpRequestMessage(method, url);
+        request.Headers.Add("X-User-Id", userId.ToString());
+        return request;
+    }
+
     private static async Task<ErrorResponse?> ReadErrorAsync(HttpResponseMessage response)
     {
         try
