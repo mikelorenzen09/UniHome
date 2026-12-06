@@ -4,11 +4,13 @@ import dk.via.unihome.datatier.model.ListingRecord;
 import dk.via.unihome.datatier.model.RentalPeriodRecord;
 import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.datatier.repository.AccountRepository;
+import dk.via.unihome.datatier.repository.AnnouncementRepository;
 import dk.via.unihome.datatier.repository.ListingRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -27,6 +29,12 @@ class ListingEditDatabaseTest {
 
   @Autowired
   private ListingRepository listingRepository;
+
+  @Autowired
+  private BuildingAnnouncementService announcementService;
+
+  @Autowired
+  private AnnouncementRepository announcementRepository;
 
   // listings this test created, removed even when an assertion fails
   private final List<Integer> createdIds = new ArrayList<>();
@@ -102,6 +110,25 @@ class ListingEditDatabaseTest {
     var reread = listingService.getListingById(created.id());
     assertEquals("Test rejected edit", reread.title());
     assertEquals(created.units(), reread.units());
+  }
+
+  @Test
+  @Transactional
+  void deletingABuildingAlsoDeletesItsPublishedAnnouncements() {
+    var landlordId = landlordId();
+    var start = LocalDate.now().plusMonths(1);
+    var building = listingService.createListing(landlordId, new ListingRecord(0, 0, "BUILDING",
+        "Building with an announcement", "Test listing", "Testvej 6", "8700", "Horsens",
+        List.of(unit(0, "Studio", "1", period(0, start))), List.of()));
+    var notice = announcementService.publish(landlordId, building.id(), "Water outage", "Starts at noon.");
+    assertNotNull(notice.createdAt());
+    assertTrue(announcementService.getForLandlord(landlordId).stream().anyMatch(a -> a.id() == notice.id()));
+
+    listingService.deleteListing(landlordId, building.id());
+    listingRepository.flush();
+
+    assertFalse(announcementRepository.existsById(notice.id()));
+    assertFalse(listingRepository.existsById(building.id()));
   }
 
   private static UnitRecord unit(int id, String name, String number, RentalPeriodRecord... periods) {

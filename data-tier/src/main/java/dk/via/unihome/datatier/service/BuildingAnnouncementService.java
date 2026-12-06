@@ -1,12 +1,15 @@
 package dk.via.unihome.datatier.service;
 
+import dk.via.unihome.datatier.model.AnnouncementEntity;
 import dk.via.unihome.datatier.model.AnnouncementRecord;
 import dk.via.unihome.datatier.repository.AccountRepository;
 import dk.via.unihome.datatier.repository.AnnouncementRepository;
+import dk.via.unihome.datatier.repository.ListingRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 
@@ -21,17 +24,24 @@ public class BuildingAnnouncementService {
 
     private final AccountRepository accounts;
     private final AnnouncementRepository announcements;
+    private final ListingRepository listings;
 
+    @Transactional(readOnly = true)
     public List<AnnouncementRecord> getForLandlord(int landlordId) {
         requireRole(landlordId, "LANDLORD");
-        return announcements.findByLandlord(landlordId);
+        return announcements.findByLandlord(landlordId).stream()
+                .map(BuildingAnnouncementService::toRecord)
+                .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<AnnouncementRecord> getForTenant(int tenantId) {
         requireRole(tenantId, "TENANT");
-        return announcements.findByTenant(tenantId, LocalDate.now(DENMARK));
+        var now = OffsetDateTime.now(DENMARK);
+        return announcements.findByTenant(tenantId, now.toLocalDate(), now);
     }
 
+    @Transactional
     public AnnouncementRecord publish(int landlordId, int listingId, String title, String message) {
         requireRole(landlordId, "LANDLORD");
         if (listingId <= 0 || title == null || message == null) {
@@ -45,18 +55,32 @@ public class BuildingAnnouncementService {
             throw new AnnouncementException(INVALID_INPUT);
         }
 
-        return announcements.createForBuildingOwner(landlordId, listingId, cleanTitle, cleanMessage)
+        var building = listings.findOwnedListingForUpdate(landlordId, listingId)
+                .filter(listing -> "BUILDING".equals(listing.getListingType()))
                 .orElseThrow(() -> new AnnouncementException(ACCESS_DENIED));
+
+        var announcement = new AnnouncementEntity();
+        announcement.setListingId(building.getId());
+        announcement.setLandlordId(landlordId);
+        announcement.setTitle(cleanTitle);
+        announcement.setContent(cleanMessage);
+        return toRecord(announcements.saveAndFlush(announcement));
     }
 
+    @Transactional
     public void delete(int landlordId, int announcementId) {
         requireRole(landlordId, "LANDLORD");
         if (announcementId <= 0) {
             throw new AnnouncementException(INVALID_INPUT);
         }
-        if (!announcements.deleteForBuildingOwner(landlordId, announcementId)) {
+        if (announcements.deleteForBuildingOwner(landlordId, announcementId) == 0) {
             throw new AnnouncementException(NOT_FOUND);
         }
+    }
+
+    private static AnnouncementRecord toRecord(AnnouncementEntity announcement) {
+        return new AnnouncementRecord(announcement.getId(), announcement.getListingId(),
+                announcement.getTitle(), announcement.getContent(), announcement.getCreatedAt(), null);
     }
 
     private void requireRole(int accountId, String role) {

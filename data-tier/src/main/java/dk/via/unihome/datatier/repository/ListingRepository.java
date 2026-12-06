@@ -1,9 +1,11 @@
 package dk.via.unihome.datatier.repository;
 
 import dk.via.unihome.datatier.model.ListingEntity;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,7 +17,11 @@ public interface ListingRepository extends JpaRepository<ListingEntity, Integer>
   List<ListingEntity> findByStatusOrderByIdDesc(String status);
 
   Optional<ListingEntity> findByIdAndStatus(Integer id, String status);
-  
+
+  // Publishing an announcement and deleting its listing both take this lock.
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select l from ListingEntity l where l.id = :listingId and l.landlordId = :landlordId")
+  Optional<ListingEntity> findOwnedListingForUpdate(int landlordId, int listingId);
 
   // One page of listings with this status. Spring Data adds LIMIT/OFFSET from the Pageable
   // and runs a COUNT query for the total.
