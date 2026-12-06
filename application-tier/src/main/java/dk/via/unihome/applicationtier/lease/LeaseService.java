@@ -9,7 +9,6 @@ import io.grpc.StatusRuntimeException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -83,31 +82,28 @@ public class LeaseService {
 
     // payable: the month can be paid now (only known for the next payment)
     private static PaymentDto toDto(Invoice invoice, boolean payable) {
-        var rent = toDkk(invoice.getRentOre());
-        var utilities = toDkk(invoice.getUtilitiesOre());
-        var deposit = toDkk(invoice.getDepositOre());
         var today = LocalDate.now(DENMARK);
         String status;
         if (!invoice.getPaidAt().isEmpty()) status = "PAID";
         else if (LocalDate.parse(invoice.getDueDate()).isBefore(today)) status = "OVERDUE";
         else if (payable) status = "DUE";
         else status = "NOT_DUE_YET";
+        long totalOre = invoice.getRentOre() + invoice.getUtilitiesOre() + invoice.getDepositOre();
         return new PaymentDto(invoice.getId(), invoice.getPeriodStart(), invoice.getPeriodEnd(),
-                invoice.getDueDate(), rent, utilities, deposit, rent.add(utilities).add(deposit), status,
-                invoice.getPaidAt());
+                invoice.getDueDate(), toDkk(invoice.getRentOre()), toDkk(invoice.getUtilitiesOre()),
+                toDkk(invoice.getDepositOre()), toDkk(totalOre), status, invoice.getPaidAt());
     }
 
     private static LeaseDto toDto(Lease lease) {
-        var rent = toDkk(lease.getMonthlyRentOre());
-        var utilities = toDkk(lease.getFixedUtilitiesOre());
-        var deposit = toDkk(lease.getDepositOre());
+        long monthOre = lease.getMonthlyRentOre() + lease.getFixedUtilitiesOre();
         return new LeaseDto(lease.getId(), lease.getPeriodId(), lease.getApartmentNumber(), lease.getStartDate(),
-                lease.getEndDate(), rent, utilities, rent.add(utilities), deposit,
-                deposit.add(rent).add(utilities), lease.getContractText());
+                lease.getEndDate(), toDkk(lease.getMonthlyRentOre()), toDkk(lease.getFixedUtilitiesOre()),
+                toDkk(monthOre), toDkk(lease.getDepositOre()), toDkk(monthOre + lease.getDepositOre()),
+                lease.getContractText());
     }
 
-    // øre -> DKK: 350050 -> 3500.50
-    private static BigDecimal toDkk(long ore) {
-        return BigDecimal.valueOf(ore, 2);
+    // øre -> DKK: 350050 -> 3500.5 (sums are made in øre first, so no rounding errors add up)
+    private static double toDkk(long ore) {
+        return ore / 100.0;
     }
 }
