@@ -129,6 +129,51 @@ class LeaseServiceTest {
   }
 
   @Test
+  void nextMonthCanBePaidFromOneMonthBeforeItIsDue() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+    var leaseId = leaseService.rent(tenantId, listing.id(), periodId, "1").id();
+
+    // the lease starts in a month, so its second month is two months away
+    var payments = leaseService.getPayments(tenantId, leaseId);
+    assertEquals(1, payments.invoices().size());
+    assertEquals(1000000, payments.invoices().get(0).depositOre());
+    assertFalse(payments.nextPaymentPayable());
+    assertThrows(PaymentException.class, () -> leaseService.payNextMonth(tenantId, leaseId));
+
+    // move the lease one month back: now the second month starts in a month
+    var today = LocalDate.now();
+    var lease = leaseRepository.findById(leaseId).orElseThrow();
+    lease.setStartDate(today);
+    leaseRepository.saveAndFlush(lease);
+    var first = invoiceRepository.findByLeaseIdOrderByPeriodStart(leaseId).get(0);
+    first.setPeriodStart(today);
+    first.setPeriodEnd(today.plusMonths(1));
+    invoiceRepository.saveAndFlush(first);
+
+    var paid = leaseService.payNextMonth(tenantId, leaseId);
+
+    assertEquals(today.plusMonths(1), paid.periodStart());
+    assertEquals(today.plusMonths(2), paid.periodEnd());
+    assertEquals(500000, paid.rentOre());
+    assertEquals(50000, paid.utilitiesOre());
+    assertEquals(0, paid.depositOre());
+    assertNotNull(paid.paidAt());
+    payments = leaseService.getPayments(tenantId, leaseId);
+    assertEquals(2, payments.invoices().size());
+    assertEquals(today.plusMonths(2), payments.nextPayment().dueDate());
+    assertThrows(PaymentException.class, () -> leaseService.payNextMonth(tenantId, leaseId));
+  }
+
+  @Test
+  void onlyTheTenantSeesAndPaysTheirLease() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+    var leaseId = leaseService.rent(tenantId, listing.id(), periodId, "1").id();
+
+    assertThrows(LeaseNotFoundException.class, () -> leaseService.getPayments(landlordId, leaseId));
+    assertThrows(LeaseNotFoundException.class, () -> leaseService.payNextMonth(landlordId, leaseId));
+  }
+
+  @Test
   void rentedPeriodCannotBeMovedByTheLandlord() {
     var unit = listing.units().get(0);
     var period = unit.periods().get(0);

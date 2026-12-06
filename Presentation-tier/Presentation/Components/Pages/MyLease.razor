@@ -1,0 +1,249 @@
+@page "/my-lease"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "TENANT")]
+@rendermode InteractiveServer
+@using System.Globalization
+@using Presentation.Models
+@using Presentation.Services
+@inject LeaseService LeaseService
+
+<PageTitle>My lease</PageTitle>
+
+<h1>My lease</h1>
+
+@if (loadingLeases)
+{
+    <p><em>Loading...</em></p>
+}
+else if (leasesError != null)
+{
+    <p>Your leases could not be loaded: @leasesError</p>
+    <button @onclick="LoadLeasesAsync">Retry</button>
+}
+else if (leases.Count == 0)
+{
+    <p>You do not have any rentals yet. <a href="listings">Find a place to rent</a>.</p>
+}
+else
+{
+    @if (leases.Count > 1)
+    {
+        <p>
+            <label for="lease">Lease</label>
+            <select id="lease" @onchange="LeaseChanged">
+                @foreach (var l in leases)
+                {
+                    <option value="@l.Id" selected="@(l.Id == Lease.Id)">
+                        Lease @l.Id: @Date(l.StartDate) – @Date(l.EndDate)
+                    </option>
+                }
+            </select>
+        </p>
+    }
+
+    <h2>Lease and utilities</h2>
+    <table>
+        <tbody>
+        <tr><th>Lease number</th><td>@Lease.Id</td></tr>
+        <tr><th>Apartment number</th><td>@(Lease.ApartmentNumber == "" ? "-" : Lease.ApartmentNumber)</td></tr>
+        <tr><th>Period</th><td>@Date(Lease.StartDate) – @Date(Lease.EndDate)</td></tr>
+        <tr><th>Monthly rent</th><td>@Dkk(Lease.MonthlyRent)</td></tr>
+        <tr><th>Fixed monthly utilities</th><td>@Dkk(Lease.FixedUtilities)</td></tr>
+        <tr><th>Monthly total</th><td><strong>@Dkk(Lease.MonthlyTotal)</strong></td></tr>
+        <tr><th>Deposit</th><td>@Dkk(Lease.Deposit) (@DepositStatus)</td></tr>
+        </tbody>
+    </table>
+
+    <h2>Payments</h2>
+    @if (loadingPayments)
+    {
+        <p><em>Loading payments...</em></p>
+    }
+    else if (paymentsError != null)
+    {
+        <p>Payment status: unknown. The payments could not be loaded: @paymentsError</p>
+        <button @onclick="LoadPaymentsAsync">Retry</button>
+    }
+    else if (payments != null)
+    {
+        @if (successMessage != null)
+        {
+            <p><strong>@successMessage</strong></p>
+        }
+
+        <h3>Next payment</h3>
+        @if (payments.NextPayment == null)
+        {
+            <p>All months of this lease are paid.</p>
+        }
+        else
+        {
+            var next = payments.NextPayment;
+            <p>
+                @Date(next.PeriodStart) – @Date(next.PeriodEnd):
+                <strong>@Dkk(next.Total)</strong>, due @Date(next.DueDate) (@StatusText(next.Status))
+            </p>
+            @if (next.Status == "NOT_DUE_YET")
+            {
+                <p>This month can be paid from one month before it is due.</p>
+            }
+            else
+            {
+                <p>
+                    <input id="confirm" type="checkbox" @bind="confirmed"/>
+                    <label for="confirm">I confirm the payment of @Dkk(next.Total)</label>
+                </p>
+                <button disabled="@(!confirmed || paying)" @onclick="PayAsync">
+                    @(paying ? "Paying..." : "Pay")
+                </button>
+            }
+        }
+        @if (payError != null)
+        {
+            <p>@payError</p>
+        }
+
+        <h3>Paid months</h3>
+        @if (payments.Payments.Count == 0)
+        {
+            <p>No payments yet.</p>
+        }
+        else
+        {
+            <table>
+                <thead>
+                <tr><th>Period</th><th>Rent</th><th>Utilities</th><th>Deposit</th><th>Total</th><th>Paid</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var p in payments.Payments)
+                {
+                    <tr>
+                        <td>@Date(p.PeriodStart) – @Date(p.PeriodEnd)</td>
+                        <td>@Dkk(p.Rent)</td>
+                        <td>@Dkk(p.Utilities)</td>
+                        <td>@Dkk(p.Deposit)</td>
+                        <td>@Dkk(p.Total)</td>
+                        <td>@PaidDate(p.PaidAt)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+    }
+
+    <h2>Contract</h2>
+    <pre style="white-space: pre-wrap">@Lease.ContractText</pre>
+}
+
+@code {
+    private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
+
+    private List<Lease> leases = [];
+    private int selectedLeaseId;
+    private bool loadingLeases = true;
+    private string? leasesError;
+
+    private LeasePayments? payments;
+    private bool loadingPayments;
+    private string? paymentsError;
+
+    private bool confirmed;
+    private bool paying;
+    private string? payError;
+    private string? successMessage;
+
+    private Lease Lease => leases.First(l => l.Id == selectedLeaseId);
+
+    // FR10 ALT2: without payment data the deposit status is unknown, not paid or unpaid
+    private string DepositStatus =>
+        payments == null ? "status unknown"
+        : payments.Payments.Any(p => p.Deposit > 0) ? "paid"
+        : "not paid";
+
+    protected override Task OnInitializedAsync() => LoadLeasesAsync();
+
+    private async Task LoadLeasesAsync()
+    {
+        loadingLeases = true;
+        leasesError = null;
+        try
+        {
+            leases = await LeaseService.GetMyLeasesAsync();
+            if (leases.Count > 0)
+            {
+                selectedLeaseId = leases[0].Id;
+                loadingLeases = false;
+                await LoadPaymentsAsync();
+            }
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            leasesError = e.Message;
+        }
+        loadingLeases = false;
+    }
+
+    private async Task LoadPaymentsAsync()
+    {
+        loadingPayments = true;
+        paymentsError = null;
+        payments = null;
+        try
+        {
+            payments = await LeaseService.GetPaymentsAsync(selectedLeaseId);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            paymentsError = e.Message;
+        }
+        loadingPayments = false;
+    }
+
+    private async Task LeaseChanged(ChangeEventArgs e)
+    {
+        selectedLeaseId = int.Parse(e.Value?.ToString() ?? "0");
+        confirmed = false;
+        payError = null;
+        successMessage = null;
+        await LoadPaymentsAsync();
+    }
+
+    private async Task PayAsync()
+    {
+        paying = true;
+        payError = null;
+        successMessage = null;
+        try
+        {
+            var paid = await LeaseService.PayNextMonthAsync(selectedLeaseId);
+            successMessage = $"Payment of {Dkk(paid.Total)} for {Date(paid.PeriodStart)} – {Date(paid.PeriodEnd)} received.";
+            confirmed = false;
+            await LoadPaymentsAsync();
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            payError = e.Message;
+        }
+        paying = false;
+    }
+
+    private static string StatusText(string status) => status switch
+    {
+        "PAID" => "paid",
+        "OVERDUE" => "overdue",
+        "DUE" => "due",
+        "NOT_DUE_YET" => "not due yet",
+        _ => "unknown"
+    };
+
+    private static string Dkk(decimal amount) => amount.ToString("N2", Danish) + " kr.";
+
+    private static string Date(string isoDate) =>
+        DateOnly.TryParse(isoDate, CultureInfo.InvariantCulture, out var date)
+            ? date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)
+            : isoDate;
+
+    private static string PaidDate(string paidAt) =>
+        DateTimeOffset.TryParse(paidAt, CultureInfo.InvariantCulture, out var time)
+            ? time.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture)
+            : paidAt;
+}

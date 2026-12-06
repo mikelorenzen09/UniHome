@@ -1,7 +1,9 @@
 package dk.via.unihome.datatier.service;
 
 import dk.via.unihome.datatier.model.InvoiceEntity;
+import dk.via.unihome.datatier.model.InvoiceRecord;
 import dk.via.unihome.datatier.model.LeaseEntity;
+import dk.via.unihome.datatier.model.LeasePaymentsRecord;
 import dk.via.unihome.datatier.model.LeaseRecord;
 import dk.via.unihome.datatier.model.ListingEntity;
 import dk.via.unihome.datatier.model.RentOptionRecord;
@@ -119,6 +121,30 @@ public class LeaseService {
         .toList();
   }
 
+  @Transactional(readOnly = true)
+  public LeasePaymentsRecord getPayments(int tenantId, int leaseId) {
+    var lease = findTenantLease(tenantId, leaseId);
+    var invoices = invoiceRepository.findByLeaseIdOrderByPeriodStart(leaseId);
+    var next = nextMonth(lease, invoices);
+    return new LeasePaymentsRecord(invoices.stream().map(LeaseService::toRecord).toList(),
+        next == null ? null : toRecord(next), next != null && isPayable(next));
+  }
+
+  // Pays the next unpaid month of the lease. A month can be paid from one month before it is due,
+  // so the tenant can pay the coming month but not months further ahead.
+  @Transactional
+  public InvoiceRecord payNextMonth(int tenantId, int leaseId) {
+    var lease = findTenantLease(tenantId, leaseId);
+    var invoice = nextMonth(lease, invoiceRepository.findByLeaseIdOrderByPeriodStart(leaseId));
+    if (invoice == null) throw new PaymentException("Every month of this lease is already paid.");
+    if (!isPayable(invoice))
+      throw new PaymentException("The next month can be paid from " + invoice.getDueDate().minusMonths(1) + ".");
+    invoice.setPaidAt(OffsetDateTime.now());
+    // the unique (lease_id, period_start) index stops paying the same month twice
+    invoiceRepository.saveAndFlush(invoice);
+    return toRecord(invoice);
+  }
+
   public List<LeaseRecord> getListingLeases(int landlordId, int listingId) {
     listingRepository.findById(listingId)
         .filter(listing -> listing.getLandlordId() == landlordId)
@@ -147,6 +173,33 @@ public class LeaseService {
         .orElseThrow(() -> new ListingNotFoundException(listingId));
   }
 
+  private LeaseEntity findTenantLease(int tenantId, int leaseId) {
+    return leaseRepository.findById(leaseId)
+        .filter(lease -> lease.getTenantId() == tenantId)
+        .orElseThrow(() -> new LeaseNotFoundException(leaseId));
+  }
+
+  // The month after the last paid one, or null when the lease has no months left.
+  // Without any invoice the first month is next, and it includes the deposit.
+  private static InvoiceEntity nextMonth(LeaseEntity lease, List<InvoiceEntity> invoices) {
+    var start = invoices.isEmpty() ? lease.getStartDate() : invoices.get(invoices.size() - 1).getPeriodEnd();
+    if (!start.isBefore(lease.getEndDate())) return null;
+    var end = start.plusMonths(1);
+    var invoice = new InvoiceEntity();
+    invoice.setLeaseId(lease.getId());
+    invoice.setPeriodStart(start);
+    invoice.setPeriodEnd(end.isBefore(lease.getEndDate()) ? end : lease.getEndDate());
+    invoice.setDueDate(start);
+    invoice.setRentAmount(lease.getMonthlyRent());
+    invoice.setUtilitiesAmount(lease.getFixedUtilities());
+    invoice.setDepositAmount(invoices.isEmpty() ? lease.getDeposit() : BigDecimal.ZERO);
+    return invoice;
+  }
+
+  private static boolean isPayable(InvoiceEntity invoice) {
+    return !invoice.getDueDate().isAfter(LocalDate.now(DENMARK).plusMonths(1));
+  }
+
   private static String contract(ListingEntity listing, UnitEntity unit, String number, RentalPeriodEntity period) {
     return """
         Rental contract
@@ -166,6 +219,12 @@ public class LeaseService {
     return new LeaseRecord(lease.getId(), lease.getPeriodId(), lease.getTenantId(), lease.getApartmentNumber(),
         lease.getStartDate(), lease.getEndDate(), toOre(lease.getMonthlyRent()), toOre(lease.getFixedUtilities()),
         toOre(lease.getDeposit()), lease.getContractText());
+  }
+
+  private static InvoiceRecord toRecord(InvoiceEntity invoice) {
+    return new InvoiceRecord(invoice.getId() == null ? 0 : invoice.getId(), invoice.getLeaseId(),
+        invoice.getPeriodStart(), invoice.getPeriodEnd(), invoice.getDueDate(), toOre(invoice.getRentAmount()),
+        toOre(invoice.getUtilitiesAmount()), toOre(invoice.getDepositAmount()), invoice.getPaidAt());
   }
 
   // DKK -> øre: 3500.50 -> 350050

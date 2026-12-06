@@ -1,5 +1,7 @@
 package dk.via.unihome.datatier.service;
 
+import dk.via.unihome.datatier.model.InvoiceRecord;
+import dk.via.unihome.datatier.model.LeasePaymentsRecord;
 import dk.via.unihome.datatier.model.LeaseRecord;
 import dk.via.unihome.datatier.model.RentOptionRecord;
 import dk.via.unihome.generated.GetLeasesResponse;
@@ -7,7 +9,10 @@ import dk.via.unihome.generated.GetListingLeasesRequest;
 import dk.via.unihome.generated.GetRentOptionsRequest;
 import dk.via.unihome.generated.GetRentOptionsResponse;
 import dk.via.unihome.generated.GetTenantLeasesRequest;
+import dk.via.unihome.generated.Invoice;
 import dk.via.unihome.generated.Lease;
+import dk.via.unihome.generated.LeasePayments;
+import dk.via.unihome.generated.LeasePaymentsRequest;
 import dk.via.unihome.generated.LeaseServiceGrpc;
 import dk.via.unihome.generated.RentOption;
 import dk.via.unihome.generated.RentUnitRequest;
@@ -94,6 +99,60 @@ public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
     }
     responseObserver.onNext(toProto(leases));
     responseObserver.onCompleted();
+  }
+
+  @Override
+  public void getLeasePayments(LeasePaymentsRequest request, StreamObserver<LeasePayments> responseObserver) {
+    LeasePaymentsRecord payments;
+    try {
+      payments = leaseService.getPayments(request.getTenantId(), request.getLeaseId());
+    } catch (LeaseNotFoundException e) {
+      responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    }
+    var response = LeasePayments.newBuilder().setNextPaymentPayable(payments.nextPaymentPayable());
+    for (var invoice : payments.invoices()) {
+      response.addInvoices(toProto(invoice));
+    }
+    if (payments.nextPayment() != null) response.setNextPayment(toProto(payments.nextPayment()));
+    responseObserver.onNext(response.build());
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void payNextMonth(LeasePaymentsRequest request, StreamObserver<Invoice> responseObserver) {
+    InvoiceRecord invoice;
+    try {
+      invoice = leaseService.payNextMonth(request.getTenantId(), request.getLeaseId());
+    } catch (LeaseNotFoundException e) {
+      responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    } catch (PaymentException e) {
+      responseObserver.onError(Status.FAILED_PRECONDITION.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    } catch (DataIntegrityViolationException e) {
+      responseObserver.onError(Status.FAILED_PRECONDITION
+          .withDescription("This month is already paid.").asRuntimeException());
+      return;
+    }
+    responseObserver.onNext(toProto(invoice));
+    LOG.info("Invoice [{}] paid for lease [{}], {} to {}",
+        invoice.id(), invoice.leaseId(), invoice.periodStart(), invoice.periodEnd());
+    responseObserver.onCompleted();
+  }
+
+  private static Invoice toProto(InvoiceRecord invoice) {
+    return Invoice.newBuilder()
+        .setId(invoice.id())
+        .setLeaseId(invoice.leaseId())
+        .setPeriodStart(invoice.periodStart().toString())
+        .setPeriodEnd(invoice.periodEnd().toString())
+        .setDueDate(invoice.dueDate().toString())
+        .setRentOre(invoice.rentOre())
+        .setUtilitiesOre(invoice.utilitiesOre())
+        .setDepositOre(invoice.depositOre())
+        .setPaidAt(invoice.paidAt() == null ? "" : invoice.paidAt().toString())
+        .build();
   }
 
   private static GetLeasesResponse toProto(List<LeaseRecord> leases) {
