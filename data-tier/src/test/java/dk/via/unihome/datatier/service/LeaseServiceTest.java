@@ -15,6 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -27,6 +28,9 @@ class LeaseServiceTest {
 
   @Autowired
   private ListingService listingService;
+
+  @Autowired
+  private BuildingAnnouncementService announcementService;
 
   @Autowired
   private AccountRepository accountRepository;
@@ -92,6 +96,36 @@ class LeaseServiceTest {
 
     assertThrows(RentException.class, () -> leaseService.rent(tenantId, listing.id(), periodId, "1"));
     assertEquals(1, leaseRepository.findByListingId(listing.id()).size());
+  }
+
+  @Test
+  void tenantSeesOneCopyOfAnAnnouncementWhileLeasesAreActive() {
+    var notice = announcementService.publish(landlordId, listing.id(), "Water outage", "Starts at noon.");
+    try {
+      var period = listing.units().get(0).periods().get(0);
+      leaseService.rent(tenantId, listing.id(), period.id(), "1");
+      leaseService.rent(tenantId, listing.id(), period.id(), "2");
+      assertTrue(announcementService.getForTenant(tenantId).stream().noneMatch(a -> a.id() == notice.id()));
+
+      var today = LocalDate.now(ZoneId.of("Europe/Copenhagen"));
+      var leases = leaseRepository.findByListingId(listing.id());
+      leases.forEach(lease -> lease.setStartDate(today));
+      leaseRepository.saveAllAndFlush(leases);
+
+      var visible = announcementService.getForTenant(tenantId).stream()
+          .filter(a -> a.id() == notice.id()).toList();
+      assertEquals(1, visible.size());
+      assertEquals(listing.title(), visible.getFirst().buildingTitle());
+
+      leases.forEach(lease -> {
+        lease.setStartDate(today.minusDays(1));
+        lease.setEndDate(today);
+      });
+      leaseRepository.saveAllAndFlush(leases);
+      assertTrue(announcementService.getForTenant(tenantId).stream().noneMatch(a -> a.id() == notice.id()));
+    } finally {
+      announcementService.delete(landlordId, notice.id());
+    }
   }
 
   @Test

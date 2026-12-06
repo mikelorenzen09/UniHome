@@ -287,13 +287,15 @@ public class ListingService {
   @Transactional
   public void deleteListing(int landlordId, int listingId) {
     requireLandlord(landlordId);
-    var listing = findOwnListing(landlordId, listingId);
+    var listing = listingRepository.findOwnedListingForUpdate(landlordId, listingId)
+        .filter(owned -> PUBLISHED.equals(owned.getStatus()))
+        .orElseThrow(() -> new ListingNotFoundException(listingId));
     var today = LocalDate.now();
     requireNotRented(listing, today);
 
     deleteEndedLeases(listing.getUnits().stream().flatMap(unit -> periodIds(unit).stream()).toList(), today);
     savedListingRepository.deleteByListingId(listingId);
-    announcementRepository.deleteByListing(listingId);
+    announcementRepository.deleteByListingId(listingId);
     listingRepository.delete(listing);
   }
 

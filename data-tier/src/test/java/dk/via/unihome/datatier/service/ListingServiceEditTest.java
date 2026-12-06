@@ -69,6 +69,7 @@ class ListingServiceEditTest {
     building.addUnit(studio);
 
     when(listings.findByIdAndStatus(5, "PUBLISHED")).thenReturn(Optional.of(building));
+    when(listings.findOwnedListingForUpdate(LANDLORD, 5)).thenReturn(Optional.of(building));
     when(listings.saveAndFlush(any(ListingEntity.class))).thenAnswer(call -> assignIds(call.getArgument(0)));
   }
 
@@ -159,7 +160,7 @@ class ListingServiceEditTest {
     service.deleteListing(LANDLORD, 5);
 
     verify(saved).deleteByListingId(5);
-    verify(announcements).deleteByListing(5);
+    verify(announcements).deleteByListingId(5);
     verify(listings).delete(building);
   }
 
