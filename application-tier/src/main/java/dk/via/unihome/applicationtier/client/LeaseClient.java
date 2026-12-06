@@ -36,4 +36,25 @@ public class LeaseClient
         .setApartmentNumber(apartmentNumber).build();
     return withTimeout().rentUnit(request);
   }
+
+  public List<Lease> getTenantLeases(int tenantId)
+  {
+    GetTenantLeasesRequest request = GetTenantLeasesRequest.newBuilder().setTenantId(tenantId).build();
+    return withTimeout().getTenantLeases(request).getLeasesList();
+  }
+
+  public LeasePayments getPayments(int tenantId, int leaseId)
+  {
+    return withTimeout().getLeasePayments(paymentsRequest(tenantId, leaseId));
+  }
+
+  public Invoice payNextMonth(int tenantId, int leaseId)
+  {
+    return withTimeout().payNextMonth(paymentsRequest(tenantId, leaseId));
+  }
+
+  private static LeasePaymentsRequest paymentsRequest(int tenantId, int leaseId)
+  {
+    return LeasePaymentsRequest.newBuilder().setTenantId(tenantId).setLeaseId(leaseId).build();
+  }
 }

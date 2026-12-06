@@ -231,6 +231,11 @@ service LeaseService {
   rpc RentUnit(RentUnitRequest) returns (Lease);
   rpc GetTenantLeases(GetTenantLeasesRequest) returns (GetLeasesResponse);
   rpc GetListingLeases(GetListingLeasesRequest) returns (GetLeasesResponse);
+  // NOT_FOUND if the lease is not the tenant's
+  rpc GetLeasePayments(LeasePaymentsRequest) returns (LeasePayments);
+  // Pays the next unpaid month. NOT_FOUND as above; FAILED_PRECONDITION if every month is paid,
+  // the next month is not due yet, or it was paid meanwhile
+  rpc PayNextMonth(LeasePaymentsRequest) returns (Invoice);
 }
 
 message RentOption {
@@ -258,3 +263,23 @@ message RentUnitRequest { int32 tenant_id = 1; int32 listing_id = 2; int32 perio
 message GetTenantLeasesRequest { int32 tenant_id = 1; }
 message GetListingLeasesRequest { int32 landlord_id = 1; int32 listing_id = 2; }
 message GetLeasesResponse { repeated Lease leases = 1; }
+
+// One month of a lease. The first one also holds the deposit.
+message Invoice {
+  int32 id = 1;              // 0 for the next payment, which is not recorded yet
+  int32 lease_id = 2;
+  string period_start = 3;   // "YYYY-MM-DD"
+  string period_end = 4;     // "YYYY-MM-DD", exclusive
+  string due_date = 5;       // "YYYY-MM-DD"
+  int64 rent_ore = 6;
+  int64 utilities_ore = 7;
+  int64 deposit_ore = 8;
+  string paid_at = 9;        // ISO date-time, "" while unpaid
+}
+
+message LeasePaymentsRequest { int32 tenant_id = 1; int32 lease_id = 2; }
+message LeasePayments {
+  repeated Invoice invoices = 1;     // paid months, oldest first
+  Invoice next_payment = 2;          // not set when every month of the lease is paid
+  bool next_payment_payable = 3;     // false while the next month is more than one month away
+}
