@@ -8,14 +8,18 @@
         @if (context.User.IsInRole("TENANT"))
         {
             <span class="save-listing-wrap">
-                <button type="button" class="save-listing @(IconOnly ? "icon-only" : "") @(saved ? "is-saved" : "")"
-                        aria-pressed="@(saved ? "true" : "false")" aria-label="@(IconOnly ? (saved ? "Saved: " : "Save ") + Title : null)"
-                        disabled="@busy" @onclick="ToggleAsync">
+                <button type="button" class="save-listing @(IconOnly ? "icon-only" : "") @(saved ? "is-saved" : "") @(confirming ? "is-confirming" : "")"
+                        aria-pressed="@(saved ? "true" : "false")" aria-label="@AriaLabel"
+                        disabled="@busy" @onclick="ClickAsync" @onblur="CancelConfirm">
                     <svg class="save-heart" viewBox="-1 -1 18 18" aria-hidden="true" focusable="false">
                         @* heart-fill from Bootstrap Icons (MIT) *@
                         <path d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314"/>
                     </svg>
-                    @if (!IconOnly)
+                    @if (confirming)
+                    {
+                        <span>Confirm?</span>
+                    }
+                    else if (!IconOnly)
                     {
                         <span>@(saved ? "Saved" : "Save")</span>
                     }
@@ -52,8 +56,27 @@
     private bool saved;
     private bool busy;
     private string? error;
+    private bool confirming;
+
+    private string? AriaLabel => confirming
+        ? $"Confirm unsaving {Title}"
+        : IconOnly ? (saved ? "Saved: " : "Save ") + Title : null;
 
     protected override void OnInitialized() => saved = Saved;
+
+    private void CancelConfirm() => confirming = false;
+
+    private async Task ClickAsync()
+    {
+        if (saved && !confirming)
+        {
+            confirming = true;
+            error = null;
+            return;
+        }
+        confirming = false;
+        await ToggleAsync();
+    }
 
     private async Task ToggleAsync()
     {
