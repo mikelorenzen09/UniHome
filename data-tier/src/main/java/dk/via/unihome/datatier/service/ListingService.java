@@ -22,6 +22,7 @@ import dk.via.unihome.datatier.repository.RentalPeriodRepository;
 import dk.via.unihome.datatier.repository.SavedListingRepository;
 import dk.via.unihome.datatier.repository.UnitRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -47,6 +48,9 @@ public class ListingService {
   // status of a unit and of a rental period
   private static final String PUBLISHED = "PUBLISHED";
   private static final String OFFERED = "OFFERED";
+  // higher and later than any real price and start date, for a search without that filter
+  private static final BigDecimal ANY_PRICE = new BigDecimal("999999999999");
+  private static final LocalDate ANY_START = LocalDate.of(9999, 12, 31);
 
   private final ListingRepository listingRepository;
   private final AccountRepository accountRepository;
@@ -151,7 +155,9 @@ public class ListingService {
 
   // One page of available listings, newest first. Pages start at 1.
   // A city ("" for all) keeps only listings whose city contains that text, ignoring letter case.
-  public ListingPageRecord getListingsPage(int page, int pageSize, String city) {
+  // A max price (0 for any) is the monthly total, rent + utilities. A move-in date (null for any) keeps only
+  // homes with a free rental period that includes that day.
+  public ListingPageRecord getListingsPage(int page, int pageSize, String city, long maxPriceOre, LocalDate moveIn) {
     if (page < 1 || pageSize < 1 || pageSize > 100) {
       throw new IllegalArgumentException("Page must be 1 or more and page size between 1 and 100");
     }
@@ -159,11 +165,25 @@ public class ListingService {
     if (search.length() > 100) {
       throw new IllegalArgumentException("City can be at most 100 characters");
     }
+    if (maxPriceOre < 0) {
+      throw new IllegalArgumentException("The max price can't be negative");
+    }
     // PageRequest counts pages from 0
     var pageable = PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "id"));
-    var result = search.isEmpty()
-        ? listingRepository.findByStatus(AVAILABLE, pageable)
-        : listingRepository.findByStatusAndCityContainingIgnoreCase(AVAILABLE, search, pageable);
+    Page<ListingEntity> result;
+    if (maxPriceOre > 0 || moveIn != null) {
+      // a filter that isn't used gets a value that every period passes
+      var maxPrice = maxPriceOre > 0 ? toDkk(maxPriceOre) : ANY_PRICE;
+      var startBy = moveIn != null ? moveIn : ANY_START;
+      // a period that has ended can't be rented, whatever the move-in date
+      var today = LocalDate.now();
+      var endAfter = moveIn != null && moveIn.isAfter(today) ? moveIn : today;
+      result = listingRepository.findByFilter(AVAILABLE, search, maxPrice, startBy, endAfter, pageable);
+    } else if (search.isEmpty()) {
+      result = listingRepository.findByStatus(AVAILABLE, pageable);
+    } else {
+      result = listingRepository.findByStatusAndCityContainingIgnoreCase(AVAILABLE, search, pageable);
+    }
     var listings = result.getContent().stream()
         .map(this::toRecord)
         .toList();

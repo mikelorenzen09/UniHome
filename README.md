@@ -54,7 +54,7 @@ Each tier needs the one below it, so start them bottom-up.
 | Method | URL | Body | Response |
 | --- | --- | --- | --- |
 | `GET` | `/api/listings` | - | `200` + list of published listings |
-| `GET` | `/api/listings/page?page=1&size=12&city=aarhus` | - | `200` + one page of published listings, newest first: `{ listings, page, pageSize, totalCount, totalPages }`. Pages start at 1; out-of-range values are adjusted (page >= 1, size 1-50). `city` is optional: only listings whose city contains it, ignoring letter case (`aarhus` finds "Aarhus C") |
+| `GET` | `/api/listings/page?page=1&size=12&city=aarhus&maxPrice=5000&moveIn=2027-02-01` | - | `200` + one page of published listings, newest first: `{ listings, page, pageSize, totalCount, totalPages }`. Pages start at 1; out-of-range values are adjusted (page >= 1, size 1-50). `city` is optional: only listings whose city contains it, ignoring letter case (`aarhus` finds "Aarhus C"). `maxPrice` (DKK, monthly rent + utilities) and `moveIn` (a day the home must be free to live in) are optional too: one apartment type must match both and still have a free apartment; `400` if the date is invalid |
 | `GET` | `/api/listings/cities` | - | `200` + the cities that have published listings, sorted, each once (for search suggestions) |
 | `GET` | `/api/listings/{id}` | - | `200` + listing, or `404` if the ID does not exist |
 | `POST` | `/api/listings` | create-listing JSON (below) | `201` + created listing; `400` + every field to correct; `403` if the account is not a landlord; `503` if the save could not be confirmed |
@@ -105,7 +105,7 @@ Defined in `UniHome.proto`, service `ListingService`:
 | `UpdateListing` | `UpdateListingRequest { landlord_id, Listing listing }` (`listing.id` = listing to change) | changed `Listing`; `PERMISSION_DENIED` if not a landlord; `NOT_FOUND` if withdrawn or another landlord's; `INVALID_ARGUMENT` if the type changes or a unit/period id isn't part of the listing |
 | `DeleteListing` | `DeleteListingRequest { landlord_id, listing_id }` | `DeleteListingResponse {}` (listing withdrawn); `PERMISSION_DENIED` or `NOT_FOUND` as above |
 | `GetLandlordListings` | `GetLandlordListingsRequest { landlord_id }` | `GetListingsResponse` (newest first), or `PERMISSION_DENIED` if not a landlord |
-| `GetListingsPage` | `GetListingsPageRequest { page, page_size, city }` | `GetListingsPageResponse { repeated Listing listings, page, page_size, total_count, total_pages }`, or `INVALID_ARGUMENT` if page < 1, page size is not 1-100 or city is longer than 100 characters. `city` "" means all cities |
+| `GetListingsPage` | `GetListingsPageRequest { page, page_size, city, max_price_ore, move_in_date }` | `GetListingsPageResponse { repeated Listing listings, page, page_size, total_count, total_pages }`, or `INVALID_ARGUMENT` if page < 1, page size is not 1-100 or city is longer than 100 characters. `city` "" means all cities, `max_price_ore` 0 any price and `move_in_date` "" any date |
 | `GetCities` | `GetCitiesRequest {}` | `GetCitiesResponse { repeated string cities }`: each city once (letter case merged), sorted |
 
 A `Listing` holds `repeated Unit units`, and each `Unit` holds `quantity`, `repeated string apartment_numbers` and `repeated RentalPeriod periods`, matching the `unihome_eer.listing`, `unit` and `rental_period` tables (`unit.apartment_numbers` stores the numbers as `'1, 2, 3'`). IDs are integers, amounts are whole øre (`int64`, 3500.00 DKK = 350000), dates are `"YYYY-MM-DD"` strings. The data tier saves a listing with all its units and periods in one save call.

@@ -190,12 +190,36 @@ class LeaseServiceTest {
     return leaseService.getRentedApartments(landlordId).stream().filter(a -> a.periodId() == periodId).toList();
   }
 
+  @Test
+  void filterOnlyFindsPeriodsThatStillHaveAFreeApartment() {
+    // a second period keeps the listing AVAILABLE when the first one is fully rented
+    var first = listing.units().get(0).periods().get(0);
+    var unit = listing.units().get(0);
+    var twoPeriods = new UnitRecord(unit.id(), unit.name(), 30, true, 1, 500000, 50000, 1000000, 2, List.of("1", "2"),
+        List.of(first, new RentalPeriodRecord(0, first.endDate().plusDays(1), first.endDate().plusYears(1))));
+    listingService.updateListing(landlordId, new ListingRecord(listing.id(), 0, "BUILDING", listing.title(),
+        "Edited", "Testvej 9", "8700", "Horsens", List.of(twoPeriods), List.of()));
+
+    leaseService.rent(tenantId, listing.id(), first.id(), "1");
+    assertTrue(isFoundFor(first.startDate()), "apartment 2 is still free");
+
+    leaseService.rent(tenantId, listing.id(), first.id(), "2");
+    assertEquals("AVAILABLE", status());
+    assertFalse(isFoundFor(first.startDate()));
+    assertTrue(isFoundFor(first.endDate().plusMonths(1)));
+  }
+
+  private boolean isFoundFor(LocalDate moveIn) {
+    return listingService.getListingsPage(1, 100, "horsens", 0, moveIn).listings().stream()
+        .anyMatch(l -> l.id() == listing.id());
+  }
+
   private String status() {
     return listingRepository.findById(listing.id()).orElseThrow().getStatus();
   }
 
   private boolean isInBrowseHomes() {
-    return listingService.getListingsPage(1, 100, "").listings().stream().anyMatch(l -> l.id() == listing.id());
+    return listingService.getListingsPage(1, 100, "", 0, null).listings().stream().anyMatch(l -> l.id() == listing.id());
   }
 
   @Test

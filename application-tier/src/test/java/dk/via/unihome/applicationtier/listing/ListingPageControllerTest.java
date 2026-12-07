@@ -32,7 +32,7 @@ class ListingPageControllerTest {
 
   @Test
   void returnsTheRequestedPageWithTotals() throws Exception {
-    when(listingClient.getListingsPage(2, 12, "")).thenReturn(GetListingsPageResponse.newBuilder()
+    when(listingClient.getListingsPage(2, 12, "", 0, "")).thenReturn(GetListingsPageResponse.newBuilder()
         .addListings(Listing.newBuilder().setId(9).setType(ListingType.APARTMENT).setTitle("Studio").setCity("Aarhus"))
         .setPage(2).setPageSize(12).setTotalCount(25).setTotalPages(3).build());
 
@@ -46,22 +46,38 @@ class ListingPageControllerTest {
 
   @Test
   void outOfRangeValuesAreAdjusted() throws Exception {
-    when(listingClient.getListingsPage(anyInt(), anyInt(), anyString())).thenReturn(GetListingsPageResponse.getDefaultInstance());
+    when(listingClient.getListingsPage(anyInt(), anyInt(), anyString(), anyLong(), anyString())).thenReturn(GetListingsPageResponse.getDefaultInstance());
 
     mvc.perform(get("/api/listings/page").param("page", "-3").param("size", "500"))
         .andExpect(status().isOk());
 
-    verify(listingClient).getListingsPage(1, 50, "");
+    verify(listingClient).getListingsPage(1, 50, "", 0, "");
   }
 
   @Test
   void cityIsPassedOnTrimmed() throws Exception {
-    when(listingClient.getListingsPage(anyInt(), anyInt(), anyString())).thenReturn(GetListingsPageResponse.getDefaultInstance());
+    when(listingClient.getListingsPage(anyInt(), anyInt(), anyString(), anyLong(), anyString())).thenReturn(GetListingsPageResponse.getDefaultInstance());
 
     mvc.perform(get("/api/listings/page").param("city", "  aarhus "))
         .andExpect(status().isOk());
 
-    verify(listingClient).getListingsPage(1, 12, "aarhus");
+    verify(listingClient).getListingsPage(1, 12, "aarhus", 0, "");
+  }
+
+  @Test
+  void priceIsPassedOnInOreWithTheMoveInDate() throws Exception {
+    when(listingClient.getListingsPage(anyInt(), anyInt(), anyString(), anyLong(), anyString())).thenReturn(GetListingsPageResponse.getDefaultInstance());
+
+    mvc.perform(get("/api/listings/page").param("maxPrice", "5000").param("moveIn", "2027-02-01"))
+        .andExpect(status().isOk());
+
+    verify(listingClient).getListingsPage(1, 12, "", 500000, "2027-02-01");
+  }
+
+  @Test
+  void invalidMoveInDateIsRejected() throws Exception {
+    mvc.perform(get("/api/listings/page").param("moveIn", "tomorrow"))
+        .andExpect(status().isBadRequest());
   }
 
   @Test

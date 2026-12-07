@@ -68,10 +68,11 @@ public class ListingClient
 
   // One page of published listings, newest first. Pages start at 1.
   // city "" means all cities
-  public GetListingsPageResponse getListingsPage(int page, int pageSize, String city)
+  public GetListingsPageResponse getListingsPage(int page, int pageSize, String city, long maxPriceOre, String moveInDate)
   {
     GetListingsPageRequest request = GetListingsPageRequest.newBuilder()
-        .setPage(page).setPageSize(pageSize).setCity(city).build();
+        .setPage(page).setPageSize(pageSize).setCity(city)
+        .setMaxPriceOre(maxPriceOre).setMoveInDate(moveInDate).build();
     return withTimeout().getListingsPage(request);
   }
 

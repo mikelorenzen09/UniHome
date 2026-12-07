@@ -12,11 +12,15 @@ public class ListingService(HttpClient http, ICurrentUser currentUser)
         return await http.GetFromJsonAsync<List<Listing>>("api/listings") ?? [];
     }
 
-    // one page of published listings, newest first (pages start at 1);
-    // city keeps only listings whose city contains that text ("" for all cities)
-    public async Task<ListingPage> GetListingsPageAsync(int page, int pageSize, string city = "")
+    // one page of available listings, newest first (pages start at 1);
+    // city keeps only listings whose city contains that text ("" for all cities),
+    // maxPrice is the highest monthly total in DKK and moveIn a day the home must be free (null for any)
+    public async Task<ListingPage> GetListingsPageAsync(int page, int pageSize, string city = "",
+        int? maxPrice = null, DateOnly? moveIn = null)
     {
         var url = $"api/listings/page?page={page}&size={pageSize}&city={Uri.EscapeDataString(city)}";
+        if (maxPrice != null) url += $"&maxPrice={maxPrice}";
+        if (moveIn != null) url += $"&moveIn={moveIn:yyyy-MM-dd}";
         return await http.GetFromJsonAsync<ListingPage>(url) ?? new ListingPage([], page, pageSize, 0, 0);
     }
 

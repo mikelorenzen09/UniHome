@@ -90,4 +90,10 @@ main > .content:has(> .home-landing) { max-width: none; padding: 0; }
 .home-arrow.back { transform: scaleX(-1); }
 
 /* Browse homes: the search box under the heading */
-.browse-search { margin-bottom: 1.7rem; }
+.browse-search { width: min(100%, 860px); margin-bottom: 1.7rem; }
+.browse-filter { padding-left: .9rem; border-left: 1px solid #d9d6c8; }
+@media (max-width: 700px) {
+    .browse-search { flex-direction: column; }
+    .browse-search button { min-height: 44px; }
+    .browse-filter { padding-left: 2rem; border-left: 0; border-top: 1px solid #d9d6c8; }
+}
