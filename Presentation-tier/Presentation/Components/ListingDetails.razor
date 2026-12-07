@@ -41,7 +41,7 @@
                         <th class="text-end">Utilities</th>
                         <th class="text-end">Monthly total</th>
                         <th class="text-end">Deposit</th>
-                        <th>Rental periods</th>
+                        <th style="min-width: 13rem">@(RentedApartments == null ? "Rental periods" : "Rental periods and tenants")</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -70,6 +70,32 @@
                                 @foreach (var period in unit.Periods)
                                 {
                                     <div>@Date(period.StartDate) – @Date(period.EndDate)</div>
+                                    @if (RentedApartments != null)
+                                    {
+                                        var rented = RentedApartments.Where(a => a.PeriodId == period.Id).ToList();
+                                        var free = unit.ApartmentNumbers.Except(rented.Select(a => a.ApartmentNumber)).ToList();
+                                        <div class="mb-2">
+                                            @foreach (var apartment in rented)
+                                            {
+                                                <div>
+                                                    <span class="badge text-bg-secondary">Rented</span>
+                                                    @(apartment.ApartmentNumber == "" ? "" : $"No. {apartment.ApartmentNumber}:")
+                                                    @apartment.TenantName
+                                                </div>
+                                            }
+                                            @if (HasEnded(period))
+                                            {
+                                                <span class="badge text-bg-light">Ended</span>
+                                            }
+                                            else if (free.Count > 0 || rented.Count == 0)
+                                            {
+                                                <div>
+                                                    <span class="badge text-bg-success">Available</span>
+                                                    @(free.Count == 0 ? "" : $"No. {string.Join(", ", free)}")
+                                                </div>
+                                            }
+                                        </div>
+                                    }
                                 }
                             </td>
                         </tr>
@@ -87,8 +113,15 @@
     [Parameter, EditorRequired] public Listing Listing { get; set; } = default!;
     // shows the "Edit listing" button (the landlord's My listings page)
     [Parameter] public EventCallback OnEdit { get; set; }
+    // shows for each rental period which apartments are rented, and by whom (the landlord's My listings page)
+    [Parameter] public List<RentedApartment>? RentedApartments { get; set; }
 
     private int ApartmentCount => Listing.Units.Sum(u => u.Quantity);
+
+    // a period can't be rented from its end date on, the same rule as when a tenant rents
+    private static bool HasEnded(ListingPeriod period) =>
+        DateOnly.TryParse(period.EndDate, CultureInfo.InvariantCulture, out var end)
+        && end <= DateOnly.FromDateTime(DateTime.Today);
 
     private static string Dkk(decimal amount) => amount.ToString("N2", Danish) + " kr.";
 

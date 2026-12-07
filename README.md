@@ -64,6 +64,7 @@ Each tier needs the one below it, so start them bottom-up.
 | `GET` | `/api/my-listings` | - | `200` + the landlord's published listings, newest first; `403` if the account is not a landlord |
 | `PUT` | `/api/my-listings/{listingId}` | create-listing JSON, with the `id` of each unit and period to keep | `200` + changed listing; `400` + every field to correct; `403` if not a landlord; `404` if the listing is deleted or another landlord's; `503` if the save could not be confirmed |
 | `DELETE` | `/api/my-listings/{listingId}` | - | `204`; `403` if not a landlord; `404` if the listing is deleted or another landlord's; `503` if the deletion could not be confirmed |
+| `GET` | `/api/my-listings/rented-apartments` | - | `200` + `[{ periodId, apartmentNumber, tenantName }]`: who rents what in the landlord's listings (leases that haven't ended); `403` if the account is not a landlord |
 | `GET` | `/api/my-leases` | - | `200` + the tenant's leases (with `monthlyTotal` = rent + fixed utilities) |
 | `GET` | `/api/my-leases/{leaseId}/payments` | - | `200` + `{ payments, nextPayment }`: paid months, and the next month to pay (`null` when all are paid). Each payment has `rent`, `utilities`, `deposit`, `total` and `status` `PAID`, `OVERDUE`, `DUE` or `NOT_DUE_YET`; `404` if the lease is not the tenant's |
 | `POST` | `/api/my-leases/{leaseId}/payments` | `{ "confirmed": true }` | `201` + the paid month; `400` if not confirmed; `404` if the lease is not the tenant's; `409` + message if all months are paid, the month is already paid, or it is more than one month before its due date |
@@ -109,10 +110,11 @@ Defined in `UniHome.proto`, service `ListingService`:
 
 A `Listing` holds `repeated Unit units`, and each `Unit` holds `quantity`, `repeated string apartment_numbers` and `repeated RentalPeriod periods`, matching the `unihome_eer.listing`, `unit` and `rental_period` tables (`unit.apartment_numbers` stores the numbers as `'1, 2, 3'`). IDs are integers, amounts are whole øre (`int64`, 3500.00 DKK = 350000), dates are `"YYYY-MM-DD"` strings. The data tier saves a listing with all its units and periods in one save call.
 
-Service `LeaseService` (tenant payments, simulated):
+Service `LeaseService` (tenants and their payments, simulated):
 
 | RPC | Request | Response |
 | --- | --- | --- |
+| `GetRentedApartments` | `GetRentedApartmentsRequest { landlord_id }` | `GetRentedApartmentsResponse { repeated RentedApartment apartments }` (leases that haven't ended), or `PERMISSION_DENIED` if not a landlord |
 | `GetLeasePayments` | `LeasePaymentsRequest { tenant_id, lease_id }` | `LeasePayments { repeated Invoice invoices, Invoice next_payment, next_payment_payable }`; `next_payment` is unset when every month is paid; `NOT_FOUND` if the lease is not the tenant's |
 | `PayNextMonth` | `LeasePaymentsRequest { tenant_id, lease_id }` | the paid `Invoice`; `NOT_FOUND` as above; `FAILED_PRECONDITION` if all months are paid, the month is already paid, or it is more than one month before its due date |
 

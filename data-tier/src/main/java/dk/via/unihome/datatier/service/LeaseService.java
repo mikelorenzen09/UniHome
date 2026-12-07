@@ -8,6 +8,7 @@ import dk.via.unihome.datatier.model.LeaseRecord;
 import dk.via.unihome.datatier.model.ListingEntity;
 import dk.via.unihome.datatier.model.RentOptionRecord;
 import dk.via.unihome.datatier.model.RentalPeriodEntity;
+import dk.via.unihome.datatier.model.RentedApartmentRecord;
 import dk.via.unihome.datatier.model.UnitEntity;
 import dk.via.unihome.datatier.repository.AccountRepository;
 import dk.via.unihome.datatier.repository.InvoiceRepository;
@@ -22,6 +23,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 
 @Service
@@ -163,6 +165,34 @@ public class LeaseService {
         .orElseThrow(() -> new ListingNotFoundException(listingId));
     return leaseRepository.findByListingId(listingId).stream()
         .map(LeaseService::toRecord)
+        .toList();
+  }
+
+  // Who rents what in all the landlord's listings. Leases that have ended are left out.
+  public List<RentedApartmentRecord> getRentedApartments(int landlordId) {
+    accountRepository.findById(landlordId)
+        .filter(account -> "LANDLORD".equals(account.getRole()))
+        .orElseThrow(() -> new NotALandlordException(landlordId));
+
+    var periodIds = new ArrayList<Integer>();
+    for (var listing : listingRepository.findByLandlordIdAndStatusNotOrderByIdDesc(landlordId, WITHDRAWN)) {
+      for (var unit : listing.getUnits()) {
+        for (var period : unit.getPeriods()) periodIds.add(period.getId());
+      }
+    }
+    var today = LocalDate.now(DENMARK);
+    var leases = leaseRepository.findByPeriodIdIn(periodIds).stream()
+        .filter(lease -> lease.getEndDate().isAfter(today))
+        .toList();
+
+    // all the tenants in one query, not one query per lease
+    var names = new HashMap<Integer, String>();
+    for (var tenant : accountRepository.findAllById(leases.stream().map(LeaseEntity::getTenantId).toList())) {
+      names.put(tenant.getId(), tenant.getFirstName() + " " + tenant.getLastName());
+    }
+    return leases.stream()
+        .map(lease -> new RentedApartmentRecord(lease.getPeriodId(), lease.getApartmentNumber(),
+            names.get(lease.getTenantId())))
         .toList();
   }
 

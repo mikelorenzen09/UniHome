@@ -2,6 +2,7 @@ package dk.via.unihome.datatier.service;
 
 import dk.via.unihome.datatier.model.ListingRecord;
 import dk.via.unihome.datatier.model.RentalPeriodRecord;
+import dk.via.unihome.datatier.model.RentedApartmentRecord;
 import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.datatier.repository.AccountRepository;
 import dk.via.unihome.datatier.repository.InvoiceRepository;
@@ -167,6 +168,26 @@ class LeaseServiceTest {
 
     assertEquals("AVAILABLE", status());
     assertTrue(isInBrowseHomes());
+  }
+
+  @Test
+  void landlordSeesWhoRentsAnApartmentUntilTheLeaseEnds() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+    var leaseId = leaseService.rent(tenantId, listing.id(), periodId, "2").id();
+
+    assertEquals(List.of(new RentedApartmentRecord(periodId, "2", "Example Tenant")), rentedIn(periodId));
+    assertThrows(NotALandlordException.class, () -> leaseService.getRentedApartments(tenantId));
+
+    var lease = leaseRepository.findById(leaseId).orElseThrow();
+    lease.setStartDate(LocalDate.now().minusYears(1));
+    lease.setEndDate(LocalDate.now().minusMonths(1));
+    lease.setOriginalEndDate(lease.getEndDate());
+    leaseRepository.saveAndFlush(lease);
+    assertTrue(rentedIn(periodId).isEmpty());
+  }
+
+  private List<RentedApartmentRecord> rentedIn(int periodId) {
+    return leaseService.getRentedApartments(landlordId).stream().filter(a -> a.periodId() == periodId).toList();
   }
 
   private String status() {

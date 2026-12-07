@@ -6,6 +6,7 @@
 @using Presentation.Models
 @using Presentation.Services
 @inject ListingService ListingService
+@inject LeaseService LeaseService
 
 <PageTitle>My listings</PageTitle>
 
@@ -46,13 +47,17 @@ else
         @apartmentCount @(apartmentCount == 1 ? "apartment" : "apartments") in total.
         Prices include fixed monthly utilities.
     </p>
+    @if (rentedApartments == null)
+    {
+        <div class="alert alert-warning" role="alert">Cannot load who rents your apartments right now.</div>
+    }
     @foreach (var listing in listings)
     {
         <div @key="listing.Id" class="d-flex flex-column flex-md-row gap-3">
             <img src="@listing.MainImage" alt="@listing.Title" class="rounded align-self-start"
                  style="width: 240px; aspect-ratio: 3/2; object-fit: cover"/>
             <div class="flex-grow-1">
-                <ListingDetails Listing="listing" OnEdit="() => StartEditing(listing)"/>
+                <ListingDetails Listing="listing" RentedApartments="rentedApartments" OnEdit="() => StartEditing(listing)"/>
             </div>
         </div>
     }
@@ -67,6 +72,8 @@ else
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private List<Listing>? listings;
+    // null when they could not be loaded; the listings are still shown then
+    private List<RentedApartment>? rentedApartments;
     private string? errorMessage;
     private string? landlordName;
     private string? landlordEmail;
@@ -81,6 +88,15 @@ else
             var user = (await AuthenticationState).User;
             landlordName = user.Identity?.Name;
             landlordEmail = user.FindFirstValue(ClaimTypes.Email);
+        }
+
+        try
+        {
+            rentedApartments = await LeaseService.GetRentedApartmentsAsync();
+        }
+        catch (HttpRequestException)
+        {
+            // the page shows a warning
         }
 
         try
