@@ -69,7 +69,9 @@ Each tier needs the one below it, so start them bottom-up.
 | `POST` | `/api/my-leases/{leaseId}/payments` | `{ "confirmed": true }` | `201` + the paid month; `400` if not confirmed; `404` if the lease is not the tenant's; `409` + message if all months are paid, the month is already paid, or it is more than one month before its due date |
 
 Creating a listing, adding images, and the saved-listings and my-listings endpoints identify the caller by the `X-User-Id` header, which Blazor sets from the login cookie (same as the chat API). A request without it gets `400`.
-Editing a listing (`PUT /api/my-listings/{listingId}`) cannot change its `type`. A unit or period with an `id` is changed, one without an `id` is added, and any left out is withdrawn. Existing periods may have started already; new ones must start today or later. Deleting a listing withdraws it (`status = 'WITHDRAWN'`): it disappears from every page, but its rows stay because leases, chats and saves refer to them.
+Editing a listing (`PUT /api/my-listings/{listingId}`) cannot change its `type`. A unit or period with an `id` is changed, one without an `id` is added, and any left out is deleted. Existing periods may have started already; new ones must start today or later. A listing that is rented cannot be edited or deleted. Deleting a listing removes it from the database, with its ended leases, their chats and invoices, and its saves.
+
+A listing's `status` is `AVAILABLE` until nothing in it is free to rent, then `RENTED`. A rented listing disappears from Browse homes, but its landlord and tenants can still open it. Editing it after its leases have ended makes it `AVAILABLE` again. (`WITHDRAWN` is only used by listings that were deleted before deletes were real.)
 
 FR06 create-listing JSON (camelCase, amounts in DKK, dates `YYYY-MM-DD`, end date exclusive). There is no landlord id in the JSON: the landlord is the signed-in user from the `X-User-Id` header:
 

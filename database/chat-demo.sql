@@ -34,7 +34,7 @@ BEGIN
     INSERT INTO unihome_eer.listing(landlord_id, title, description, english_description,
                                     street, postal_code, city, listing_type, status)
     VALUES (v_landlord, 'Chat demo flat', 'Demo listing for chat testing', 'Demo listing for chat testing',
-            'Demovej 1', '8700', 'Horsens', 'APARTMENT', 'PUBLISHED')
+            'Demovej 1', '8700', 'Horsens', 'APARTMENT', 'RENTED')
     RETURNING listing_id INTO v_listing;
 
     INSERT INTO unihome_eer.unit(listing_id, name, size, furnished, monthly_rent,

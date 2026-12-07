@@ -16,9 +16,10 @@ public interface ListingRepository extends JpaRepository<ListingEntity, Integer>
 
   List<ListingEntity> findByStatusOrderByIdDesc(String status);
 
-  Optional<ListingEntity> findByIdAndStatus(Integer id, String status);
+  // Any listing except those with this status
+  Optional<ListingEntity> findByIdAndStatusNot(Integer id, String status);
 
-  // Publishing an announcement and deleting its listing both take this lock.
+  // Publishing an announcement, renting and deleting the listing all take this lock.
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select l from ListingEntity l where l.id = :listingId and l.landlordId = :landlordId")
   Optional<ListingEntity> findOwnedListingForUpdate(int landlordId, int listingId);
@@ -33,6 +34,7 @@ public interface ListingRepository extends JpaRepository<ListingEntity, Integer>
   // Each city with listings of this status. Derived query names can't select one column, so this is JPQL.
   @Query("SELECT DISTINCT l.city FROM ListingEntity l WHERE l.status = :status")
   List<String> findCitiesByStatus(@Param("status") String status);
-  // What a landlord has posted with this status, newest first
-  List<ListingEntity> findByLandlordIdAndStatusOrderByIdDesc(Integer landlordId, String status);
+
+  // What a landlord has posted, except listings with this status, newest first
+  List<ListingEntity> findByLandlordIdAndStatusNotOrderByIdDesc(Integer landlordId, String status);
 }

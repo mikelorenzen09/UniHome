@@ -27,6 +27,10 @@ import java.util.List;
 @Service
 public class LeaseService {
 
+  // status of a listing
+  private static final String RENTED = "RENTED";
+  private static final String WITHDRAWN = "WITHDRAWN";
+  // status of a unit and of a rental period
   private static final String PUBLISHED = "PUBLISHED";
   private static final String OFFERED = "OFFERED";
   private static final ZoneId DENMARK = ZoneId.of("Europe/Copenhagen");
@@ -46,7 +50,7 @@ public class LeaseService {
 
   @Transactional(readOnly = true)
   public List<RentOptionRecord> getRentOptions(int listingId) {
-    var listing = findPublishedListing(listingId);
+    var listing = findListing(listingId);
     var today = LocalDate.now(DENMARK);
     var options = new ArrayList<RentOptionRecord>();
     for (var unit : listing.getUnits()) {
@@ -65,7 +69,9 @@ public class LeaseService {
     accountRepository.findById(tenantId)
         .filter(account -> "TENANT".equals(account.getRole()))
         .orElseThrow(() -> new NotATenantException(tenantId));
-    var listing = findPublishedListing(listingId);
+    var listing = findListing(listingId);
+    // one tenant at a time per listing, so whoever rents the last apartment sees that nothing is left
+    listingRepository.findOwnedListingForUpdate(listing.getLandlordId(), listingId);
 
     UnitEntity unit = null;
     RentalPeriodEntity period = null;
@@ -99,6 +105,12 @@ public class LeaseService {
     lease.setAcceptedAt(OffsetDateTime.now());
     // the unique index stops two leases on the same apartment
     leaseRepository.saveAndFlush(lease);
+
+    // nothing left to rent: the listing disappears from Browse homes
+    if (getRentOptions(listingId).isEmpty()) {
+      listing.setStatus(RENTED);
+      listingRepository.save(listing);
+    }
 
     var firstMonthEnd = period.getStartDate().plusMonths(1);
     var invoice = new InvoiceEntity();
@@ -168,8 +180,8 @@ public class LeaseService {
         .toList();
   }
 
-  private ListingEntity findPublishedListing(int listingId) {
-    return listingRepository.findByIdAndStatus(listingId, PUBLISHED)
+  private ListingEntity findListing(int listingId) {
+    return listingRepository.findByIdAndStatusNot(listingId, WITHDRAWN)
         .orElseThrow(() -> new ListingNotFoundException(listingId));
   }
 

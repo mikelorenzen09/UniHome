@@ -29,7 +29,7 @@ public class ListingEntity {
   private String postalCode;
   private String city;
   private String listingType; // APARTMENT or BUILDING
-  private String status; // PUBLISHED or WITHDRAWN
+  private String status; // AVAILABLE, RENTED (nothing in it is free) or WITHDRAWN (old deleted listings)
 
   // Saving a listing also saves its units (and their periods).
   // EAGER loads the units together with the listing, so they can be read after the repository call.

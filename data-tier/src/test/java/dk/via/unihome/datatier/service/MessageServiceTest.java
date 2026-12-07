@@ -33,7 +33,7 @@ class MessageServiceTest {
     stranger = account("TENANT");
     int listing = jdbc.queryForObject("""
         INSERT INTO unihome_eer.listing(landlord_id,title,description,street,postal_code,city,listing_type,status)
-        VALUES (?, 'Test listing','d','s','8700','Horsens','APARTMENT','PUBLISHED') RETURNING listing_id""",
+        VALUES (?, 'Test listing','d','s','8700','Horsens','APARTMENT','AVAILABLE') RETURNING listing_id""",
         Integer.class, landlord);
     int unit = jdbc.queryForObject("""
         INSERT INTO unihome_eer.unit(listing_id,name,size,furnished,monthly_rent,fixed_utilities,deposit,status)

@@ -45,7 +45,7 @@ class ListingServiceTenantTest {
     var listing = new ListingEntity();
     listing.setId(5);
     listing.setLandlordId(2);
-    when(listings.findByIdAndStatus(5, "PUBLISHED")).thenReturn(Optional.of(listing));
+    when(listings.findByIdAndStatusNot(5, "WITHDRAWN")).thenReturn(Optional.of(listing));
 
     assertTrue(service.saveListing(1, 5));
 

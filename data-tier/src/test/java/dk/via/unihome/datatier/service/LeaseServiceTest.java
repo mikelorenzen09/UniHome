@@ -129,6 +129,55 @@ class LeaseServiceTest {
   }
 
   @Test
+  void listingIsRentedWhenItsLastApartmentIsRented() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+
+    leaseService.rent(tenantId, listing.id(), periodId, "1");
+    assertEquals("AVAILABLE", status());
+    assertTrue(isInBrowseHomes());
+
+    leaseService.rent(tenantId, listing.id(), periodId, "2");
+    assertEquals("RENTED", status());
+    assertFalse(isInBrowseHomes());
+    // the landlord and the tenant can still open it
+    assertNotNull(listingService.getListingById(listing.id()));
+    assertTrue(listingService.getLandlordListings(landlordId).stream().anyMatch(l -> l.id() == listing.id()));
+    assertThrows(RentException.class, () -> leaseService.rent(tenantId, listing.id(), periodId, "1"));
+  }
+
+  @Test
+  void editingAfterTheLeasesEndMakesTheListingAvailableAgain() {
+    var unit = listing.units().get(0);
+    var period = unit.periods().get(0);
+    leaseService.rent(tenantId, listing.id(), period.id(), "1");
+    leaseService.rent(tenantId, listing.id(), period.id(), "2");
+    var leases = leaseRepository.findByListingId(listing.id());
+    leases.forEach(lease -> {
+      lease.setStartDate(LocalDate.now().minusYears(1));
+      lease.setEndDate(LocalDate.now().minusMonths(1));
+      lease.setOriginalEndDate(lease.getEndDate());
+    });
+    leaseRepository.saveAllAndFlush(leases);
+
+    // the old period is left out and a new one is added
+    var newPeriod = new UnitRecord(unit.id(), unit.name(), 30, true, 1, 500000, 50000, 1000000, 2, List.of("1", "2"),
+        List.of(new RentalPeriodRecord(0, period.startDate(), period.endDate())));
+    listingService.updateListing(landlordId, new ListingRecord(listing.id(), 0, "BUILDING", listing.title(),
+        "Edited", "Testvej 9", "8700", "Horsens", List.of(newPeriod), List.of()));
+
+    assertEquals("AVAILABLE", status());
+    assertTrue(isInBrowseHomes());
+  }
+
+  private String status() {
+    return listingRepository.findById(listing.id()).orElseThrow().getStatus();
+  }
+
+  private boolean isInBrowseHomes() {
+    return listingService.getListingsPage(1, 100, "").listings().stream().anyMatch(l -> l.id() == listing.id());
+  }
+
+  @Test
   void landlordCannotRent() {
     var periodId = listing.units().get(0).periods().get(0).id();
 
