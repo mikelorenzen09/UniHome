@@ -95,7 +95,7 @@ class ListingServiceEditTest {
         unitRecord(10, "Bigger 2-room", periodRecord(100, "2027-02-01", "2027-08-01")),
         unitRecord(0, "Penthouse", periodRecord(0, "2027-03-01", "2027-09-01")));
 
-    var result = service.updateListing(LANDLORD, draft);
+    var result = service.updateListing(LANDLORD, draft).listing();
 
     assertEquals("New title", building.getTitle());
     assertEquals("Bigger 2-room", twoRoom.getName());
@@ -236,8 +236,9 @@ class ListingServiceEditTest {
         unitRecord(10, "2-room", periodRecord(100, "2027-01-01", "2027-07-01")),
         unitRecord(11, "Studio", periodRecord(101, "2027-01-01", "2027-07-01")));
 
-    service.updateListing(LANDLORD, draft);
+    var result = service.updateListing(LANDLORD, draft);
 
+    assertEquals(List.of(7, 8), result.notifiedTenantIds());
     var sent = ArgumentCaptor.forClass(NotificationEntity.class);
     verify(notifications, times(2)).save(sent.capture());
     var all = sent.getAllValues();
@@ -255,8 +256,9 @@ class ListingServiceEditTest {
         unitRecord(10, "2-room", periodRecord(100, "2027-01-01", "2027-07-01")),
         unitRecord(11, "Studio", periodRecord(101, "2027-01-01", "2027-07-01")));
 
-    service.updateListing(LANDLORD, draft);
+    var result = service.updateListing(LANDLORD, draft);
 
+    assertEquals(List.of(), result.notifiedTenantIds());
     verify(notifications, never()).save(any());
   }
 

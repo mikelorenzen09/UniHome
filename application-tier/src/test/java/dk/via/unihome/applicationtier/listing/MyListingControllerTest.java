@@ -2,9 +2,12 @@ package dk.via.unihome.applicationtier.listing;
 
 import dk.via.unihome.applicationtier.chat.user.HeaderCurrentUserProvider;
 import dk.via.unihome.applicationtier.client.ListingClient;
+import dk.via.unihome.applicationtier.notification.NotificationEventPublisher;
+import dk.via.unihome.applicationtier.notification.NotificationEventPublisher.NotificationsCreatedEvent;
 import dk.via.unihome.generated.Listing;
 import dk.via.unihome.generated.ListingType;
 import dk.via.unihome.generated.Unit;
+import dk.via.unihome.generated.UpdateListingResponse;
 import io.grpc.Status;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +41,9 @@ class MyListingControllerTest {
 
   @MockitoBean
   private ListingClient listingClient;
+
+  @MockitoBean
+  private NotificationEventPublisher notificationEvents;
 
   @Test
   void returnsTheCallersListingsWithApartmentDetails() throws Exception {
@@ -85,12 +91,15 @@ class MyListingControllerTest {
 
   @Test
   void landlordEditsOwnListingKeepingIds() throws Exception {
-    when(listingClient.updateListing(eq(7), any())).thenAnswer(call -> call.getArgument(1));
+    when(listingClient.updateListing(eq(7), any())).thenAnswer(call ->
+        UpdateListingResponse.newBuilder().setListing(call.<Listing>getArgument(1)).build());
 
     mvc.perform(put("/api/my-listings/5").header("X-User-Id", 7)
             .contentType(MediaType.APPLICATION_JSON).content(EDIT_JSON))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.title").value("Renovated flat"));
+
+    verify(notificationEvents, never()).notificationsCreated(any());
 
     var sent = ArgumentCaptor.forClass(Listing.class);
     verify(listingClient).updateListing(eq(7), sent.capture());
@@ -98,6 +107,18 @@ class MyListingControllerTest {
     assertEquals(10, sent.getValue().getUnits(0).getId());
     assertEquals(100, sent.getValue().getUnits(0).getPeriods(0).getId());
     assertEquals(650000, sent.getValue().getUnits(0).getMonthlyRentOre());
+  }
+
+  @Test
+  void editThatFreesUpARentedListingPublishesTheNotifications() throws Exception {
+    when(listingClient.updateListing(eq(7), any())).thenAnswer(call -> UpdateListingResponse.newBuilder()
+        .setListing(call.<Listing>getArgument(1)).addAllNotifiedTenantIds(List.of(2, 4)).build());
+
+    mvc.perform(put("/api/my-listings/5").header("X-User-Id", 7)
+            .contentType(MediaType.APPLICATION_JSON).content(EDIT_JSON))
+        .andExpect(status().isOk());
+
+    verify(notificationEvents).notificationsCreated(new NotificationsCreatedEvent(5, List.of(2, 4)));
   }
 
   @Test

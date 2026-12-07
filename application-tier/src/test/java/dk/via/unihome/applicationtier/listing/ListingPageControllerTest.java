@@ -2,6 +2,7 @@ package dk.via.unihome.applicationtier.listing;
 
 import dk.via.unihome.applicationtier.chat.user.HeaderCurrentUserProvider;
 import dk.via.unihome.applicationtier.client.ListingClient;
+import dk.via.unihome.applicationtier.notification.NotificationEventPublisher;
 import dk.via.unihome.generated.GetListingsPageResponse;
 import dk.via.unihome.generated.Listing;
 import dk.via.unihome.generated.ListingType;
@@ -29,6 +30,9 @@ class ListingPageControllerTest {
 
   @MockitoBean
   private ListingClient listingClient;
+
+  @MockitoBean
+  private NotificationEventPublisher notificationEvents;
 
   @Test
   void returnsTheRequestedPageWithTotals() throws Exception {

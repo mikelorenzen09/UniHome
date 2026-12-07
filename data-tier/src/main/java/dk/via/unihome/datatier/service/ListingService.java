@@ -6,6 +6,7 @@ import dk.via.unihome.datatier.model.ListingPageRecord;
 import dk.via.unihome.datatier.model.ListingImageEntity;
 import dk.via.unihome.datatier.model.ListingImageRecord;
 import dk.via.unihome.datatier.model.ListingRecord;
+import dk.via.unihome.datatier.model.ListingUpdateRecord;
 import dk.via.unihome.datatier.model.NotificationEntity;
 import dk.via.unihome.datatier.model.RentalPeriodEntity;
 import dk.via.unihome.datatier.model.RentalPeriodRecord;
@@ -260,7 +261,7 @@ public class ListingService {
   // Changes the landlord's listing. Units and periods are matched by id: an id of 0 is new,
   // and any unit or period left out of the draft is deleted. A listing that is rented cannot be changed.
   @Transactional
-  public ListingRecord updateListing(int landlordId, ListingRecord draft) {
+  public ListingUpdateRecord updateListing(int landlordId, ListingRecord draft) {
     requireLandlord(landlordId);
     var listing = findOwnListing(landlordId, draft.id());
     var today = LocalDate.now();
@@ -321,8 +322,8 @@ public class ListingService {
     unitRepository.deleteAll(removedUnits);
 
     var saved = listingRepository.saveAndFlush(listing);
-    if (wasRented) notifySavers(saved);
-    return toRecord(saved);
+    var notified = wasRented ? notifySavers(saved) : List.<Integer>of();
+    return new ListingUpdateRecord(toRecord(saved), notified);
   }
 
   // deletes the listing from the database
@@ -381,9 +382,10 @@ public class ListingService {
         .orElseThrow(() -> new ListingNotFoundException(listingId));
   }
 
-  private void notifySavers(ListingEntity listing) {
+  // returns the ids of the tenants who were notified
+  private List<Integer> notifySavers(ListingEntity listing) {
     var savers = savedListingRepository.findByListingIdAndUnitIdIsNull(listing.getId());
-    if (savers.isEmpty()) return;
+    if (savers.isEmpty()) return List.of();
 
     var unitId = listing.getUnits().stream()
         .filter(unit -> PUBLISHED.equals(unit.getStatus()))
@@ -399,6 +401,7 @@ public class ListingService {
     for (var saver : savers) {
       notificationRepository.save(new NotificationEntity(saver.getTenantId(), unitId, content, now));
     }
+    return savers.stream().map(SavedListingEntity::getTenantId).toList();
   }
 
   // returns the periods left out of the drafts, which the caller deletes

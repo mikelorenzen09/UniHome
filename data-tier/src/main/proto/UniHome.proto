@@ -16,7 +16,7 @@ service ListingService {
   rpc AddListingImage(AddListingImageRequest) returns (ListingImage);
   rpc GetListingImage(GetListingImageRequest) returns (ListingImage);
   rpc DeleteListingImage(DeleteListingImageRequest) returns (DeleteListingImageResponse);
-  rpc UpdateListing(UpdateListingRequest) returns (Listing);
+  rpc UpdateListing(UpdateListingRequest) returns (UpdateListingResponse);
   rpc DeleteListing(DeleteListingRequest) returns (DeleteListingResponse);
 }
 
@@ -127,6 +127,11 @@ message ListingImage {
 message UpdateListingRequest {
   int32 landlord_id = 1;     // the signed-in landlord, must own the listing
   Listing listing = 2;       // listing.id = the listing to change
+}
+
+message UpdateListingResponse {
+  Listing listing = 1;                      // the changed listing
+  repeated int32 notified_tenant_ids = 2;   // tenants told it is available again (FR17), empty if it wasn't rented
 }
 
 // Deletes a listing from the database, with its units, periods, photos and old leases. A rented listing cannot be deleted.

@@ -68,6 +68,9 @@ Each tier needs the one below it, so start them bottom-up.
 | `GET` | `/api/my-leases` | - | `200` + the tenant's leases (with `monthlyTotal` = rent + fixed utilities) |
 | `GET` | `/api/my-leases/{leaseId}/payments` | - | `200` + `{ payments, nextPayment }`: paid months, and the next month to pay (`null` when all are paid). Each payment has `rent`, `utilities`, `deposit`, `total` and `status` `PAID`, `OVERDUE`, `DUE` or `NOT_DUE_YET`; `404` if the lease is not the tenant's |
 | `POST` | `/api/my-leases/{leaseId}/payments` | `{ "confirmed": true }` | `201` + the paid month; `400` if not confirmed; `404` if the lease is not the tenant's; `409` + message if all months are paid, the month is already paid, or it is more than one month before its due date |
+| `GET` | `/api/notifications` | - | `200` + the user's system notifications, newest first: `[{ id, listingId, content, createdAt, read }]` |
+| `GET` | `/api/notifications/unread-count` | - | `200` + `{ count }` |
+| `PUT` | `/api/notifications/read` | - | `204`; marks all of the user's notifications as read |
 
 Creating a listing, adding images, and the saved-listings and my-listings endpoints identify the caller by the `X-User-Id` header, which Blazor sets from the login cookie (same as the chat API). A request without it gets `400`.
 Editing a listing (`PUT /api/my-listings/{listingId}`) cannot change its `type`. A unit or period with an `id` is changed, one without an `id` is added, and any left out is deleted. Existing periods may have started already; new ones must start today or later. A listing that is rented cannot be edited or deleted. Deleting a listing removes it from the database, with its ended leases, their chats and invoices, and its saves.
@@ -102,7 +105,7 @@ Defined in `UniHome.proto`, service `ListingService`:
 | `UnsaveListing` | `SavedListingRequest { tenant_id, listing_id }` | `SavedListingResponse {}` |
 | `GetSavedListings` | `GetSavedListingsRequest { tenant_id }` | `GetListingsResponse`, or `PERMISSION_DENIED` if not a tenant |
 | `GetLandlordListings` | `GetLandlordListingsRequest { landlord_id }` | `GetListingsResponse` (published only), or `PERMISSION_DENIED` if not a landlord |
-| `UpdateListing` | `UpdateListingRequest { landlord_id, Listing listing }` (`listing.id` = listing to change) | changed `Listing`; `PERMISSION_DENIED` if not a landlord; `NOT_FOUND` if withdrawn or another landlord's; `INVALID_ARGUMENT` if the type changes or a unit/period id isn't part of the listing |
+| `UpdateListing` | `UpdateListingRequest { landlord_id, Listing listing }` (`listing.id` = listing to change) | `UpdateListingResponse { Listing listing, repeated int32 notified_tenant_ids }` (the tenants told that a rented listing is available again); `PERMISSION_DENIED` if not a landlord; `NOT_FOUND` if withdrawn or another landlord's; `INVALID_ARGUMENT` if the type changes or a unit/period id isn't part of the listing |
 | `DeleteListing` | `DeleteListingRequest { landlord_id, listing_id }` | `DeleteListingResponse {}` (listing withdrawn); `PERMISSION_DENIED` or `NOT_FOUND` as above |
 | `GetLandlordListings` | `GetLandlordListingsRequest { landlord_id }` | `GetListingsResponse` (newest first), or `PERMISSION_DENIED` if not a landlord |
 | `GetListingsPage` | `GetListingsPageRequest { page, page_size, city, max_price_ore, move_in_date }` | `GetListingsPageResponse { repeated Listing listings, page, page_size, total_count, total_pages }`, or `INVALID_ARGUMENT` if page < 1, page size is not 1-100 or city is longer than 100 characters. `city` "" means all cities, `max_price_ore` 0 any price and `move_in_date` "" any date |
@@ -117,6 +120,16 @@ Service `LeaseService` (tenants and their payments, simulated):
 | `GetRentedApartments` | `GetRentedApartmentsRequest { landlord_id }` | `GetRentedApartmentsResponse { repeated RentedApartment apartments }` (leases that haven't ended), or `PERMISSION_DENIED` if not a landlord |
 | `GetLeasePayments` | `LeasePaymentsRequest { tenant_id, lease_id }` | `LeasePayments { repeated Invoice invoices, Invoice next_payment, next_payment_payable }`; `next_payment` is unset when every month is paid; `NOT_FOUND` if the lease is not the tenant's |
 | `PayNextMonth` | `LeasePaymentsRequest { tenant_id, lease_id }` | the paid `Invoice`; `NOT_FOUND` as above; `FAILED_PRECONDITION` if all months are paid, the month is already paid, or it is more than one month before its due date |
+
+Service `NotificationService` (`Notification.proto`, FR17):
+
+| RPC | Request | Response |
+| --- | --- | --- |
+| `GetNotifications` | `GetNotificationsRequest { tenant_id }` | `GetNotificationsResponse { repeated Notification notifications }`, newest first; each has `id, listing_id, content, created_at` (ISO-8601) and `read` |
+| `GetUnreadNotificationCount` | `GetNotificationsRequest { tenant_id }` | `UnreadNotificationCount { count }` |
+| `MarkNotificationsRead` | `GetNotificationsRequest { tenant_id }` | `MarkNotificationsReadResponse {}` |
+
+When a landlord edits a rented listing whose leases have ended, every tenant who saved it gets a notification. The application tier then publishes a `NotificationsCreated` event (`{ listingId, tenantIds }`, AMQP message type `NotificationsCreated`) on the chat exchange, and the chat widget shows it at once in its **System** row. Chat events have no message type.
 
 Only paid months are stored as `invoice` rows. The next month starts where the last paid month ends (capped at the lease end), is due on its first day, and costs the full monthly rent + fixed utilities.
 

@@ -28,6 +28,16 @@ public sealed class ChatNotifier(ILogger<ChatNotifier> log) : IChatEvents, IChat
         }
     }
 
+    public async Task DeliverAsync(NotificationsCreatedEvent notifications)
+    {
+        foreach (var tenantId in notifications.TenantIds.Distinct())
+        {
+            if (!listeners.TryGetValue(tenantId, out var forUser)) continue;
+            foreach (var listener in forUser.Values)
+                await SafeAsync(listener.OnNotificationAsync);
+        }
+    }
+
     public async Task ResyncAllAsync()
     {
         foreach (var listener in listeners.Values.SelectMany(forUser => forUser.Values))

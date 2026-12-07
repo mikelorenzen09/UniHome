@@ -11,4 +11,9 @@ public interface IChatApi
     Task<IReadOnlyList<ChatMessage>> GetMessagesAsync(int conversationId);
     Task<ChatMessage> SendAsync(int conversationId, string content);
     Task MarkReadAsync(int conversationId);
+
+    // System notifications, newest first
+    Task<IReadOnlyList<Notification>> GetNotificationsAsync();
+    Task<int> GetNotificationUnreadCountAsync();
+    Task MarkNotificationsReadAsync();
 }
