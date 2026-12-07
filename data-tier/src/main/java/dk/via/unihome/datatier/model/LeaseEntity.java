@@ -32,4 +32,6 @@ public class LeaseEntity {
   private BigDecimal deposit;
   private String contractText;
   private OffsetDateTime acceptedAt;
+  private OffsetDateTime depositRefundedAt;
+  private LocalDate cancellationNoticeDate;
 }

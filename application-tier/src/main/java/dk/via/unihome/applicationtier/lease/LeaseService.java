@@ -6,6 +6,7 @@ import dk.via.unihome.applicationtier.listing.NotALandlordException;
 import dk.via.unihome.applicationtier.listing.NotATenantException;
 import dk.via.unihome.generated.Invoice;
 import dk.via.unihome.generated.Lease;
+import dk.via.unihome.generated.LeaseCancellation;
 import io.grpc.StatusRuntimeException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -95,6 +96,31 @@ public class LeaseService {
         }
     }
 
+    public LeaseCancellationDto previewCancel(int tenantId, int leaseId) {
+        try {
+            return toDto(leaseClient.previewCancel(tenantId, leaseId));
+        } catch (StatusRuntimeException e) {
+            throw cancelError(e);
+        }
+    }
+
+    public LeaseCancellationDto cancel(int tenantId, int leaseId) {
+        try {
+            return toDto(leaseClient.cancel(tenantId, leaseId));
+        } catch (StatusRuntimeException e) {
+            throw cancelError(e);
+        }
+    }
+
+    private static RuntimeException cancelError(StatusRuntimeException e) {
+        return switch (e.getStatus().getCode()) {
+            case NOT_FOUND -> new LeaseNotFoundException();
+            case PERMISSION_DENIED -> new NotYourLeaseException();
+            case FAILED_PRECONDITION -> new CancelLeaseException(e.getStatus().getDescription());
+            default -> e;
+        };
+    }
+
     // payable: the month can be paid now (only known for the next payment)
     private static PaymentDto toDto(Invoice invoice, boolean payable) {
         var today = LocalDate.now(DENMARK);
@@ -114,7 +140,14 @@ public class LeaseService {
         return new LeaseDto(lease.getId(), lease.getPeriodId(), lease.getApartmentNumber(), lease.getStartDate(),
                 lease.getEndDate(), toDkk(lease.getMonthlyRentOre()), toDkk(lease.getFixedUtilitiesOre()),
                 toDkk(monthOre), toDkk(lease.getDepositOre()), toDkk(monthOre + lease.getDepositOre()),
-                lease.getContractText());
+                lease.getContractText(), lease.getListingId(), lease.getListingTitle(), lease.getAddress(),
+                lease.getUnitName(), lease.getOriginalEndDate(), lease.getCancelledOn());
+    }
+
+    private static LeaseCancellationDto toDto(LeaseCancellation cancellation) {
+        return new LeaseCancellationDto(cancellation.getLeaseId(), cancellation.getBeforeStart(),
+                cancellation.getEndDate(), toDkk(cancellation.getDepositOre()), toDkk(cancellation.getUnpaidOre()),
+                toDkk(cancellation.getRefundOre()));
     }
 
     // øre -> DKK: 350050 -> 3500.5 (sums are made in øre first, so no rounding errors add up)

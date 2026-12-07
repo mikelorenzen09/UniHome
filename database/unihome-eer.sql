@@ -104,8 +104,10 @@ ALTER TABLE unihome_eer.unit ADD COLUMN IF NOT EXISTS apartment_numbers varchar(
 
 -- renting
 ALTER TABLE unihome_eer.lease ADD COLUMN IF NOT EXISTS apartment_number varchar(20) NOT NULL DEFAULT '';
-CREATE UNIQUE INDEX IF NOT EXISTS lease_period_apartment_unique
-    ON unihome_eer.lease (period_id, apartment_number);
+-- an apartment can be rented again once its lease is cancelled, so only leases that are not cancelled must be unique
+DROP INDEX IF EXISTS unihome_eer.lease_period_apartment_unique;
+CREATE UNIQUE INDEX IF NOT EXISTS lease_period_apartment_active_unique
+    ON unihome_eer.lease (period_id, apartment_number) WHERE cancellation_notice_date IS NULL;
 
 -- SP-102: a listing is AVAILABLE, or RENTED when nothing in it is free. WITHDRAWN = deleted before deletes were real.
 -- Older databases still have PUBLISHED: rented with no apartment left becomes RENTED, the rest AVAILABLE.

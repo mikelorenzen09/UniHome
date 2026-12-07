@@ -316,4 +316,91 @@ class LeaseServiceTest {
     var reread = listingService.getListingById(listing.id());
     assertEquals(period.startDate(), reread.units().get(0).periods().get(0).startDate());
   }
+
+  @Test
+  void cancelledLeaseEndsAtTheEndOfTheMonthTwoMonthsLater() {
+    assertEquals(LocalDate.of(2027, 5, 31), LeaseService.cancelEndDate(LocalDate.of(2027, 3, 15)));
+    assertEquals(LocalDate.of(2027, 5, 31), LeaseService.cancelEndDate(LocalDate.of(2027, 3, 1)));
+    assertEquals(LocalDate.of(2027, 2, 28), LeaseService.cancelEndDate(LocalDate.of(2026, 12, 31)));
+  }
+
+  @Test
+  void leaseWithLessThanTwoMonthsLeftCannotBeCancelled() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+    var leaseId = leaseService.rent(tenantId, listing.id(), periodId, "1").id();
+    var today = LocalDate.now(ZoneId.of("Europe/Copenhagen"));
+    var lease = leaseRepository.findById(leaseId).orElseThrow();
+    lease.setStartDate(today.minusMonths(6));
+    lease.setEndDate(today.plusMonths(1));
+    lease.setOriginalEndDate(lease.getEndDate());
+    leaseRepository.saveAndFlush(lease);
+
+    assertThrows(CancelLeaseException.class, () -> leaseService.cancel(tenantId, leaseId));
+    assertNull(leaseRepository.findById(leaseId).orElseThrow().getCancellationNoticeDate());
+  }
+
+  @Test
+  void unpaidMonthIsTakenFromTheDepositAndTheApartmentCanBeRentedAgain() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+    var leaseId = leaseService.rent(tenantId, listing.id(), periodId, "1").id();
+    leaseService.rent(tenantId, listing.id(), periodId, "2");
+    assertEquals("RENTED", status());
+
+    // the lease started a month ago and the second month is 2 days overdue
+    var today = LocalDate.now(ZoneId.of("Europe/Copenhagen"));
+    var start = today.minusMonths(1).minusDays(2);
+    var lease = leaseRepository.findById(leaseId).orElseThrow();
+    lease.setStartDate(start);
+    leaseRepository.saveAndFlush(lease);
+    var first = invoiceRepository.findByLeaseIdOrderByPeriodStart(leaseId).get(0);
+    first.setPeriodStart(start);
+    first.setPeriodEnd(start.plusMonths(1));
+    invoiceRepository.saveAndFlush(first);
+
+    var preview = leaseService.previewCancel(tenantId, leaseId);
+    var cancelled = leaseService.cancel(tenantId, leaseId);
+
+    assertEquals(preview, cancelled);
+    assertFalse(cancelled.beforeStart());
+    assertEquals(LeaseService.cancelEndDate(today), cancelled.endDate());
+    assertEquals(1000000, cancelled.depositOre());
+    assertEquals(550000, cancelled.unpaidOre());
+    assertEquals(450000, cancelled.refundOre());
+    lease = leaseRepository.findById(leaseId).orElseThrow();
+    assertEquals(today, lease.getCancellationNoticeDate());
+    assertEquals(cancelled.endDate(), lease.getEndDate());
+    assertNotNull(lease.getDepositRefundedAt());
+    var invoices = invoiceRepository.findByLeaseIdOrderByPeriodStart(leaseId);
+    assertEquals(2, invoices.size());
+    assertNotNull(invoices.get(1).getPaidAt());
+    assertThrows(CancelLeaseException.class, () -> leaseService.cancel(tenantId, leaseId));
+
+    assertEquals("AVAILABLE", status());
+    assertEquals(List.of("1"), leaseService.getRentOptions(listing.id()).get(0).apartmentNumbers());
+    var next = leaseService.rent(tenantId, listing.id(), periodId, "1");
+    assertEquals(cancelled.endDate(), next.startDate());
+  }
+
+  @Test
+  void leaseThatHasNotStartedIsRemovedAndEverythingIsRefunded() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+    var leaseId = leaseService.rent(tenantId, listing.id(), periodId, "1").id();
+
+    var cancelled = leaseService.cancel(tenantId, leaseId);
+
+    assertTrue(cancelled.beforeStart());
+    assertEquals(1550000, cancelled.refundOre());
+    assertTrue(leaseRepository.findById(leaseId).isEmpty());
+    assertEquals(List.of("1", "2"), leaseService.getRentOptions(listing.id()).get(0).apartmentNumbers());
+  }
+
+  @Test
+  void onlyTheTenantCanCancelTheirLease() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+    var leaseId = leaseService.rent(tenantId, listing.id(), periodId, "1").id();
+
+    assertThrows(NotYourLeaseException.class, () -> leaseService.cancel(landlordId, leaseId));
+    assertThrows(LeaseNotFoundException.class, () -> leaseService.cancel(tenantId, -1));
+    assertTrue(leaseRepository.findById(leaseId).isPresent());
+  }
 }

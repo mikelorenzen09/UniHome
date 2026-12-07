@@ -240,6 +240,9 @@ service LeaseService {
   // Pays the next unpaid month. NOT_FOUND as above; FAILED_PRECONDITION if every month is paid,
   // the next month is not due yet, or it was paid meanwhile
   rpc PayNextMonth(LeasePaymentsRequest) returns (Invoice);
+  // nothing is saved
+  rpc PreviewCancelLease(CancelLeaseRequest) returns (LeaseCancellation);
+  rpc CancelLease(CancelLeaseRequest) returns (LeaseCancellation);
 }
 
 message RentOption {
@@ -259,6 +262,12 @@ message Lease {
   int64 fixed_utilities_ore = 8;
   int64 deposit_ore = 9;
   string contract_text = 10;
+  int32 listing_id = 11;
+  string listing_title = 12;
+  string address = 13;            // "street, postal code city"
+  string unit_name = 14;
+  string original_end_date = 15;  // "YYYY-MM-DD", the end date before a cancellation
+  string cancelled_on = 16;       // "YYYY-MM-DD", "" when not cancelled
 }
 
 message GetRentOptionsRequest { int32 listing_id = 1; }
@@ -295,4 +304,14 @@ message LeasePayments {
   repeated Invoice invoices = 1;     // paid months, oldest first
   Invoice next_payment = 2;          // not set when every month of the lease is paid
   bool next_payment_payable = 3;     // false while the next month is more than one month away
+}
+
+message CancelLeaseRequest { int32 tenant_id = 1; int32 lease_id = 2; }
+message LeaseCancellation {
+  int32 lease_id = 1;
+  bool before_start = 2;
+  string end_date = 3;     // "YYYY-MM-DD"
+  int64 deposit_ore = 4;
+  int64 unpaid_ore = 5;
+  int64 refund_ore = 6;
 }

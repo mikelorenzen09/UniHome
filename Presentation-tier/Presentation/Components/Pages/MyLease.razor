@@ -8,131 +8,257 @@
 
 <PageTitle>My lease</PageTitle>
 
-<h1>My lease</h1>
+<div class="lease-page">
+    <h1>My lease</h1>
 
-@if (loadingLeases)
-{
-    <p><em>Loading...</em></p>
-}
-else if (leasesError != null)
-{
-    <p>Your leases could not be loaded: @leasesError</p>
-    <button @onclick="LoadLeasesAsync">Retry</button>
-}
-else if (leases.Count == 0)
-{
-    <p>You do not have any rentals yet. <a href="listings">Find a place to rent</a>.</p>
-}
-else
-{
-    @if (leases.Count > 1)
+    @if (cancelMessage != null)
     {
-        <p>
-            <label for="lease">Lease</label>
-            <select id="lease" @onchange="LeaseChanged">
+        <div class="banner ok">@cancelMessage</div>
+    }
+
+    @if (loadingLeases)
+    {
+        <p class="muted"><em>Loading...</em></p>
+    }
+    else if (leasesError != null)
+    {
+        <div class="card">
+            <p>Your leases could not be loaded: @leasesError</p>
+            <button class="dark-button" @onclick="LoadLeasesAsync">Retry</button>
+        </div>
+    }
+    else if (leases.Count == 0)
+    {
+        <div class="card empty">
+            <h2>You don't rent anything yet</h2>
+            <p class="muted">When you rent a place, your contract and payments will show up here.</p>
+            <a class="dark-button" href="listings">Find a place to rent</a>
+        </div>
+    }
+    else
+    {
+        @if (leases.Count > 1)
+        {
+            <div class="lease-tabs">
                 @foreach (var l in leases)
                 {
-                    <option value="@l.Id" selected="@(l.Id == Lease.Id)">
-                        Lease @l.Id: @Date(l.StartDate) – @Date(l.EndDate)
-                    </option>
+                    <button class="lease-tab @(l.Id == selectedLeaseId ? "selected" : "")" @onclick="() => SelectLeaseAsync(l.Id)">
+                        <strong>@l.ListingTitle</strong>
+                        <small>@Apartment(l)</small>
+                        <small>@Date(l.StartDate) – @Date(l.EndDate)</small>
+                        <span class="badge @StateClass(l)">@StateText(l)</span>
+                    </button>
                 }
-            </select>
-        </p>
+            </div>
+        }
+
+        <div class="layout">
+            <div>
+                <div class="card">
+                    <div class="head">
+                        <div>
+                            <h2><a href="listings/@Lease.ListingId">@Lease.ListingTitle</a></h2>
+                            <p class="muted">@Lease.Address</p>
+                        </div>
+                        <span class="badge @StateClass(Lease)">@StateText(Lease)</span>
+                    </div>
+
+                    <div class="facts">
+                        <div><small>Apartment</small><strong>@Apartment(Lease)</strong></div>
+                        <div><small>Starts</small><strong>@Date(Lease.StartDate)</strong></div>
+                        <div>
+                            <small>Ends</small><strong>@Date(Lease.EndDate)</strong>
+                            @if (Lease.OriginalEndDate != Lease.EndDate)
+                            {
+                                <small class="muted">was @Date(Lease.OriginalEndDate)</small>
+                            }
+                        </div>
+                        <div><small>Lease number</small><strong>@Lease.Id</strong></div>
+                    </div>
+
+                    <div class="progress-bar-box">
+                        <div class="progress-fill" style="width: @Progress(Lease)%"></div>
+                    </div>
+                    <p class="muted remaining">@Remaining(Lease)</p>
+                </div>
+
+                <div class="card">
+                    <h2>Payments</h2>
+                    @if (loadingPayments)
+                    {
+                        <p class="muted"><em>Loading payments...</em></p>
+                    }
+                    else if (paymentsError != null)
+                    {
+                        <p>Payment status: unknown. The payments could not be loaded: @paymentsError</p>
+                        <button class="light-button" @onclick="LoadPaymentsAsync">Retry</button>
+                    }
+                    else if (payments != null)
+                    {
+                        @if (successMessage != null)
+                        {
+                            <div class="banner ok">@successMessage</div>
+                        }
+
+                        @if (payments.NextPayment == null)
+                        {
+                            <div class="next-payment">
+                                <p>All months of this lease are paid.</p>
+                            </div>
+                        }
+                        else
+                        {
+                            var next = payments.NextPayment;
+                            <div class="next-payment">
+                                <div class="next-row">
+                                    <div>
+                                        <small class="muted">Next payment, due @Date(next.DueDate)</small>
+                                        <div class="big">@Dkk(next.Total)</div>
+                                        <small class="muted">@Date(next.PeriodStart) – @Date(next.PeriodEnd)</small>
+                                    </div>
+                                    <span class="pill @next.Status.ToLower()">@StatusText(next.Status)</span>
+                                </div>
+                                @if (next.Status == "NOT_DUE_YET")
+                                {
+                                    <p class="muted small-text">This month can be paid from one month before it is due.</p>
+                                }
+                                else
+                                {
+                                    <label class="confirm">
+                                        <input type="checkbox" @bind="confirmed"/>
+                                        I confirm the payment of @Dkk(next.Total)
+                                    </label>
+                                    <button class="dark-button" disabled="@(!confirmed || paying)" @onclick="PayAsync">
+                                        @(paying ? "Paying..." : "Pay " + Dkk(next.Total))
+                                    </button>
+                                }
+                            </div>
+                        }
+                        @if (payError != null)
+                        {
+                            <div class="banner bad">@payError</div>
+                        }
+
+                        <h3>History</h3>
+                        @if (payments.Payments.Count == 0)
+                        {
+                            <p class="muted">No payments yet.</p>
+                        }
+                        else
+                        {
+                            <div class="payment-list">
+                                @foreach (var p in payments.Payments.AsEnumerable().Reverse())
+                                {
+                                    <div class="payment">
+                                        <div>
+                                            <strong>@Date(p.PeriodStart) – @Date(p.PeriodEnd)</strong>
+                                            <small class="muted">
+                                                Rent @Dkk(p.Rent) · utilities @Dkk(p.Utilities)
+                                                @if (p.Deposit > 0)
+                                                {
+                                                    <text> · deposit @Dkk(p.Deposit)</text>
+                                                }
+                                            </small>
+                                            @if (p.PaidAt != "")
+                                            {
+                                                <small class="muted">Paid @PaidDate(p.PaidAt)</small>
+                                            }
+                                        </div>
+                                        <div class="payment-right">
+                                            <strong>@Dkk(p.Total)</strong>
+                                            <span class="pill @p.Status.ToLower()">@StatusText(p.Status)</span>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+
+                <details class="card contract">
+                    <summary>Contract</summary>
+                    <pre>@Lease.ContractText</pre>
+                </details>
+            </div>
+
+            <div class="side">
+                <div class="card">
+                    <h2>Every month</h2>
+                    <div class="row-line"><span>Rent</span><span>@Dkk(Lease.MonthlyRent)</span></div>
+                    <div class="row-line"><span>Fixed utilities</span><span>@Dkk(Lease.FixedUtilities)</span></div>
+                    <div class="row-line total"><span>Total</span><span>@Dkk(Lease.MonthlyTotal)</span></div>
+                    <div class="row-line deposit"><span>Deposit (@DepositStatus)</span><span>@Dkk(Lease.Deposit)</span></div>
+                    @if (payments?.NextPayment != null)
+                    {
+                        <div class="next-due">
+                            <small class="muted">Next due date</small>
+                            <strong>@Date(payments.NextPayment.DueDate)</strong>
+                        </div>
+                    }
+                </div>
+
+                <div class="card">
+                    <h2>Cancel lease</h2>
+                    @if (Lease.CancelledOn != "")
+                    {
+                        <p>You cancelled this lease on @Date(Lease.CancelledOn). It ends on <strong>@Date(Lease.EndDate)</strong>.</p>
+                    }
+                    else if (HasEnded(Lease))
+                    {
+                        <p class="muted">This lease has ended.</p>
+                    }
+                    else if (preview == null)
+                    {
+                        <p class="muted small-text">
+                            The notice is 2 months, and the lease ends at the end of a month.
+                            A lease that has not started yet can be cancelled with a full refund.
+                        </p>
+                        @if (cancelError != null)
+                        {
+                            <div class="banner bad">@cancelError</div>
+                        }
+                        <button class="light-button danger" disabled="@cancelling" @onclick="PreviewCancelAsync">
+                            @(cancelling ? "Checking..." : "Cancel lease")
+                        </button>
+                    }
+                    else
+                    {
+                        <div class="confirm-box">
+                            @if (preview.BeforeStart)
+                            {
+                                <p>Your lease has not started yet, so it will be removed right away.</p>
+                                <div class="row-line total"><span>Refund</span><span>@Dkk(preview.Refund)</span></div>
+                            }
+                            else
+                            {
+                                <div class="row-line"><span>Lease ends on</span><strong>@Date(preview.EndDate)</strong></div>
+                                <div class="row-line"><span>Deposit</span><span>@Dkk(preview.Deposit)</span></div>
+                                @if (preview.Unpaid > 0)
+                                {
+                                    <div class="row-line"><span>Unpaid rent</span><span>- @Dkk(preview.Unpaid)</span></div>
+                                }
+                                <div class="row-line total"><span>Deposit refund</span><span>@Dkk(preview.Refund)</span></div>
+                                @if (payments?.NextPayment?.Status == "OVERDUE" && preview.Refund < Lease.MonthlyTotal)
+                                {
+                                    <p class="small-text bad-text">Overdue rent that the deposit can't cover still has to be paid.</p>
+                                }
+                                <p class="muted small-text">You keep paying rent until the lease ends.</p>
+                            }
+                            @if (cancelError != null)
+                            {
+                                <div class="banner bad">@cancelError</div>
+                            }
+                            <button class="dark-button danger" disabled="@cancelling" @onclick="CancelAsync">
+                                @(cancelling ? "Cancelling..." : "Confirm cancellation")
+                            </button>
+                            <button class="light-button" disabled="@cancelling" @onclick="() => preview = null">Keep my lease</button>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
     }
-
-    <h2>Lease and utilities</h2>
-    <table>
-        <tbody>
-        <tr><th>Lease number</th><td>@Lease.Id</td></tr>
-        <tr><th>Apartment number</th><td>@(Lease.ApartmentNumber == "" ? "-" : Lease.ApartmentNumber)</td></tr>
-        <tr><th>Period</th><td>@Date(Lease.StartDate) – @Date(Lease.EndDate)</td></tr>
-        <tr><th>Monthly rent</th><td>@Dkk(Lease.MonthlyRent)</td></tr>
-        <tr><th>Fixed monthly utilities</th><td>@Dkk(Lease.FixedUtilities)</td></tr>
-        <tr><th>Monthly total</th><td><strong>@Dkk(Lease.MonthlyTotal)</strong></td></tr>
-        <tr><th>Deposit</th><td>@Dkk(Lease.Deposit) (@DepositStatus)</td></tr>
-        </tbody>
-    </table>
-
-    <h2>Payments</h2>
-    @if (loadingPayments)
-    {
-        <p><em>Loading payments...</em></p>
-    }
-    else if (paymentsError != null)
-    {
-        <p>Payment status: unknown. The payments could not be loaded: @paymentsError</p>
-        <button @onclick="LoadPaymentsAsync">Retry</button>
-    }
-    else if (payments != null)
-    {
-        @if (successMessage != null)
-        {
-            <p><strong>@successMessage</strong></p>
-        }
-
-        <h3>Next payment</h3>
-        @if (payments.NextPayment == null)
-        {
-            <p>All months of this lease are paid.</p>
-        }
-        else
-        {
-            var next = payments.NextPayment;
-            <p>
-                @Date(next.PeriodStart) – @Date(next.PeriodEnd):
-                <strong>@Dkk(next.Total)</strong>, due @Date(next.DueDate) (@StatusText(next.Status))
-            </p>
-            @if (next.Status == "NOT_DUE_YET")
-            {
-                <p>This month can be paid from one month before it is due.</p>
-            }
-            else
-            {
-                <p>
-                    <input id="confirm" type="checkbox" @bind="confirmed"/>
-                    <label for="confirm">I confirm the payment of @Dkk(next.Total)</label>
-                </p>
-                <button disabled="@(!confirmed || paying)" @onclick="PayAsync">
-                    @(paying ? "Paying..." : "Pay")
-                </button>
-            }
-        }
-        @if (payError != null)
-        {
-            <p>@payError</p>
-        }
-
-        <h3>Paid months</h3>
-        @if (payments.Payments.Count == 0)
-        {
-            <p>No payments yet.</p>
-        }
-        else
-        {
-            <table>
-                <thead>
-                <tr><th>Period</th><th>Rent</th><th>Utilities</th><th>Deposit</th><th>Total</th><th>Paid</th></tr>
-                </thead>
-                <tbody>
-                @foreach (var p in payments.Payments)
-                {
-                    <tr>
-                        <td>@Date(p.PeriodStart) – @Date(p.PeriodEnd)</td>
-                        <td>@Dkk(p.Rent)</td>
-                        <td>@Dkk(p.Utilities)</td>
-                        <td>@Dkk(p.Deposit)</td>
-                        <td>@Dkk(p.Total)</td>
-                        <td>@PaidDate(p.PaidAt)</td>
-                    </tr>
-                }
-                </tbody>
-            </table>
-        }
-    }
-
-    <h2>Contract</h2>
-    <pre style="white-space: pre-wrap">@Lease.ContractText</pre>
-}
+</div>
 
 @code {
     private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
@@ -151,7 +277,14 @@ else
     private string? payError;
     private string? successMessage;
 
+    private LeaseCancellation? preview;
+    private bool cancelling;
+    private string? cancelError;
+    private string? cancelMessage;
+
     private Lease Lease => leases.First(l => l.Id == selectedLeaseId);
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
     // FR10 ALT2: without payment data the deposit status is unknown, not paid or unpaid
     private string DepositStatus =>
@@ -170,7 +303,8 @@ else
             leases = await LeaseService.GetMyLeasesAsync();
             if (leases.Count > 0)
             {
-                selectedLeaseId = leases[0].Id;
+                if (leases.All(l => l.Id != selectedLeaseId))
+                    selectedLeaseId = leases[0].Id;
                 loadingLeases = false;
                 await LoadPaymentsAsync();
             }
@@ -198,12 +332,15 @@ else
         loadingPayments = false;
     }
 
-    private async Task LeaseChanged(ChangeEventArgs e)
+    private async Task SelectLeaseAsync(int leaseId)
     {
-        selectedLeaseId = int.Parse(e.Value?.ToString() ?? "0");
+        selectedLeaseId = leaseId;
         confirmed = false;
         payError = null;
         successMessage = null;
+        preview = null;
+        cancelError = null;
+        cancelMessage = null;
         await LoadPaymentsAsync();
     }
 
@@ -226,16 +363,100 @@ else
         paying = false;
     }
 
+    private async Task PreviewCancelAsync()
+    {
+        cancelling = true;
+        cancelError = null;
+        cancelMessage = null;
+        try
+        {
+            preview = await LeaseService.PreviewCancelAsync(selectedLeaseId);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            cancelError = e.Message;
+        }
+        cancelling = false;
+    }
+
+    private async Task CancelAsync()
+    {
+        cancelling = true;
+        cancelError = null;
+        try
+        {
+            var cancelled = await LeaseService.CancelAsync(selectedLeaseId);
+            cancelMessage = CancelText(cancelled);
+            preview = null;
+            successMessage = null;
+            await LoadLeasesAsync();
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            cancelError = e.Message;
+        }
+        cancelling = false;
+    }
+
+    private static string CancelText(LeaseCancellation c)
+    {
+        if (c.BeforeStart)
+            return $"Lease cancelled before it started. Everything you paid, {Dkk(c.Refund)}, will be refunded.";
+        if (c.Unpaid == 0)
+            return $"Lease cancelled. It ends on {Date(c.EndDate)}. Your deposit of {Dkk(c.Deposit)} will be fully refunded.";
+        return $"Lease cancelled. It ends on {Date(c.EndDate)}. {Dkk(c.Unpaid)} of unpaid rent was taken from your deposit, " +
+               $"so {Dkk(c.Refund)} of your {Dkk(c.Deposit)} deposit will be refunded.";
+    }
+
+    private static bool HasEnded(Lease lease) => ParseDate(lease.EndDate) <= Today;
+
+    private static string StateText(Lease lease)
+    {
+        if (HasEnded(lease)) return "Ended";
+        if (lease.CancelledOn != "") return "Cancelled";
+        if (ParseDate(lease.StartDate) > Today) return "Upcoming";
+        return "Active";
+    }
+
+    private static string StateClass(Lease lease) => StateText(lease).ToLower();
+
+    private static string Remaining(Lease lease)
+    {
+        var start = ParseDate(lease.StartDate);
+        var end = ParseDate(lease.EndDate);
+        if (end <= Today) return "This lease has ended.";
+        if (start > Today) return $"Starts in {start.DayNumber - Today.DayNumber} days.";
+
+        var months = (end.Year - Today.Year) * 12 + end.Month - Today.Month;
+        if (Today.AddMonths(months) > end) months--;
+        var days = end.DayNumber - Today.AddMonths(months).DayNumber;
+        return $"{months} {(months == 1 ? "month" : "months")} and {days} {(days == 1 ? "day" : "days")} left.";
+    }
+
+    private static int Progress(Lease lease)
+    {
+        var start = ParseDate(lease.StartDate).DayNumber;
+        var end = ParseDate(lease.EndDate).DayNumber;
+        if (end <= start) return 100;
+        return Math.Clamp((Today.DayNumber - start) * 100 / (end - start), 0, 100);
+    }
+
+    private static string Apartment(Lease lease) =>
+        lease.ApartmentNumber == "" ? lease.UnitName : $"{lease.UnitName}, no. {lease.ApartmentNumber}";
+
     private static string StatusText(string status) => status switch
     {
-        "PAID" => "paid",
-        "OVERDUE" => "overdue",
-        "DUE" => "due",
-        "NOT_DUE_YET" => "not due yet",
-        _ => "unknown"
+        "PAID" => "Paid",
+        "OVERDUE" => "Overdue",
+        "DUE" => "Due",
+        "NOT_DUE_YET" => "Not due yet",
+        _ => "Unknown"
     };
 
     private static string Dkk(decimal amount) => amount.ToString("N2", Danish) + " kr.";
+
+    private static DateOnly ParseDate(string isoDate) =>
+        DateOnly.TryParse(isoDate, CultureInfo.InvariantCulture, out var date) ? date : Today;
 
     private static string Date(string isoDate) =>
         DateOnly.TryParse(isoDate, CultureInfo.InvariantCulture, out var date)

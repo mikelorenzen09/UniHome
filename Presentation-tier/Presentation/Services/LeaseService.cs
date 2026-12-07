@@ -72,6 +72,29 @@ public class LeaseService(HttpClient http, ICurrentUser currentUser)
         throw new HttpRequestException(error?.Message ?? "The payment could not be completed. Try again.");
     }
 
+    public async Task<LeaseCancellation> PreviewCancelAsync(int leaseId)
+    {
+        using var request = await TenantRequestAsync(HttpMethod.Get, $"api/my-leases/{leaseId}/cancellation");
+        return await SendCancelAsync(request);
+    }
+
+    public async Task<LeaseCancellation> CancelAsync(int leaseId)
+    {
+        using var request = await TenantRequestAsync(HttpMethod.Post, $"api/my-leases/{leaseId}/cancellation");
+        return await SendCancelAsync(request);
+    }
+
+    private async Task<LeaseCancellation> SendCancelAsync(HttpRequestMessage request)
+    {
+        using var response = await http.SendAsync(request);
+        if (response.IsSuccessStatusCode)
+            return await response.Content.ReadFromJsonAsync<LeaseCancellation>()
+                   ?? throw new HttpRequestException("The cancellation could not be confirmed.");
+
+        var error = await ReadErrorAsync(response);
+        throw new HttpRequestException(error?.Message ?? "The lease could not be cancelled. Try again.");
+    }
+
     private async Task<HttpRequestMessage> TenantRequestAsync(HttpMethod method, string url)
     {
         var userId = await currentUser.GetIdAsync() ?? throw new HttpRequestException("Sign in as a tenant.");

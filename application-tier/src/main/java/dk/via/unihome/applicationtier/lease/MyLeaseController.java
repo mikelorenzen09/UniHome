@@ -51,6 +51,32 @@ public class MyLeaseController {
         }
     }
 
+    @GetMapping("/{leaseId}/cancellation")
+    public ResponseEntity<?> previewCancel(@CurrentUser int userId, @PathVariable int leaseId) {
+        try {
+            return ResponseEntity.ok(leaseService.previewCancel(userId, leaseId));
+        } catch (LeaseNotFoundException e) {
+            return notFound();
+        } catch (NotYourLeaseException e) {
+            return error(HttpStatus.FORBIDDEN, "This is not your lease.");
+        } catch (CancelLeaseException e) {
+            return error(HttpStatus.CONFLICT, e.getMessage());
+        }
+    }
+
+    @PostMapping("/{leaseId}/cancellation")
+    public ResponseEntity<?> cancel(@CurrentUser int userId, @PathVariable int leaseId) {
+        try {
+            return ResponseEntity.ok(leaseService.cancel(userId, leaseId));
+        } catch (LeaseNotFoundException e) {
+            return notFound();
+        } catch (NotYourLeaseException e) {
+            return error(HttpStatus.FORBIDDEN, "This is not your lease.");
+        } catch (CancelLeaseException e) {
+            return error(HttpStatus.CONFLICT, e.getMessage());
+        }
+    }
+
     private static ResponseEntity<ErrorResponseDto> notFound() {
         return error(HttpStatus.NOT_FOUND, "This lease was not found.");
     }

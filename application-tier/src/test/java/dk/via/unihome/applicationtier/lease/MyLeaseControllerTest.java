@@ -3,6 +3,7 @@ package dk.via.unihome.applicationtier.lease;
 import dk.via.unihome.applicationtier.chat.user.HeaderCurrentUserProvider;
 import dk.via.unihome.applicationtier.client.LeaseClient;
 import dk.via.unihome.generated.Invoice;
+import dk.via.unihome.generated.LeaseCancellation;
 import dk.via.unihome.generated.LeasePayments;
 import io.grpc.Status;
 import org.junit.jupiter.api.Test;
@@ -107,5 +108,35 @@ class MyLeaseControllerTest {
     mvc.perform(post("/api/my-leases/7/payments").header("X-User-Id", 13)
             .contentType(MediaType.APPLICATION_JSON).content(CONFIRMED))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void cancelShowsTheRefund() throws Exception {
+    when(leaseClient.cancel(12, 7)).thenReturn(LeaseCancellation.newBuilder().setLeaseId(7)
+        .setEndDate("2027-05-31").setDepositOre(1000000).setUnpaidOre(550000).setRefundOre(450000).build());
+
+    mvc.perform(post("/api/my-leases/7/cancellation").header("X-User-Id", 12))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.endDate").value("2027-05-31"))
+        .andExpect(jsonPath("$.unpaid").value(5500.00))
+        .andExpect(jsonPath("$.refund").value(4500.00));
+  }
+
+  @Test
+  void leaseWithLessThanTwoMonthsLeftCannotBeCancelled() throws Exception {
+    when(leaseClient.previewCancel(12, 7)).thenThrow(Status.FAILED_PRECONDITION
+        .withDescription("There are less than 2 months left of your lease.").asRuntimeException());
+
+    mvc.perform(get("/api/my-leases/7/cancellation").header("X-User-Id", 12))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value("There are less than 2 months left of your lease."));
+  }
+
+  @Test
+  void anotherTenantCannotCancelTheLease() throws Exception {
+    when(leaseClient.cancel(13, 7)).thenThrow(Status.PERMISSION_DENIED.asRuntimeException());
+
+    mvc.perform(post("/api/my-leases/7/cancellation").header("X-User-Id", 13))
+        .andExpect(status().isForbidden());
   }
 }

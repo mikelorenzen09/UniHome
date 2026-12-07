@@ -1,10 +1,12 @@
 package dk.via.unihome.datatier.service;
 
 import dk.via.unihome.datatier.model.InvoiceRecord;
+import dk.via.unihome.datatier.model.LeaseCancellationRecord;
 import dk.via.unihome.datatier.model.LeasePaymentsRecord;
 import dk.via.unihome.datatier.model.LeaseRecord;
 import dk.via.unihome.datatier.model.RentOptionRecord;
 import dk.via.unihome.datatier.model.RentedApartmentRecord;
+import dk.via.unihome.generated.CancelLeaseRequest;
 import dk.via.unihome.generated.GetLeasesResponse;
 import dk.via.unihome.generated.GetListingLeasesRequest;
 import dk.via.unihome.generated.GetRentOptionsRequest;
@@ -14,6 +16,7 @@ import dk.via.unihome.generated.GetRentedApartmentsResponse;
 import dk.via.unihome.generated.GetTenantLeasesRequest;
 import dk.via.unihome.generated.Invoice;
 import dk.via.unihome.generated.Lease;
+import dk.via.unihome.generated.LeaseCancellation;
 import dk.via.unihome.generated.LeasePayments;
 import dk.via.unihome.generated.LeasePaymentsRequest;
 import dk.via.unihome.generated.LeaseServiceGrpc;
@@ -166,6 +169,57 @@ public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
     responseObserver.onCompleted();
   }
 
+  @Override
+  public void previewCancelLease(CancelLeaseRequest request, StreamObserver<LeaseCancellation> responseObserver) {
+    LeaseCancellationRecord cancellation;
+    try {
+      cancellation = leaseService.previewCancel(request.getTenantId(), request.getLeaseId());
+    } catch (LeaseNotFoundException e) {
+      responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    } catch (NotYourLeaseException e) {
+      responseObserver.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    } catch (CancelLeaseException e) {
+      responseObserver.onError(Status.FAILED_PRECONDITION.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    }
+    responseObserver.onNext(toProto(cancellation));
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void cancelLease(CancelLeaseRequest request, StreamObserver<LeaseCancellation> responseObserver) {
+    LeaseCancellationRecord cancellation;
+    try {
+      cancellation = leaseService.cancel(request.getTenantId(), request.getLeaseId());
+    } catch (LeaseNotFoundException e) {
+      responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    } catch (NotYourLeaseException e) {
+      responseObserver.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    } catch (CancelLeaseException e) {
+      responseObserver.onError(Status.FAILED_PRECONDITION.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    }
+    responseObserver.onNext(toProto(cancellation));
+    LOG.info("Lease [{}] cancelled by tenant [{}], ends {}", cancellation.leaseId(), request.getTenantId(),
+        cancellation.endDate());
+    responseObserver.onCompleted();
+  }
+
+  private static LeaseCancellation toProto(LeaseCancellationRecord cancellation) {
+    return LeaseCancellation.newBuilder()
+        .setLeaseId(cancellation.leaseId())
+        .setBeforeStart(cancellation.beforeStart())
+        .setEndDate(cancellation.endDate().toString())
+        .setDepositOre(cancellation.depositOre())
+        .setUnpaidOre(cancellation.unpaidOre())
+        .setRefundOre(cancellation.refundOre())
+        .build();
+  }
+
   private static Invoice toProto(InvoiceRecord invoice) {
     return Invoice.newBuilder()
         .setId(invoice.id())
@@ -200,6 +254,12 @@ public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
         .setFixedUtilitiesOre(lease.fixedUtilitiesOre())
         .setDepositOre(lease.depositOre())
         .setContractText(lease.contractText())
+        .setListingId(lease.listingId())
+        .setListingTitle(lease.listingTitle())
+        .setAddress(lease.address())
+        .setUnitName(lease.unitName())
+        .setOriginalEndDate(lease.originalEndDate().toString())
+        .setCancelledOn(lease.cancelledOn() == null ? "" : lease.cancelledOn().toString())
         .build();
   }
 }

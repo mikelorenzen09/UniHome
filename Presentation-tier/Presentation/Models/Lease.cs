@@ -6,7 +6,11 @@ public record RentRequest(int PeriodId, string ApartmentNumber, bool ContractAcc
 
 public record Lease(int Id, int PeriodId, string ApartmentNumber, string StartDate, string EndDate,
     decimal MonthlyRent, decimal FixedUtilities, decimal MonthlyTotal, decimal Deposit, decimal PaidNow,
-    string ContractText);
+    string ContractText, int ListingId, string ListingTitle, string Address, string UnitName,
+    string OriginalEndDate, string CancelledOn);
+
+public record LeaseCancellation(int LeaseId, bool BeforeStart, string EndDate, decimal Deposit, decimal Unpaid,
+    decimal Refund);
 
 // an apartment that is rented in this rental period ("" when it has no number)
 public record RentedApartment(int PeriodId, string ApartmentNumber, string TenantName);

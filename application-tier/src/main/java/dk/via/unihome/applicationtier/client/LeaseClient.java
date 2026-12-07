@@ -59,6 +59,21 @@ public class LeaseClient
     return withTimeout().payNextMonth(paymentsRequest(tenantId, leaseId));
   }
 
+  public LeaseCancellation previewCancel(int tenantId, int leaseId)
+  {
+    return withTimeout().previewCancelLease(cancelRequest(tenantId, leaseId));
+  }
+
+  public LeaseCancellation cancel(int tenantId, int leaseId)
+  {
+    return withTimeout().cancelLease(cancelRequest(tenantId, leaseId));
+  }
+
+  private static CancelLeaseRequest cancelRequest(int tenantId, int leaseId)
+  {
+    return CancelLeaseRequest.newBuilder().setTenantId(tenantId).setLeaseId(leaseId).build();
+  }
+
   private static LeasePaymentsRequest paymentsRequest(int tenantId, int leaseId)
   {
     return LeasePaymentsRequest.newBuilder().setTenantId(tenantId).setLeaseId(leaseId).build();
