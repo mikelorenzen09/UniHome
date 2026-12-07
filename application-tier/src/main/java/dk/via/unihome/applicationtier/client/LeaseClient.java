@@ -43,6 +43,12 @@ public class LeaseClient
     return withTimeout().getTenantLeases(request).getLeasesList();
   }
 
+  public List<RentedApartment> getRentedApartments(int landlordId)
+  {
+    GetRentedApartmentsRequest request = GetRentedApartmentsRequest.newBuilder().setLandlordId(landlordId).build();
+    return withTimeout().getRentedApartments(request).getApartmentsList();
+  }
+
   public LeasePayments getPayments(int tenantId, int leaseId)
   {
     return withTimeout().getLeasePayments(paymentsRequest(tenantId, leaseId));

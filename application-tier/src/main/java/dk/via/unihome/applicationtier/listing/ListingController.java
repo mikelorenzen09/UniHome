@@ -2,6 +2,7 @@ package dk.via.unihome.applicationtier.listing;
 
 import dk.via.unihome.applicationtier.chat.user.CurrentUser;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +19,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.io.IOException;
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -57,12 +59,16 @@ public class ListingController {
         return listingService.getListings();
     }
 
-    // e.g. /api/listings/page?page=2&size=12&city=aarhus (pages start at 1, city is optional)
+    // e.g. /api/listings/page?page=2&size=12&city=aarhus&maxPrice=5000&moveIn=2027-02-01
+    // (pages start at 1; city, maxPrice and moveIn are optional)
     @GetMapping("/page")
     public ListingPageDto getListingsPage(@RequestParam(defaultValue = "1") int page,
                                           @RequestParam(defaultValue = "12") int size,
-                                          @RequestParam(defaultValue = "") String city) {
-        return listingService.getListingsPage(page, size, city);
+                                          @RequestParam(defaultValue = "") String city,
+                                          @RequestParam(defaultValue = "0") int maxPrice,
+                                          @RequestParam(required = false)
+                                          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate moveIn) {
+        return listingService.getListingsPage(page, size, city, maxPrice, moveIn);
     }
 
     // the cities with published listings, for search suggestions

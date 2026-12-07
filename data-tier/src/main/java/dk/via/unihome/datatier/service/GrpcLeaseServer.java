@@ -4,10 +4,13 @@ import dk.via.unihome.datatier.model.InvoiceRecord;
 import dk.via.unihome.datatier.model.LeasePaymentsRecord;
 import dk.via.unihome.datatier.model.LeaseRecord;
 import dk.via.unihome.datatier.model.RentOptionRecord;
+import dk.via.unihome.datatier.model.RentedApartmentRecord;
 import dk.via.unihome.generated.GetLeasesResponse;
 import dk.via.unihome.generated.GetListingLeasesRequest;
 import dk.via.unihome.generated.GetRentOptionsRequest;
 import dk.via.unihome.generated.GetRentOptionsResponse;
+import dk.via.unihome.generated.GetRentedApartmentsRequest;
+import dk.via.unihome.generated.GetRentedApartmentsResponse;
 import dk.via.unihome.generated.GetTenantLeasesRequest;
 import dk.via.unihome.generated.Invoice;
 import dk.via.unihome.generated.Lease;
@@ -16,6 +19,7 @@ import dk.via.unihome.generated.LeasePaymentsRequest;
 import dk.via.unihome.generated.LeaseServiceGrpc;
 import dk.via.unihome.generated.RentOption;
 import dk.via.unihome.generated.RentUnitRequest;
+import dk.via.unihome.generated.RentedApartment;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import org.slf4j.Logger;
@@ -98,6 +102,27 @@ public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
       return;
     }
     responseObserver.onNext(toProto(leases));
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void getRentedApartments(GetRentedApartmentsRequest request,
+                                  StreamObserver<GetRentedApartmentsResponse> responseObserver) {
+    List<RentedApartmentRecord> apartments;
+    try {
+      apartments = leaseService.getRentedApartments(request.getLandlordId());
+    } catch (NotALandlordException e) {
+      responseObserver.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
+      return;
+    }
+    var response = GetRentedApartmentsResponse.newBuilder();
+    for (var apartment : apartments) {
+      response.addApartments(RentedApartment.newBuilder()
+          .setPeriodId(apartment.periodId())
+          .setApartmentNumber(apartment.apartmentNumber())
+          .setTenantName(apartment.tenantName()));
+    }
+    responseObserver.onNext(response.build());
     responseObserver.onCompleted();
   }
 

@@ -136,8 +136,8 @@ class ListingServiceTest {
     }
     long published = listingService.getListings().size();
 
-    var first = listingService.getListingsPage(1, 2, "");
-    var second = listingService.getListingsPage(2, 2, "");
+    var first = listingService.getListingsPage(1, 2, "", 0, null);
+    var second = listingService.getListingsPage(2, 2, "", 0, null);
 
     assertEquals(newest.id(), first.listings().get(0).id(), "page 1 starts with the newest listing");
     assertEquals(2, first.listings().size());
@@ -148,9 +148,10 @@ class ListingServiceTest {
 
   @Test
   void invalidPageIsRejected() {
-    assertThrows(IllegalArgumentException.class, () -> listingService.getListingsPage(0, 12, ""));
-    assertThrows(IllegalArgumentException.class, () -> listingService.getListingsPage(1, 0, ""));
-    assertThrows(IllegalArgumentException.class, () -> listingService.getListingsPage(1, 12, "x".repeat(101)));
+    assertThrows(IllegalArgumentException.class, () -> listingService.getListingsPage(0, 12, "", 0, null));
+    assertThrows(IllegalArgumentException.class, () -> listingService.getListingsPage(1, 0, "", 0, null));
+    assertThrows(IllegalArgumentException.class, () -> listingService.getListingsPage(1, 12, "x".repeat(101), 0, null));
+    assertThrows(IllegalArgumentException.class, () -> listingService.getListingsPage(1, 12, "", -1, null));
   }
 
   @Test
@@ -160,11 +161,37 @@ class ListingServiceTest {
         "Testvej 1", "9999", "Testby Øst", List.of(unit("Entire apartment", 500000, List.of(), start, start.plusYears(1))), List.of());
     var created = listingService.createListing(accountId("landlord@example.test"), inTestCity);
 
-    var page = listingService.getListingsPage(1, 100, "  TESTBY ø ");
+    var page = listingService.getListingsPage(1, 100, "  TESTBY ø ", 0, null);
 
     assertTrue(page.listings().stream().anyMatch(listing -> listing.id() == created.id()));
     assertTrue(page.listings().stream().allMatch(listing -> listing.city().toLowerCase().contains("testby ø")));
     assertEquals(page.listings().size(), page.totalCount());
+  }
+
+  @Test
+  void priceAndMoveInDateMustMatchTheSameApartmentType() {
+    var start = LocalDate.now().plusMonths(1);
+    var later = start.plusYears(1);
+    // monthly total = rent + 400 DKK utilities: 4400 from next month, 8400 from a year later
+    var listing = new ListingRecord(0, 0, "BUILDING", "Test filter", "Created by ListingServiceTest",
+        "Testvej 1", "9999", "Filterby", List.of(
+            unit("Cheap", 400000, List.of("1"), start, later),
+            unit("Expensive", 800000, List.of("2"), later, later.plusYears(1))), List.of());
+    int id = listingService.createListing(accountId("landlord@example.test"), listing).id();
+
+    assertTrue(isFound(id, 440000, null), "the price includes utilities, and the limit itself is included");
+    assertFalse(isFound(id, 439999, null));
+    assertTrue(isFound(id, 0, start), "the first day of a period");
+    assertFalse(isFound(id, 0, start.minusDays(1)));
+    assertTrue(isFound(id, 440000, start.plusMonths(2)));
+    assertFalse(isFound(id, 440000, later), "only the expensive type is free then");
+    assertTrue(isFound(id, 840000, later));
+    assertFalse(isFound(id, 0, later.plusYears(1)), "the last period has ended");
+  }
+
+  private boolean isFound(int listingId, long maxPriceOre, LocalDate moveIn) {
+    return listingService.getListingsPage(1, 100, "filterBY", maxPriceOre, moveIn).listings().stream()
+        .anyMatch(listing -> listing.id() == listingId);
   }
 
   @Test

@@ -36,6 +36,17 @@ public class LeaseService(HttpClient http, ICurrentUser currentUser)
         return await response.Content.ReadFromJsonAsync<List<Lease>>() ?? [];
     }
 
+    // who rents what in the signed-in landlord's listings
+    public async Task<List<RentedApartment>> GetRentedApartmentsAsync()
+    {
+        var userId = await currentUser.GetIdAsync() ?? throw new HttpRequestException("Sign in as a landlord.");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/my-listings/rented-apartments");
+        request.Headers.Add("X-User-Id", userId.ToString());
+        using var response = await http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<List<RentedApartment>>() ?? [];
+    }
+
     public async Task<LeasePayments> GetPaymentsAsync(int leaseId)
     {
         using var request = await TenantRequestAsync(HttpMethod.Get, $"api/my-leases/{leaseId}/payments");

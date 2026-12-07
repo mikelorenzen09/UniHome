@@ -1,5 +1,6 @@
 package dk.via.unihome.applicationtier.listing;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,7 +13,9 @@ public interface ListingService {
 
     // One page of published listings, newest first. Out-of-range values are adjusted (page >= 1, size 1-50).
     // A city ("" for all) keeps only listings whose city contains that text, ignoring letter case.
-    ListingPageDto getListingsPage(int page, int pageSize, String city);
+    // maxPrice (DKK, 0 for any) is the monthly total, rent + utilities. moveIn (null for any) is a day the home
+    // must be free to live in.
+    ListingPageDto getListingsPage(int page, int pageSize, String city, int maxPrice, LocalDate moveIn);
 
     // The cities that have published listings, sorted, each once (for search suggestions)
     List<String> getCities();

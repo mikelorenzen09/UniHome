@@ -142,6 +142,8 @@ message GetListingsPageRequest {
   int32 page = 1;
   int32 page_size = 2;
   string city = 3;           // part of a city name, any letter case; "" = all cities
+  int64 max_price_ore = 4;   // highest monthly total (rent + utilities); 0 = any price
+  string move_in_date = 5;   // "YYYY-MM-DD", a day the home must be free to live in; "" = any date
 }
 
 message GetListingsPageResponse {
@@ -231,6 +233,8 @@ service LeaseService {
   rpc RentUnit(RentUnitRequest) returns (Lease);
   rpc GetTenantLeases(GetTenantLeasesRequest) returns (GetLeasesResponse);
   rpc GetListingLeases(GetListingLeasesRequest) returns (GetLeasesResponse);
+  // Who rents what in all the landlord's listings (leases that haven't ended). PERMISSION_DENIED if not a landlord
+  rpc GetRentedApartments(GetRentedApartmentsRequest) returns (GetRentedApartmentsResponse);
   // NOT_FOUND if the lease is not the tenant's
   rpc GetLeasePayments(LeasePaymentsRequest) returns (LeasePayments);
   // Pays the next unpaid month. NOT_FOUND as above; FAILED_PRECONDITION if every month is paid,
@@ -263,6 +267,15 @@ message RentUnitRequest { int32 tenant_id = 1; int32 listing_id = 2; int32 perio
 message GetTenantLeasesRequest { int32 tenant_id = 1; }
 message GetListingLeasesRequest { int32 landlord_id = 1; int32 listing_id = 2; }
 message GetLeasesResponse { repeated Lease leases = 1; }
+
+message RentedApartment {
+  int32 period_id = 1;
+  string apartment_number = 2;  // "" when the apartment has no number
+  string tenant_name = 3;       // first and last name
+}
+
+message GetRentedApartmentsRequest { int32 landlord_id = 1; }
+message GetRentedApartmentsResponse { repeated RentedApartment apartments = 1; }
 
 // One month of a lease. The first one also holds the deposit.
 message Invoice {

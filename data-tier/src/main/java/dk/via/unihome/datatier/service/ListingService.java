@@ -22,6 +22,7 @@ import dk.via.unihome.datatier.repository.RentalPeriodRepository;
 import dk.via.unihome.datatier.repository.SavedListingRepository;
 import dk.via.unihome.datatier.repository.UnitRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -41,8 +42,15 @@ import java.util.TreeMap;
 @Service
 public class ListingService {
 
+  // status of a listing
+  private static final String AVAILABLE = "AVAILABLE";
+  private static final String WITHDRAWN = "WITHDRAWN";
+  // status of a unit and of a rental period
   private static final String PUBLISHED = "PUBLISHED";
   private static final String OFFERED = "OFFERED";
+  // higher and later than any real price and start date, for a search without that filter
+  private static final BigDecimal ANY_PRICE = new BigDecimal("999999999999");
+  private static final LocalDate ANY_START = LocalDate.of(9999, 12, 31);
 
   private final ListingRepository listingRepository;
   private final AccountRepository accountRepository;
@@ -84,7 +92,7 @@ public class ListingService {
     listing.setStreet(draft.street());
     listing.setPostalCode(draft.postalCode());
     listing.setCity(draft.city());
-    listing.setStatus(PUBLISHED);
+    listing.setStatus(AVAILABLE);
 
     for (var unitDraft : draft.units()) {
       var unit = new UnitEntity();
@@ -101,14 +109,16 @@ public class ListingService {
     return toRecord(listingRepository.saveAndFlush(listing));
   }
 
+  // The listings with something free to rent, newest first
   public List<ListingRecord> getListings() {
-    return listingRepository.findByStatusOrderByIdDesc(PUBLISHED).stream()
+    return listingRepository.findByStatusOrderByIdDesc(AVAILABLE).stream()
         .map(this::toRecord)
         .toList();
   }
 
+  // Also finds a rented listing, so its tenant and landlord can still open it
   public ListingRecord getListingById(int id) {
-    return listingRepository.findByIdAndStatus(id, PUBLISHED)
+    return listingRepository.findByIdAndStatusNot(id, WITHDRAWN)
         .map(this::toRecord)
         .orElse(null);
   }
@@ -136,16 +146,18 @@ public class ListingService {
         .map(SavedListingEntity::getListingId)
         .toList();
     return listingRepository.findAllById(listingIds).stream()
-        .filter(listing -> PUBLISHED.equals(listing.getStatus()))
+        .filter(listing -> !WITHDRAWN.equals(listing.getStatus()))
         // newest first
         .sorted(Comparator.comparingInt(listing -> listingIds.indexOf(listing.getId())))
         .map(this::toRecord)
         .toList();
   }
 
-  // One page of published listings, newest first. Pages start at 1.
+  // One page of available listings, newest first. Pages start at 1.
   // A city ("" for all) keeps only listings whose city contains that text, ignoring letter case.
-  public ListingPageRecord getListingsPage(int page, int pageSize, String city) {
+  // A max price (0 for any) is the monthly total, rent + utilities. A move-in date (null for any) keeps only
+  // homes with a free rental period that includes that day.
+  public ListingPageRecord getListingsPage(int page, int pageSize, String city, long maxPriceOre, LocalDate moveIn) {
     if (page < 1 || pageSize < 1 || pageSize > 100) {
       throw new IllegalArgumentException("Page must be 1 or more and page size between 1 and 100");
     }
@@ -153,22 +165,36 @@ public class ListingService {
     if (search.length() > 100) {
       throw new IllegalArgumentException("City can be at most 100 characters");
     }
+    if (maxPriceOre < 0) {
+      throw new IllegalArgumentException("The max price can't be negative");
+    }
     // PageRequest counts pages from 0
     var pageable = PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "id"));
-    var result = search.isEmpty()
-        ? listingRepository.findByStatus(PUBLISHED, pageable)
-        : listingRepository.findByStatusAndCityContainingIgnoreCase(PUBLISHED, search, pageable);
+    Page<ListingEntity> result;
+    if (maxPriceOre > 0 || moveIn != null) {
+      // a filter that isn't used gets a value that every period passes
+      var maxPrice = maxPriceOre > 0 ? toDkk(maxPriceOre) : ANY_PRICE;
+      var startBy = moveIn != null ? moveIn : ANY_START;
+      // a period that has ended can't be rented, whatever the move-in date
+      var today = LocalDate.now();
+      var endAfter = moveIn != null && moveIn.isAfter(today) ? moveIn : today;
+      result = listingRepository.findByFilter(AVAILABLE, search, maxPrice, startBy, endAfter, pageable);
+    } else if (search.isEmpty()) {
+      result = listingRepository.findByStatus(AVAILABLE, pageable);
+    } else {
+      result = listingRepository.findByStatusAndCityContainingIgnoreCase(AVAILABLE, search, pageable);
+    }
     var listings = result.getContent().stream()
         .map(this::toRecord)
         .toList();
     return new ListingPageRecord(listings, page, pageSize, result.getTotalElements(), result.getTotalPages());
   }
 
-  // The cities with published listings, each once and sorted. The same city can be stored with
+  // The cities with available listings, each once and sorted. The same city can be stored with
   // different letter case ("Horsens", "horsens"), so they are merged, keeping a capitalised spelling.
   public List<String> getCities() {
     var cities = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
-    for (var city : listingRepository.findCitiesByStatus(PUBLISHED)) {
+    for (var city : listingRepository.findCitiesByStatus(AVAILABLE)) {
       var name = city.strip();
       if (name.isEmpty()) continue;
       cities.merge(name, name, (kept, other) -> Character.isUpperCase(kept.charAt(0)) ? kept : other);
@@ -176,10 +202,10 @@ public class ListingService {
     return List.copyOf(cities.values());
   }
 
-  // The listings the landlord has posted, newest first
+  // The listings the landlord has posted, rented ones too, newest first
   public List<ListingRecord> getLandlordListings(int landlordId) {
     requireLandlord(landlordId);
-    return listingRepository.findByLandlordIdAndStatusOrderByIdDesc(landlordId, PUBLISHED).stream()
+    return listingRepository.findByLandlordIdAndStatusNotOrderByIdDesc(landlordId, WITHDRAWN).stream()
         .map(this::toRecord)
         .toList();
   }
@@ -224,7 +250,7 @@ public class ListingService {
         image.isMain());
   }
 
-  // Changes the landlord's published listing. Units and periods are matched by id: an id of 0 is new,
+  // Changes the landlord's listing. Units and periods are matched by id: an id of 0 is new,
   // and any unit or period left out of the draft is deleted. A listing that is rented cannot be changed.
   @Transactional
   public ListingRecord updateListing(int landlordId, ListingRecord draft) {
@@ -240,6 +266,8 @@ public class ListingService {
     listing.setStreet(draft.street());
     listing.setPostalCode(draft.postalCode());
     listing.setCity(draft.city());
+    // its last lease has ended, so it can be rented again
+    listing.setStatus(AVAILABLE);
 
     var published = new HashMap<Integer, UnitEntity>();
     listing.getUnits().stream()
@@ -288,7 +316,7 @@ public class ListingService {
   public void deleteListing(int landlordId, int listingId) {
     requireLandlord(landlordId);
     var listing = listingRepository.findOwnedListingForUpdate(landlordId, listingId)
-        .filter(owned -> PUBLISHED.equals(owned.getStatus()))
+        .filter(owned -> !WITHDRAWN.equals(owned.getStatus()))
         .orElseThrow(() -> new ListingNotFoundException(listingId));
     var today = LocalDate.now();
     requireNotRented(listing, today);
@@ -329,9 +357,9 @@ public class ListingService {
         });
   }
 
-  // a published listing of this landlord
+  // a listing of this landlord that isn't withdrawn
   private ListingEntity findOwnListing(int landlordId, int listingId) {
-    return listingRepository.findByIdAndStatus(listingId, PUBLISHED)
+    return listingRepository.findByIdAndStatusNot(listingId, WITHDRAWN)
         .filter(listing -> listing.getLandlordId() == landlordId)
         .orElseThrow(() -> new ListingNotFoundException(listingId));
   }

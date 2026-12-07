@@ -1,5 +1,6 @@
 @page "/listings"
 @attribute [StreamRendering]
+@using System.Globalization
 @using Presentation.Models
 @using Presentation.Services
 @inject ListingService ListingService
@@ -7,12 +8,13 @@
 
 <PageTitle>Browse homes</PageTitle>
 
-@* Published listings as cards, 12 per page, optionally only in one city.
-   Both are in the URL: /listings?city=aarhus&page=2 (the front page's search sends ?city= too). *@
+@* Available listings as cards, 12 per page, optionally filtered by city, monthly price and move-in date.
+   It is all in the URL: /listings?city=aarhus&maxPrice=5000&moveIn=2027-02-01&page=2
+   (the front page's search sends ?city= too). *@
 <div class="home-landing">
     <section class="home-inner home-listings" aria-labelledby="browse-title">
         <div class="home-section-heading">
-            <h2 id="browse-title">@(Searching ? $"Homes in “{Search}”" : "Browse homes")</h2>
+            <h2 id="browse-title">@(Search.Length > 0 ? $"Homes in “{Search}”" : Searching ? "Matching homes" : "Browse homes")</h2>
             <span class="home-state">
                 @if (result != null && result.TotalCount > 0)
                 {
@@ -25,13 +27,22 @@
             </span>
         </div>
 
-        @* the same search box as the front page; a plain GET form, so it also works before Blazor is interactive *@
-        <form class="hero-search browse-search" action="/listings" method="get" role="search" aria-label="Search homes by city">
+        @* the front page's search box with two filters added; a plain GET form, so it also works before Blazor is interactive *@
+        <form class="hero-search browse-search" action="/listings" method="get" role="search" aria-label="Search homes by city, price and move-in date">
             <label class="hero-search-field" for="browse-city">
                 <span class="map-pin" aria-hidden="true"></span>
                 <span class="hero-city-label">City</span>
                 <input id="browse-city" type="search" name="city" list="browse-cities" value="@Search"
                        placeholder="e.g. Aarhus" autocomplete="off" enterkeyhint="search" maxlength="100"/>
+            </label>
+            <label class="hero-search-field browse-filter" for="browse-price">
+                <span class="hero-city-label">Max price / month</span>
+                <input id="browse-price" type="number" name="maxPrice" min="1" max="1000000" step="1" inputmode="numeric"
+                       value="@MaxPrice" placeholder="DKK incl. utilities"/>
+            </label>
+            <label class="hero-search-field browse-filter" for="browse-date">
+                <span class="hero-city-label">Move-in date</span>
+                <input id="browse-date" type="date" name="moveIn" value="@MoveIn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"/>
             </label>
             <button type="submit">Find homes <span class="home-arrow" aria-hidden="true"></span></button>
         </form>
@@ -52,7 +63,7 @@
         }
         else if (result.TotalCount == 0 && Searching)
         {
-            <p class="home-state">There are no homes in “@Search” yet. <a href="listings">Show all homes</a></p>
+            <p class="home-state">No homes match your search. Try a higher price, another date or another city. <a href="listings">Show all homes</a></p>
         }
         else if (result.TotalCount == 0)
         {
@@ -120,6 +131,10 @@
     // ?city=aarhus in the URL; missing or empty means all cities
     [SupplyParameterFromQuery(Name = "city")] public string? City { get; set; }
 
+    // text, not int and DateOnly: an empty field sends ?maxPrice=&moveIn=, and a value that can't be read is ignored
+    [SupplyParameterFromQuery(Name = "maxPrice")] public string? RequestedMaxPrice { get; set; }
+    [SupplyParameterFromQuery(Name = "moveIn")] public string? RequestedMoveIn { get; set; }
+
     private ListingPage? result;
     private List<int> savedIds = [];
     private List<string> cities = [];
@@ -127,14 +142,16 @@
 
     private int CurrentPage => Math.Max(1, RequestedPage ?? 1);
     private string Search => (City ?? "").Trim();
-    private bool Searching => Search.Length > 0;
+    private int? MaxPrice => int.TryParse(RequestedMaxPrice, CultureInfo.InvariantCulture, out var price) && price > 0 ? price : null;
+    private DateOnly? MoveIn => DateOnly.TryParseExact(RequestedMoveIn, "yyyy-MM-dd", out var date) ? date : null;
+    private bool Searching => Search.Length > 0 || MaxPrice != null || MoveIn != null;
 
-    // runs again when only the ?page= or ?city= part of the URL changes
+    // runs again when only the part after ? in the URL changes
     protected override async Task OnParametersSetAsync()
     {
         try
         {
-            result = await ListingService.GetListingsPageAsync(CurrentPage, PageSize, Search);
+            result = await ListingService.GetListingsPageAsync(CurrentPage, PageSize, Search, MaxPrice, MoveIn);
             errorMessage = null;
         }
         catch (HttpRequestException)
@@ -162,11 +179,13 @@
         }
     }
 
-    // page links keep the city search: listings?city=aarhus&page=2
+    // page links keep the search: listings?city=aarhus&maxPrice=5000&page=2
     private string PageUrl(int page)
     {
         var query = new List<string>();
-        if (Searching) query.Add("city=" + Uri.EscapeDataString(Search));
+        if (Search.Length > 0) query.Add("city=" + Uri.EscapeDataString(Search));
+        if (MaxPrice != null) query.Add("maxPrice=" + MaxPrice);
+        if (MoveIn != null) query.Add($"moveIn={MoveIn:yyyy-MM-dd}");
         if (page > 1) query.Add("page=" + page);
         return query.Count == 0 ? "listings" : "listings?" + string.Join("&", query);
     }

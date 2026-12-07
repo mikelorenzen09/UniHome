@@ -54,7 +54,7 @@ Each tier needs the one below it, so start them bottom-up.
 | Method | URL | Body | Response |
 | --- | --- | --- | --- |
 | `GET` | `/api/listings` | - | `200` + list of published listings |
-| `GET` | `/api/listings/page?page=1&size=12&city=aarhus` | - | `200` + one page of published listings, newest first: `{ listings, page, pageSize, totalCount, totalPages }`. Pages start at 1; out-of-range values are adjusted (page >= 1, size 1-50). `city` is optional: only listings whose city contains it, ignoring letter case (`aarhus` finds "Aarhus C") |
+| `GET` | `/api/listings/page?page=1&size=12&city=aarhus&maxPrice=5000&moveIn=2027-02-01` | - | `200` + one page of published listings, newest first: `{ listings, page, pageSize, totalCount, totalPages }`. Pages start at 1; out-of-range values are adjusted (page >= 1, size 1-50). `city` is optional: only listings whose city contains it, ignoring letter case (`aarhus` finds "Aarhus C"). `maxPrice` (DKK, monthly rent + utilities) and `moveIn` (a day the home must be free to live in) are optional too: one apartment type must match both and still have a free apartment; `400` if the date is invalid |
 | `GET` | `/api/listings/cities` | - | `200` + the cities that have published listings, sorted, each once (for search suggestions) |
 | `GET` | `/api/listings/{id}` | - | `200` + listing, or `404` if the ID does not exist |
 | `POST` | `/api/listings` | create-listing JSON (below) | `201` + created listing; `400` + every field to correct; `403` if the account is not a landlord; `503` if the save could not be confirmed |
@@ -64,12 +64,15 @@ Each tier needs the one below it, so start them bottom-up.
 | `GET` | `/api/my-listings` | - | `200` + the landlord's published listings, newest first; `403` if the account is not a landlord |
 | `PUT` | `/api/my-listings/{listingId}` | create-listing JSON, with the `id` of each unit and period to keep | `200` + changed listing; `400` + every field to correct; `403` if not a landlord; `404` if the listing is deleted or another landlord's; `503` if the save could not be confirmed |
 | `DELETE` | `/api/my-listings/{listingId}` | - | `204`; `403` if not a landlord; `404` if the listing is deleted or another landlord's; `503` if the deletion could not be confirmed |
+| `GET` | `/api/my-listings/rented-apartments` | - | `200` + `[{ periodId, apartmentNumber, tenantName }]`: who rents what in the landlord's listings (leases that haven't ended); `403` if the account is not a landlord |
 | `GET` | `/api/my-leases` | - | `200` + the tenant's leases (with `monthlyTotal` = rent + fixed utilities) |
 | `GET` | `/api/my-leases/{leaseId}/payments` | - | `200` + `{ payments, nextPayment }`: paid months, and the next month to pay (`null` when all are paid). Each payment has `rent`, `utilities`, `deposit`, `total` and `status` `PAID`, `OVERDUE`, `DUE` or `NOT_DUE_YET`; `404` if the lease is not the tenant's |
 | `POST` | `/api/my-leases/{leaseId}/payments` | `{ "confirmed": true }` | `201` + the paid month; `400` if not confirmed; `404` if the lease is not the tenant's; `409` + message if all months are paid, the month is already paid, or it is more than one month before its due date |
 
 Creating a listing, adding images, and the saved-listings and my-listings endpoints identify the caller by the `X-User-Id` header, which Blazor sets from the login cookie (same as the chat API). A request without it gets `400`.
-Editing a listing (`PUT /api/my-listings/{listingId}`) cannot change its `type`. A unit or period with an `id` is changed, one without an `id` is added, and any left out is withdrawn. Existing periods may have started already; new ones must start today or later. Deleting a listing withdraws it (`status = 'WITHDRAWN'`): it disappears from every page, but its rows stay because leases, chats and saves refer to them.
+Editing a listing (`PUT /api/my-listings/{listingId}`) cannot change its `type`. A unit or period with an `id` is changed, one without an `id` is added, and any left out is deleted. Existing periods may have started already; new ones must start today or later. A listing that is rented cannot be edited or deleted. Deleting a listing removes it from the database, with its ended leases, their chats and invoices, and its saves.
+
+A listing's `status` is `AVAILABLE` until nothing in it is free to rent, then `RENTED`. A rented listing disappears from Browse homes, but its landlord and tenants can still open it. Editing it after its leases have ended makes it `AVAILABLE` again. (`WITHDRAWN` is only used by listings that were deleted before deletes were real.)
 
 FR06 create-listing JSON (camelCase, amounts in DKK, dates `YYYY-MM-DD`, end date exclusive). There is no landlord id in the JSON: the landlord is the signed-in user from the `X-User-Id` header:
 
@@ -102,15 +105,16 @@ Defined in `UniHome.proto`, service `ListingService`:
 | `UpdateListing` | `UpdateListingRequest { landlord_id, Listing listing }` (`listing.id` = listing to change) | changed `Listing`; `PERMISSION_DENIED` if not a landlord; `NOT_FOUND` if withdrawn or another landlord's; `INVALID_ARGUMENT` if the type changes or a unit/period id isn't part of the listing |
 | `DeleteListing` | `DeleteListingRequest { landlord_id, listing_id }` | `DeleteListingResponse {}` (listing withdrawn); `PERMISSION_DENIED` or `NOT_FOUND` as above |
 | `GetLandlordListings` | `GetLandlordListingsRequest { landlord_id }` | `GetListingsResponse` (newest first), or `PERMISSION_DENIED` if not a landlord |
-| `GetListingsPage` | `GetListingsPageRequest { page, page_size, city }` | `GetListingsPageResponse { repeated Listing listings, page, page_size, total_count, total_pages }`, or `INVALID_ARGUMENT` if page < 1, page size is not 1-100 or city is longer than 100 characters. `city` "" means all cities |
+| `GetListingsPage` | `GetListingsPageRequest { page, page_size, city, max_price_ore, move_in_date }` | `GetListingsPageResponse { repeated Listing listings, page, page_size, total_count, total_pages }`, or `INVALID_ARGUMENT` if page < 1, page size is not 1-100 or city is longer than 100 characters. `city` "" means all cities, `max_price_ore` 0 any price and `move_in_date` "" any date |
 | `GetCities` | `GetCitiesRequest {}` | `GetCitiesResponse { repeated string cities }`: each city once (letter case merged), sorted |
 
 A `Listing` holds `repeated Unit units`, and each `Unit` holds `quantity`, `repeated string apartment_numbers` and `repeated RentalPeriod periods`, matching the `unihome_eer.listing`, `unit` and `rental_period` tables (`unit.apartment_numbers` stores the numbers as `'1, 2, 3'`). IDs are integers, amounts are whole øre (`int64`, 3500.00 DKK = 350000), dates are `"YYYY-MM-DD"` strings. The data tier saves a listing with all its units and periods in one save call.
 
-Service `LeaseService` (tenant payments, simulated):
+Service `LeaseService` (tenants and their payments, simulated):
 
 | RPC | Request | Response |
 | --- | --- | --- |
+| `GetRentedApartments` | `GetRentedApartmentsRequest { landlord_id }` | `GetRentedApartmentsResponse { repeated RentedApartment apartments }` (leases that haven't ended), or `PERMISSION_DENIED` if not a landlord |
 | `GetLeasePayments` | `LeasePaymentsRequest { tenant_id, lease_id }` | `LeasePayments { repeated Invoice invoices, Invoice next_payment, next_payment_payable }`; `next_payment` is unset when every month is paid; `NOT_FOUND` if the lease is not the tenant's |
 | `PayNextMonth` | `LeasePaymentsRequest { tenant_id, lease_id }` | the paid `Invoice`; `NOT_FOUND` as above; `FAILED_PRECONDITION` if all months are paid, the month is already paid, or it is more than one month before its due date |
 

@@ -167,8 +167,10 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
   public void getListingsPage(GetListingsPageRequest request, StreamObserver<GetListingsPageResponse> responseObserver) {
     ListingPageRecord page;
     try {
-      page = listingService.getListingsPage(request.getPage(), request.getPageSize(), request.getCity());
-    } catch (IllegalArgumentException e) {
+      var moveIn = request.getMoveInDate().isEmpty() ? null : LocalDate.parse(request.getMoveInDate());
+      page = listingService.getListingsPage(request.getPage(), request.getPageSize(), request.getCity(),
+          request.getMaxPriceOre(), moveIn);
+    } catch (IllegalArgumentException | DateTimeParseException e) {
       responseObserver.onError(Status.INVALID_ARGUMENT.withDescription(e.getMessage()).asRuntimeException());
       return;
     }

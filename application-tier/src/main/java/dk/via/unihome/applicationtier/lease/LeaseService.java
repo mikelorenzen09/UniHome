@@ -2,6 +2,7 @@ package dk.via.unihome.applicationtier.lease;
 
 import dk.via.unihome.applicationtier.client.LeaseClient;
 import dk.via.unihome.applicationtier.listing.ListingNotFoundException;
+import dk.via.unihome.applicationtier.listing.NotALandlordException;
 import dk.via.unihome.applicationtier.listing.NotATenantException;
 import dk.via.unihome.generated.Invoice;
 import dk.via.unihome.generated.Lease;
@@ -51,6 +52,20 @@ public class LeaseService {
 
     public List<LeaseDto> getTenantLeases(int tenantId) {
         return leaseClient.getTenantLeases(tenantId).stream().map(LeaseService::toDto).toList();
+    }
+
+    public List<RentedApartmentDto> getRentedApartments(int landlordId) {
+        try {
+            return leaseClient.getRentedApartments(landlordId).stream()
+                    .map(apartment -> new RentedApartmentDto(apartment.getPeriodId(), apartment.getApartmentNumber(),
+                            apartment.getTenantName()))
+                    .toList();
+        } catch (StatusRuntimeException e) {
+            switch (e.getStatus().getCode()) {
+                case PERMISSION_DENIED -> throw new NotALandlordException();
+                default -> throw e;
+            }
+        }
     }
 
     public LeasePaymentsDto getPayments(int tenantId, int leaseId) {

@@ -62,13 +62,13 @@ class ListingServiceEditTest {
     building.setLandlordId(LANDLORD);
     building.setListingType("BUILDING");
     building.setTitle("Old title");
-    building.setStatus("PUBLISHED");
+    building.setStatus("AVAILABLE");
     twoRoom = unit(10, "2-room", period(100, "2027-01-01", "2027-07-01"));
     studio = unit(11, "Studio", period(101, "2027-01-01", "2027-07-01"));
     building.addUnit(twoRoom);
     building.addUnit(studio);
 
-    when(listings.findByIdAndStatus(5, "PUBLISHED")).thenReturn(Optional.of(building));
+    when(listings.findByIdAndStatusNot(5, "WITHDRAWN")).thenReturn(Optional.of(building));
     when(listings.findOwnedListingForUpdate(LANDLORD, 5)).thenReturn(Optional.of(building));
     when(listings.saveAndFlush(any(ListingEntity.class))).thenAnswer(call -> assignIds(call.getArgument(0)));
   }
@@ -188,11 +188,11 @@ class ListingServiceEditTest {
   }
 
   @Test
-  void myListingsOnlyShowsPublishedListings() {
-    when(listings.findByLandlordIdAndStatusOrderByIdDesc(LANDLORD, "PUBLISHED")).thenReturn(List.of(building));
+  void myListingsLeavesOutWithdrawnListings() {
+    when(listings.findByLandlordIdAndStatusNotOrderByIdDesc(LANDLORD, "WITHDRAWN")).thenReturn(List.of(building));
 
     assertEquals(1, service.getLandlordListings(LANDLORD).size());
-    verify(listings).findByLandlordIdAndStatusOrderByIdDesc(LANDLORD, "PUBLISHED");
+    verify(listings).findByLandlordIdAndStatusNotOrderByIdDesc(LANDLORD, "WITHDRAWN");
   }
 
   @Test
