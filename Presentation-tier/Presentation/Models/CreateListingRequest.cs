@@ -14,6 +14,8 @@ public class CreateListingRequest
     public string PostalCode { get; set; } = "";
     public string City { get; set; } = "";
     public string Country { get; set; } = "Denmark";
+    public string UniversityName { get; set; } = "";
+    public decimal? UniversityDistanceKm { get; set; }
     public List<UnitDraft> Units { get; set; } = [new()];
 }
 
@@ -60,6 +62,8 @@ public static class ListingDrafts
         Street = listing.Street,
         PostalCode = listing.PostalCode,
         City = listing.City,
+        UniversityName = listing.UniversityName,
+        UniversityDistanceKm = listing.UniversityDistanceKm,
         Units = listing.Units.Select(unit => new UnitDraft
         {
             Id = unit.Id,

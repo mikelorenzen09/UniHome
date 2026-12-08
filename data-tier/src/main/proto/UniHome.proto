@@ -60,6 +60,8 @@ message Listing {
   repeated Unit units = 10;
   repeated int32 image_ids = 11;   // main photo first
   int32 main_image_id = 12;        // 0 when there is no main photo
+  string university_name = 13;     // nearest university, as the landlord wrote it
+  double university_distance_km = 14;  // to that university, one decimal
 }
 
 message CreateListingRequest {

@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -26,6 +27,8 @@ public class ListingEntity {
   private String street;
   private String postalCode;
   private String city;
+  private String universityName;
+  private BigDecimal universityDistanceKm;
   private String listingType;
   private String status;
 

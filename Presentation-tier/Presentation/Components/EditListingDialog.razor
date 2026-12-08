@@ -97,6 +97,16 @@
                             <InputText id="edit-city" class="form-control" maxlength="255" @bind-Value="draft.City"/>
                             @FieldMessage("city")
                         </div>
+                        <div class="col-md-8">
+                            <label for="edit-universityName" class="form-label">Nearest university</label>
+                            <InputText id="edit-universityName" class="form-control" maxlength="255" @bind-Value="draft.UniversityName"/>
+                            @FieldMessage("universityName")
+                        </div>
+                        <div class="col-md-4">
+                            <label for="edit-universityDistanceKm" class="form-label">Distance (km)</label>
+                            <InputNumber id="edit-universityDistanceKm" class="form-control" min="0.1" max="100" step="0.1" @bind-Value="draft.UniversityDistanceKm"/>
+                            @FieldMessage("universityDistanceKm")
+                        </div>
                         <div class="col-12">
                             <label for="edit-description" class="form-label">Description</label>
                             <InputTextArea id="edit-description" class="form-control" rows="4" maxlength="5000" @bind-Value="draft.Description"/>
@@ -593,6 +603,8 @@
         PostalCode = draft.PostalCode,
         City = draft.City,
         Country = "Denmark",
+        UniversityName = draft.UniversityName,
+        UniversityDistanceKm = draft.UniversityDistanceKm,
         Units = VisibleUnits().Select((unit, u) => new UnitDraft
         {
             Id = unit.Id,
@@ -634,6 +646,9 @@
         CompareText(property, "Street address", Listing.Street, edited.Street);
         CompareText(property, "Postal code", Listing.PostalCode, edited.PostalCode);
         CompareText(property, "City", Listing.City, edited.City);
+        CompareText(property, "Nearest university", Listing.UniversityName, edited.UniversityName);
+        Compare(property, "Distance to university", Listing.UniversityDistance,
+            edited.UniversityDistanceKm is { } km ? km.ToString("0.0", CultureInfo.InvariantCulture) + " km" : "–");
         if (Listing.Description.Trim() != edited.Description.Trim())
             property.Add(new Change("Description", Shorten(Listing.Description), Shorten(edited.Description)));
         if (property.Count > 0) groups.Add(new ChangeGroup("Property", property));

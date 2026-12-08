@@ -16,6 +16,8 @@ public class ListingValidator {
   private static final Set<String> TYPES = Set.of("APARTMENT", "BUILDING");
   private static final Set<String> DENMARK = Set.of("denmark", "danmark", "dk");
   private static final BigDecimal MAX_AMOUNT = new BigDecimal("1000000");
+  private static final BigDecimal MIN_DISTANCE_KM = new BigDecimal("0.1");
+  private static final BigDecimal MAX_DISTANCE_KM = new BigDecimal("100");
   private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
   private static final long MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
@@ -53,6 +55,13 @@ public class ListingValidator {
       errors.add(new FieldErrorDto("postalCode", "Enter a Danish postal code (4 digits, 1000-9999)."));
     if (listing.country() == null || !DENMARK.contains(listing.country().strip().toLowerCase()))
       errors.add(new FieldErrorDto("country", "UniHome only supports properties in Denmark."));
+    requiredText(errors, "universityName", "Nearest university", listing.universityName(), 255);
+    var distance = listing.universityDistanceKm();
+    if (distance == null)
+      errors.add(new FieldErrorDto("universityDistanceKm", "Distance to the university is required."));
+    else if (distance.compareTo(MIN_DISTANCE_KM) < 0 || distance.compareTo(MAX_DISTANCE_KM) > 0
+        || distance.stripTrailingZeros().scale() > 1)
+      errors.add(new FieldErrorDto("universityDistanceKm", "Enter a distance from 0.1 to 100 km, with at most one decimal."));
 
     validateUnits(errors, listing, today, editing);
     return errors;

@@ -47,7 +47,7 @@ class SavedListingTest {
     var unit = new UnitRecord(0, "Entire apartment", 30, true, 1, 400000, 40000, 400000, 1, List.of(),
         List.of(new RentalPeriodRecord(0, start, start.plusYears(1))));
     listingId = listingService.createListing(landlordId, new ListingRecord(0, 0, "APARTMENT", "Test saved apartment",
-        "Created by SavedListingTest", "Testvej 2", "8700", "Horsens", List.of(unit), List.of())).id();
+        "Created by SavedListingTest", "Testvej 2", "8700", "Horsens", "VIA", 1.0, List.of(unit), List.of())).id();
   }
 
   @AfterEach

@@ -83,6 +83,7 @@ class MyListingControllerTest {
   private static final String EDIT_JSON = """
       {"landlordId": 999, "type": "APARTMENT", "title": "Renovated flat", "description": "New kitchen",
        "street": "Examplevej 1", "postalCode": "8700", "city": "Horsens", "country": "Denmark",
+       "universityName": " VIA University College ", "universityDistanceKm": 2.5,
        "units": [{"id": 10, "name": "Entire apartment", "sizeM2": 50, "furnished": true, "numberOfRooms": 2,
                   "monthlyRent": 6500, "fixedUtilities": 400, "deposit": 19500, "quantity": 1,
                   "apartmentNumbers": [], "periods": [{"id": 100, "startDate": "2026-01-01", "endDate": "2027-01-01"}]}]}
@@ -96,7 +97,9 @@ class MyListingControllerTest {
     mvc.perform(put("/api/my-listings/5").header("X-User-Id", 7)
             .contentType(MediaType.APPLICATION_JSON).content(EDIT_JSON))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.title").value("Renovated flat"));
+        .andExpect(jsonPath("$.title").value("Renovated flat"))
+        .andExpect(jsonPath("$.universityName").value("VIA University College"))
+        .andExpect(jsonPath("$.universityDistanceKm").value(2.5));
 
     verify(notificationEvents, never()).notificationsCreated(any());
 

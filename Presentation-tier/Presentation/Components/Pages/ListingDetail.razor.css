@@ -44,6 +44,14 @@
 
 .address {
     color: var(--muted);
+    margin-bottom: .25rem;
+}
+
+.university {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    color: var(--muted);
     margin-bottom: 1rem;
 }
 

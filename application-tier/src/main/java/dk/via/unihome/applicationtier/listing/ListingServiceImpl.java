@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -187,7 +188,9 @@ public class ListingServiceImpl implements ListingService {
                 .setDescription(dto.description().strip())
                 .setStreet(dto.street().strip())
                 .setPostalCode(dto.postalCode().strip())
-                .setCity(dto.city().strip());
+                .setCity(dto.city().strip())
+                .setUniversityName(dto.universityName().strip())
+                .setUniversityDistanceKm(dto.universityDistanceKm().doubleValue());
         var isBuilding = "BUILDING".equals(dto.type());
         for (var unitDto : dto.units()) {
             var numbers = unitDto.apartmentNumbers() == null ? List.<String>of() : unitDto.apartmentNumbers();
@@ -225,7 +228,9 @@ public class ListingServiceImpl implements ListingService {
                                 .toList()))
                 .toList();
         return new ListingDto(listing.getId(), listing.getLandlordId(), listing.getType().name(), listing.getTitle(),
-                listing.getDescription(), listing.getStreet(), listing.getPostalCode(), listing.getCity(), units,
+                listing.getDescription(), listing.getStreet(), listing.getPostalCode(), listing.getCity(),
+                listing.getUniversityName(), BigDecimal.valueOf(listing.getUniversityDistanceKm()).setScale(1, RoundingMode.HALF_UP),
+                units,
                 listing.getImageIdsList(), listing.getMainImageId());
     }
 

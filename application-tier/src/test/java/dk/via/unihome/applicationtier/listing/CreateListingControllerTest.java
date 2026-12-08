@@ -36,6 +36,7 @@ class CreateListingControllerTest {
   private static final String CREATE_JSON = """
       {"landlordId": 999, "type": "APARTMENT", "title": "Studio near VIA", "description": "Own kitchen",
        "street": "Examplevej 1", "postalCode": "8700", "city": "Horsens", "country": "Denmark",
+       "universityName": " VIA University College ", "universityDistanceKm": 2.5,
        "units": [{"name": "Entire apartment", "sizeM2": 30, "furnished": true, "numberOfRooms": 1,
                   "monthlyRent": 5000, "fixedUtilities": 400, "deposit": 15000, "quantity": 1,
                   "apartmentNumbers": [], "periods": [{"startDate": "2099-01-01", "endDate": "2100-01-01"}]}]}

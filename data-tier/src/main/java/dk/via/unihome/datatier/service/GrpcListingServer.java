@@ -323,6 +323,8 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
           .setStreet(listing.street())
           .setPostalCode(listing.postalCode())
           .setCity(listing.city())
+          .setUniversityName(listing.universityName())
+          .setUniversityDistanceKm(listing.universityDistanceKm())
           .addAllImageIds(listing.imageIds())
           .setMainImageId(listing.mainImageId());
       for (var unit : listing.units()) {
@@ -360,7 +362,8 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
                   .toList()))
           .toList();
       return new ListingRecord(listing.getId(), 0, listing.getType().name(), listing.getTitle(), listing.getDescription(),
-          listing.getStreet(), listing.getPostalCode(), listing.getCity(), units, List.of());
+          listing.getStreet(), listing.getPostalCode(), listing.getCity(),
+          listing.getUniversityName(), listing.getUniversityDistanceKm(), units, List.of());
     }
   }
 }

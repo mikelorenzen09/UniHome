@@ -37,7 +37,7 @@ class ListingServiceTest {
 
   private static ListingRecord draft(String type, String title, List<UnitRecord> units) {
     return new ListingRecord(0, 0, type, title, "Created by ListingServiceTest",
-        "Testvej 1", "8700", "Horsens", units, List.of());
+        "Testvej 1", "8700", "Horsens", "VIA", 1.0, units, List.of());
   }
 
   @Test
@@ -157,7 +157,7 @@ class ListingServiceTest {
   void citySearchMatchesPartOfTheNameIgnoringLetterCase() {
     var start = LocalDate.now().plusMonths(1);
     var inTestCity = new ListingRecord(0, 0, "APARTMENT", "Test city search", "Created by ListingServiceTest",
-        "Testvej 1", "9999", "Testby Øst", List.of(unit("Entire apartment", 500000, List.of(), start, start.plusYears(1))), List.of());
+        "Testvej 1", "9999", "Testby Øst", "VIA", 1.0, List.of(unit("Entire apartment", 500000, List.of(), start, start.plusYears(1))), List.of());
     var created = listingService.createListing(accountId("landlord@example.test"), inTestCity);
 
     var page = listingService.getListingsPage(1, 100, "  TESTBY ø ", 0, null);
@@ -172,7 +172,7 @@ class ListingServiceTest {
     var start = LocalDate.now().plusMonths(1);
     var later = start.plusYears(1);
     var listing = new ListingRecord(0, 0, "BUILDING", "Test filter", "Created by ListingServiceTest",
-        "Testvej 1", "9999", "Filterby", List.of(
+        "Testvej 1", "9999", "Filterby", "VIA", 1.0, List.of(
             unit("Cheap", 400000, List.of("1"), start, later),
             unit("Expensive", 800000, List.of("2"), later, later.plusYears(1))), List.of());
     int id = listingService.createListing(accountId("landlord@example.test"), listing).id();

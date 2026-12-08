@@ -20,7 +20,7 @@ class ListingValidatorTest {
 
   private static CreateListingDto listing(String type, String postalCode, String country, List<CreateUnitDto> units) {
     return new CreateListingDto(type, "Nordhavn House", "Apartments near campus", "Examplevej 1", postalCode,
-        "Horsens", country, units);
+        "Horsens", country, "VIA", new BigDecimal("1.5"), units);
   }
 
   private static List<String> fields(List<FieldErrorDto> errors) {
@@ -43,13 +43,27 @@ class ListingValidatorTest {
 
   @Test
   void reportsEveryProblemAtOnce() {
-    var bad = new CreateListingDto("APARTMENT", " ", "Desc", "Street", "87", "Horsens", "Sweden",
+    var bad = new CreateListingDto("APARTMENT", " ", "Desc", "Street", "87", "Horsens", "Sweden", " ", null,
         List.of(apartments("Flat", "0", List.of(), period("2026-11-01", "2026-10-01"))));
 
     var fields = fields(validator.validate(bad, TODAY));
 
-    assertTrue(fields.containsAll(List.of("title", "postalCode", "country", "units[0].monthlyRent",
+    assertTrue(fields.containsAll(List.of("title", "postalCode", "country", "universityName", "universityDistanceKm", "units[0].monthlyRent",
         "units[0].periods[0].startDate", "units[0].periods[0].endDate")), fields.toString());
+  }
+
+  @Test
+  void universityDistanceMustBeFrom0point1To100KmWithOneDecimal() {
+    for (var km : List.of("0.1", "2.5", "100", "3.50")) {
+      var ok = new CreateListingDto("APARTMENT", "T", "D", "S", "8700", "Horsens", "Denmark", "VIA", new BigDecimal(km),
+          List.of(apartments("Flat", "5000", List.of(), period("2027-01-01", "2028-01-01"))));
+      assertFalse(fields(validator.validate(ok, TODAY)).contains("universityDistanceKm"), km);
+    }
+    for (var km : List.of("0", "0.05", "2.55", "100.1", "-1")) {
+      var bad = new CreateListingDto("APARTMENT", "T", "D", "S", "8700", "Horsens", "Denmark", "VIA", new BigDecimal(km),
+          List.of(apartments("Flat", "5000", List.of(), period("2027-01-01", "2028-01-01"))));
+      assertTrue(fields(validator.validate(bad, TODAY)).contains("universityDistanceKm"), km);
+    }
   }
 
   @Test
@@ -114,7 +128,7 @@ class ListingValidatorTest {
 
   @Test
   void unknownTypeIsReported() {
-    var dto = new CreateListingDto("HOUSE", "T", "D", "S", "8700", "Horsens", "Denmark", List.of());
+    var dto = new CreateListingDto("HOUSE", "T", "D", "S", "8700", "Horsens", "Denmark", "VIA", BigDecimal.ONE, List.of());
 
     var fields = fields(validator.validate(dto, TODAY));
 
@@ -139,7 +153,7 @@ class ListingValidatorTest {
   void editKeepsAnExistingPeriodThatAlreadyStarted() {
     var started = new CreateRentalPeriodDto("2026-09-01", "2027-09-01", 100);
     var edit = new CreateListingDto("APARTMENT", "Nordhavn House", "New description", "Examplevej 1", "8700",
-        "Horsens", "Denmark", List.of(apartments("Flat", "6000", List.of(), started)));
+        "Horsens", "Denmark", "VIA", BigDecimal.ONE, List.of(apartments("Flat", "6000", List.of(), started)));
 
     assertEquals(List.of(), validator.validateEdit(edit, TODAY));
   }

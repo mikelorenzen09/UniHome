@@ -128,6 +128,13 @@ WHERE l.status = 'PUBLISHED'
 UPDATE unihome_eer.listing SET status = 'AVAILABLE' WHERE status = 'PUBLISHED';
 ALTER TABLE unihome_eer.listing ADD CONSTRAINT listing_status_check CHECK (status IN ('AVAILABLE','RENTED','WITHDRAWN'));
 
+-- the landlord gives the nearest university and the distance to it; older listings get a placeholder
+ALTER TABLE unihome_eer.listing ADD COLUMN IF NOT EXISTS university_name varchar(255) NOT NULL DEFAULT 'VIA';
+ALTER TABLE unihome_eer.listing ADD COLUMN IF NOT EXISTS university_distance_km numeric(4,1) NOT NULL DEFAULT 1.0
+    CONSTRAINT listing_university_distance_check CHECK (university_distance_km BETWEEN 0.1 AND 100);
+ALTER TABLE unihome_eer.listing ALTER COLUMN university_name DROP DEFAULT;
+ALTER TABLE unihome_eer.listing ALTER COLUMN university_distance_km DROP DEFAULT;
+
 -- Keep the old column and its data; this prototype used it for plain text.
 DO $$
 BEGIN
@@ -206,9 +213,9 @@ BEGIN
 INSERT INTO unihome_eer.account(email,password,first_name,last_name,role) VALUES
  ('landlord@example.test','!NO_LOGIN!','Example','Landlord','LANDLORD'),
  ('tenant@example.test','!NO_LOGIN!','Example','Tenant','TENANT');
-INSERT INTO unihome_eer.listing(landlord_id,title,description,english_description,street,postal_code,city,listing_type,status) VALUES
- (1,'Example Student Building','Fictional shared building','Fictional shared building','Examplevej 1','8700','Horsens','BUILDING','AVAILABLE'),
- (1,'Example Apartment','Fictional apartment','Fictional apartment','Examplevej 2','8700','Horsens','APARTMENT','AVAILABLE');
+INSERT INTO unihome_eer.listing(landlord_id,title,description,english_description,street,postal_code,city,listing_type,status,university_name,university_distance_km) VALUES
+ (1,'Example Student Building','Fictional shared building','Fictional shared building','Examplevej 1','8700','Horsens','BUILDING','AVAILABLE','VIA',1.0),
+ (1,'Example Apartment','Fictional apartment','Fictional apartment','Examplevej 2','8700','Horsens','APARTMENT','AVAILABLE','VIA',1.0);
 INSERT INTO unihome_eer.unit(listing_id,name,size,furnished,monthly_rent,fixed_utilities,deposit,status,number_of_rooms,apartment_numbers) VALUES
  (1,'Room 1',18,true,3500,400,3500,'PUBLISHED',1,'1'),
  (1,'Room 2',16,false,3200,400,3200,'PUBLISHED',1,'2'),
