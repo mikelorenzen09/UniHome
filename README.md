@@ -28,15 +28,21 @@ The database settings live in `data-tier/src/main/resources/application.properti
 
 ## Database setup
 
-The script uses the default `postgres` database, so nothing has to be created first. Run it from the project directory:
+Run both from the project directory:
 
 ```powershell
 psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f database/unihome-eer.sql
 ```
 
-The script creates the `unihome_eer` schema with all tables (it does not need a `public` schema), applies the account rules, and adds examples only when the EER schema is new. It can be rerun without duplicating the examples. Back up an existing development database before applying schema changes. A case-insensitive email index requires existing emails not to differ only by letter case.
+Creates or updates the `unihome_eer` schema and its tables in the default `postgres` database.
+It can be rerun after every schema change and keeps your data.
 
-For an older prototype schema, the script adds the `password` column and copies existing `password_hash` values literally. Do not use this migration on a database containing real password hashes. Hibernate does not create or change tables.
+```powershell
+psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f database/demo-data.sql
+```
+
+Replaces all listing data with the same 24 demo listings for the whole team.
+Accounts are kept, but your own listings, leases, chats and saved listings are deleted.
 
 ## How to run (in this order)
 
@@ -140,7 +146,7 @@ Only paid months are stored as `invoice` rows. The next month starts where the l
 - **gRPC**: BloomRPC or Postman (gRPC request) against `localhost:9090`, importing `data-tier/src/main/proto/UniHome.proto` (only the data tier must run).
 - **Database**: `SELECT * FROM unihome_eer.listing;` in `psql`.
 
-Note: the data-tier tests (`ListingServiceTest`) use the real database and the example accounts from `unihome-eer.sql`, so each run adds "Test apartment", "Test building" and "Test flat" listings for `landlord@example.test`.
+Note: the data-tier tests (`ListingServiceTest`) use the real database and the example accounts from `unihome-eer.sql`, so each run adds "Test apartment", "Test building" and "Test flat" listings for `landlord@example.test`. Run `database/demo-data.sql` again afterwards to get back to the demo listings.
 
 ## Rules
 

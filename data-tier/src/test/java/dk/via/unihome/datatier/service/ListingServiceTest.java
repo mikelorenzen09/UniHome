@@ -99,7 +99,7 @@ class ListingServiceTest {
   @Test
   void exampleBuildingFromSqlScriptIsThere() {
     var building = listingService.getListings().stream()
-        .filter(listing -> listing.title().equals("Example Student Building"))
+        .filter(listing -> listing.title().equals("Student house by the harbour"))
         .findFirst().orElseThrow();
 
     assertEquals("BUILDING", building.type());
@@ -229,7 +229,7 @@ class ListingServiceTest {
   @Test
   void onlyTheListingsLandlordCanAddImages() {
     var exampleListing = listingService.getListings().stream()
-        .filter(listing -> listing.title().equals("Example Apartment"))
+        .filter(listing -> listing.title().equals("Bright 2-room apartment near the centre"))
         .findFirst().orElseThrow();
 
     assertThrows(NotALandlordException.class, () -> listingService.addImage(accountId("tenant@example.test"),

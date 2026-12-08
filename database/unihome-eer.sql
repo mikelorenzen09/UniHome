@@ -1,4 +1,5 @@
 
+SET client_encoding = 'UTF8';
 BEGIN;
 CREATE TEMP TABLE unihome_setup_state ON COMMIT DROP AS
  SELECT to_regnamespace('unihome_eer') IS NULL AS fresh;
@@ -214,8 +215,8 @@ INSERT INTO unihome_eer.account(email,password,first_name,last_name,role) VALUES
  ('landlord@example.test','!NO_LOGIN!','Example','Landlord','LANDLORD'),
  ('tenant@example.test','!NO_LOGIN!','Example','Tenant','TENANT');
 INSERT INTO unihome_eer.listing(landlord_id,title,description,english_description,street,postal_code,city,listing_type,status,university_name,university_distance_km) VALUES
- (1,'Example Student Building','Fictional shared building','Fictional shared building','Examplevej 1','8700','Horsens','BUILDING','AVAILABLE','VIA',1.0),
- (1,'Example Apartment','Fictional apartment','Fictional apartment','Examplevej 2','8700','Horsens','APARTMENT','AVAILABLE','VIA',1.0);
+ (1,'Student house by the harbour','Rooms in a renovated house by the harbour.','Rooms in a renovated house by the harbour.','Havnegade 12','8700','Horsens','BUILDING','AVAILABLE','VIA University College',0.9),
+ (1,'Bright 2-room apartment near the centre','Furnished apartment close to the centre.','Furnished apartment close to the centre.','Søndergade 30','8700','Horsens','APARTMENT','AVAILABLE','VIA University College',1.6);
 INSERT INTO unihome_eer.unit(listing_id,name,size,furnished,monthly_rent,fixed_utilities,deposit,status,number_of_rooms,apartment_numbers) VALUES
  (1,'Room 1',18,true,3500,400,3500,'PUBLISHED',1,'1'),
  (1,'Room 2',16,false,3200,400,3200,'PUBLISHED',1,'2'),
