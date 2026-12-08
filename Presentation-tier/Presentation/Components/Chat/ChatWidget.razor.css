@@ -1,5 +1,5 @@
 /* Minimal layout only: positioning and spacing. Styling (colours etc.) comes later.
-   ::deep reaches the elements rendered by ChatContactList and ChatThread inside the panel. */
+   ::deep reaches the elements rendered by ChatContactList, ChatThread and NotificationThread inside the panel. */
 .chat-fab {
     position: fixed;
     right: 24px;
@@ -82,6 +82,15 @@
 
 .chat-panel ::deep .chat-bubble.theirs {
     align-self: flex-start;
+}
+
+.chat-panel ::deep .chat-bubble.unread {
+    font-weight: 600;
+}
+
+.chat-panel ::deep .chat-bubble a {
+    display: block;
+    font-size: .85rem;
 }
 
 .chat-panel ::deep .chat-text {

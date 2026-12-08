@@ -6,6 +6,8 @@ import dk.via.unihome.datatier.model.ListingPageRecord;
 import dk.via.unihome.datatier.model.ListingImageEntity;
 import dk.via.unihome.datatier.model.ListingImageRecord;
 import dk.via.unihome.datatier.model.ListingRecord;
+import dk.via.unihome.datatier.model.ListingUpdateRecord;
+import dk.via.unihome.datatier.model.NotificationEntity;
 import dk.via.unihome.datatier.model.RentalPeriodEntity;
 import dk.via.unihome.datatier.model.RentalPeriodRecord;
 import dk.via.unihome.datatier.model.SavedListingEntity;
@@ -18,6 +20,7 @@ import dk.via.unihome.datatier.repository.LeaseRepository;
 import dk.via.unihome.datatier.repository.ListingImageRepository;
 import dk.via.unihome.datatier.repository.ListingRepository;
 import dk.via.unihome.datatier.repository.MessageRepository;
+import dk.via.unihome.datatier.repository.NotificationRepository;
 import dk.via.unihome.datatier.repository.RentalPeriodRepository;
 import dk.via.unihome.datatier.repository.SavedListingRepository;
 import dk.via.unihome.datatier.repository.UnitRepository;
@@ -29,6 +32,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -51,6 +55,7 @@ public class ListingService {
   // higher and later than any real price and start date, for a search without that filter
   private static final BigDecimal ANY_PRICE = new BigDecimal("999999999999");
   private static final LocalDate ANY_START = LocalDate.of(9999, 12, 31);
+  private static final String RENTED = "RENTED";
 
   private final ListingRepository listingRepository;
   private final AccountRepository accountRepository;
@@ -62,12 +67,14 @@ public class ListingService {
   private final AnnouncementRepository announcementRepository;
   private final UnitRepository unitRepository;
   private final RentalPeriodRepository rentalPeriodRepository;
+  private final NotificationRepository notificationRepository;
 
   public ListingService(ListingRepository listingRepository, AccountRepository accountRepository,
                         SavedListingRepository savedListingRepository, ListingImageRepository listingImageRepository,
                         LeaseRepository leaseRepository, MessageRepository messageRepository,
                         InvoiceRepository invoiceRepository, AnnouncementRepository announcementRepository,
-                        UnitRepository unitRepository, RentalPeriodRepository rentalPeriodRepository) {
+                        UnitRepository unitRepository, RentalPeriodRepository rentalPeriodRepository,
+                        NotificationRepository notificationRepository) {
     this.listingRepository = listingRepository;
     this.accountRepository = accountRepository;
     this.savedListingRepository = savedListingRepository;
@@ -78,6 +85,7 @@ public class ListingService {
     this.announcementRepository = announcementRepository;
     this.unitRepository = unitRepository;
     this.rentalPeriodRepository = rentalPeriodRepository;
+    this.notificationRepository = notificationRepository;
   }
 
   public ListingRecord createListing(int landlordId, ListingRecord draft) {
@@ -253,7 +261,7 @@ public class ListingService {
   // Changes the landlord's listing. Units and periods are matched by id: an id of 0 is new,
   // and any unit or period left out of the draft is deleted. A listing that is rented cannot be changed.
   @Transactional
-  public ListingRecord updateListing(int landlordId, ListingRecord draft) {
+  public ListingUpdateRecord updateListing(int landlordId, ListingRecord draft) {
     requireLandlord(landlordId);
     var listing = findOwnListing(landlordId, draft.id());
     var today = LocalDate.now();
@@ -266,6 +274,8 @@ public class ListingService {
     listing.setStreet(draft.street());
     listing.setPostalCode(draft.postalCode());
     listing.setCity(draft.city());
+
+    var wasRented = RENTED.equals(listing.getStatus());
     // its last lease has ended, so it can be rented again
     listing.setStatus(AVAILABLE);
 
@@ -300,14 +310,20 @@ public class ListingService {
 
     // rows that point at the removed units and periods go first, then the periods and units themselves
     deleteEndedLeases(removedPeriodIds, today);
-    if (!removedUnitIds.isEmpty()) savedListingRepository.deleteByUnitIdIn(removedUnitIds);
+    if (!removedUnitIds.isEmpty()) {
+      savedListingRepository.deleteByUnitIdIn(removedUnitIds);
+      notificationRepository.deleteByUnitIdIn(removedUnitIds);
+    }
     // out of the sets too, or saving the listing (cascade = ALL) would try to save them again
     removedPeriods.forEach(period -> period.getUnit().getPeriods().remove(period));
     removedUnits.forEach(unit -> listing.getUnits().remove(unit));
     rentalPeriodRepository.deleteAll(removedPeriods);
     // deleting a unit also deletes its periods (cascade = ALL on UnitEntity.periods)
     unitRepository.deleteAll(removedUnits);
-    return toRecord(listingRepository.saveAndFlush(listing));
+
+    var saved = listingRepository.saveAndFlush(listing);
+    var notified = wasRented ? notifySavers(saved) : List.<Integer>of();
+    return new ListingUpdateRecord(toRecord(saved), notified);
   }
 
   // deletes the listing from the database
@@ -323,6 +339,8 @@ public class ListingService {
 
     deleteEndedLeases(listing.getUnits().stream().flatMap(unit -> periodIds(unit).stream()).toList(), today);
     savedListingRepository.deleteByListingId(listingId);
+    var unitIds = listing.getUnits().stream().map(UnitEntity::getId).toList();
+    if (!unitIds.isEmpty()) notificationRepository.deleteByUnitIdIn(unitIds);
     announcementRepository.deleteByListingId(listingId);
     listingRepository.delete(listing);
   }
@@ -362,6 +380,28 @@ public class ListingService {
     return listingRepository.findByIdAndStatusNot(listingId, WITHDRAWN)
         .filter(listing -> listing.getLandlordId() == landlordId)
         .orElseThrow(() -> new ListingNotFoundException(listingId));
+  }
+
+  // returns the ids of the tenants who were notified
+  private List<Integer> notifySavers(ListingEntity listing) {
+    var savers = savedListingRepository.findByListingIdAndUnitIdIsNull(listing.getId());
+    if (savers.isEmpty()) return List.of();
+
+    var unitId = listing.getUnits().stream()
+        .filter(unit -> PUBLISHED.equals(unit.getStatus()))
+        .findFirst()
+        .orElseThrow()
+        .getId();
+
+    // Instant here, not LocalDate because a date-only value would clash
+    // with the unique key if the listing frees up e.g. twice in one day
+    var now = Instant.now();
+    var content = "Your saved apartment in " + listing.getTitle() + " is available to rent again.";
+
+    for (var saver : savers) {
+      notificationRepository.save(new NotificationEntity(saver.getTenantId(), unitId, content, now));
+    }
+    return savers.stream().map(SavedListingEntity::getTenantId).toList();
   }
 
   // returns the periods left out of the drafts, which the caller deletes

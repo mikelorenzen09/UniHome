@@ -4,6 +4,7 @@ import dk.via.unihome.datatier.model.ListingPageRecord;
 import com.google.protobuf.ByteString;
 import dk.via.unihome.datatier.model.ListingImageRecord;
 import dk.via.unihome.datatier.model.ListingRecord;
+import dk.via.unihome.datatier.model.ListingUpdateRecord;
 import dk.via.unihome.datatier.model.RentalPeriodRecord;
 import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.generated.AddListingImageRequest;
@@ -31,6 +32,7 @@ import dk.via.unihome.generated.SavedListingRequest;
 import dk.via.unihome.generated.SavedListingResponse;
 import dk.via.unihome.generated.Unit;
 import dk.via.unihome.generated.UpdateListingRequest;
+import dk.via.unihome.generated.UpdateListingResponse;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import org.slf4j.Logger;
@@ -224,8 +226,8 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
   }
 
   @Override
-  public void updateListing(UpdateListingRequest request, StreamObserver<Listing> responseObserver) {
-    ListingRecord updated;
+  public void updateListing(UpdateListingRequest request, StreamObserver<UpdateListingResponse> responseObserver) {
+    ListingUpdateRecord updated;
     try {
       updated = listingService.updateListing(request.getLandlordId(), ListingMapper.fromProto(request.getListing()));
     } catch (NotALandlordException e) {
@@ -242,8 +244,12 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
       responseObserver.onError(Status.INVALID_ARGUMENT.withDescription("Invalid listing data").asRuntimeException());
       return;
     }
-    responseObserver.onNext(ListingMapper.toProto(updated));
-    LOG.info("Listing [{}] updated by landlord [{}]", updated.id(), request.getLandlordId());
+    responseObserver.onNext(UpdateListingResponse.newBuilder()
+        .setListing(ListingMapper.toProto(updated.listing()))
+        .addAllNotifiedTenantIds(updated.notifiedTenantIds())
+        .build());
+    LOG.info("Listing [{}] updated by landlord [{}], {} tenant(s) notified", updated.listing().id(),
+        request.getLandlordId(), updated.notifiedTenantIds().size());
     responseObserver.onCompleted();
   }
 

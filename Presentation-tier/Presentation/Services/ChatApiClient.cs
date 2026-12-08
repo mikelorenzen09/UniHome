@@ -23,6 +23,17 @@ public sealed class ChatApiClient(HttpClient http, ICurrentUser currentUser) : I
         using var response = await SendRequestAsync(HttpMethod.Put, $"api/chat/conversations/{conversationId}/read", null);
     }
 
+    public async Task<IReadOnlyList<Notification>> GetNotificationsAsync() =>
+        await ReadAsync<List<Notification>>(HttpMethod.Get, "api/notifications") ?? [];
+
+    public async Task<int> GetNotificationUnreadCountAsync() =>
+        (await ReadAsync<UnreadCount>(HttpMethod.Get, "api/notifications/unread-count"))?.Count ?? 0;
+
+    public async Task MarkNotificationsReadAsync()
+    {
+        using var response = await SendRequestAsync(HttpMethod.Put, "api/notifications/read", null);
+    }
+
     private async Task<T?> ReadAsync<T>(HttpMethod method, string url, object? body = null)
     {
         using var response = await SendRequestAsync(method, url, body);

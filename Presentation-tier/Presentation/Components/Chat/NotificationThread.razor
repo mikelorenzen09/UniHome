@@ -1,0 +1,26 @@
+@using Presentation.Models
+
+<header class="chat-header">
+    <button type="button" class="chat-back" @onclick="OnBack" aria-label="Back">←</button>
+    System
+</header>
+<div class="chat-body chat-thread">
+    @* newest-first from the backend, in a column-reverse container, so the view starts at the latest one. *@
+    @foreach (var notification in Notifications)
+    {
+        <div class="chat-bubble theirs @(notification.Read ? "" : "unread")">
+            <span class="chat-text">@notification.Content</span>
+            <a href="listings/@notification.ListingId">View listing</a>
+            <time>@notification.CreatedAt.ToLocalTime().ToString("dd/MM HH:mm")</time>
+        </div>
+    }
+    @if (Notifications.Count == 0)
+    {
+        <p class="chat-note">No notifications yet.</p>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<Notification> Notifications { get; set; } = [];
+    [Parameter] public EventCallback OnBack { get; set; }
+}

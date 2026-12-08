@@ -2,6 +2,7 @@ package dk.via.unihome.applicationtier.listing;
 
 import dk.via.unihome.applicationtier.chat.user.HeaderCurrentUserProvider;
 import dk.via.unihome.applicationtier.client.ListingClient;
+import dk.via.unihome.applicationtier.notification.NotificationEventPublisher;
 import dk.via.unihome.generated.Listing;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,9 @@ class CreateListingControllerTest {
 
   @MockitoBean
   private ListingClient listingClient;
+
+  @MockitoBean
+  private NotificationEventPublisher notificationEvents;
 
   // "landlordId" in the body is an old field: it must be ignored, not used as the landlord
   private static final String CREATE_JSON = """

@@ -6,11 +6,12 @@ using RabbitMQ.Client.Events;
 namespace Presentation.Services;
 
 // Subscribes this Blazor server to the chat fanout exchange with its own temporary queue,
-// and hands each event to IChatEventSink.
+// and hands each event to IChatEventSink. The message type says which event it is; chat messages have none.
 public sealed class ChatEventSubscriber(IChatEventSink sink, IConfiguration config,
     ILogger<ChatEventSubscriber> log) : BackgroundService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private const string NotificationsCreated = "NotificationsCreated";
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -49,12 +50,20 @@ public sealed class ChatEventSubscriber(IChatEventSink sink, IConfiguration conf
                 {
                     try
                     {
-                        var e = JsonSerializer.Deserialize<MessageSentEvent>(delivery.Body.Span, Json);
-                        if (e is not null) await sink.DeliverAsync(e);
+                        if (delivery.BasicProperties.Type == NotificationsCreated)
+                        {
+                            var n = JsonSerializer.Deserialize<NotificationsCreatedEvent>(delivery.Body.Span, Json);
+                            if (n is not null) await sink.DeliverAsync(n);
+                        }
+                        else
+                        {
+                            var e = JsonSerializer.Deserialize<MessageSentEvent>(delivery.Body.Span, Json);
+                            if (e is not null) await sink.DeliverAsync(e);
+                        }
                     }
                     catch (JsonException ex)
                     {
-                        log.LogWarning(ex, "Ignoring malformed chat event");
+                        log.LogWarning(ex, "Ignoring malformed event");
                     }
                 };
                 // autoAck: events are only hints, the database is the source of truth.
