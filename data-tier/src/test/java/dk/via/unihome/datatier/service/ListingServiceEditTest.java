@@ -4,8 +4,10 @@ import dk.via.unihome.datatier.model.AccountEntity;
 import dk.via.unihome.datatier.model.LeaseEntity;
 import dk.via.unihome.datatier.model.ListingEntity;
 import dk.via.unihome.datatier.model.ListingRecord;
+import dk.via.unihome.datatier.model.NotificationEntity;
 import dk.via.unihome.datatier.model.RentalPeriodEntity;
 import dk.via.unihome.datatier.model.RentalPeriodRecord;
+import dk.via.unihome.datatier.model.SavedListingEntity;
 import dk.via.unihome.datatier.model.UnitEntity;
 import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.datatier.repository.AccountRepository;
@@ -15,11 +17,13 @@ import dk.via.unihome.datatier.repository.LeaseRepository;
 import dk.via.unihome.datatier.repository.ListingImageRepository;
 import dk.via.unihome.datatier.repository.ListingRepository;
 import dk.via.unihome.datatier.repository.MessageRepository;
+import dk.via.unihome.datatier.repository.NotificationRepository;
 import dk.via.unihome.datatier.repository.RentalPeriodRepository;
 import dk.via.unihome.datatier.repository.SavedListingRepository;
 import dk.via.unihome.datatier.repository.UnitRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -45,8 +49,9 @@ class ListingServiceEditTest {
   private final AnnouncementRepository announcements = mock(AnnouncementRepository.class);
   private final UnitRepository units = mock(UnitRepository.class);
   private final RentalPeriodRepository periods = mock(RentalPeriodRepository.class);
+  private final NotificationRepository notifications = mock(NotificationRepository.class);
   private final ListingService service = new ListingService(listings, accounts, saved, images, leases, messages,
-      invoices, announcements, units, periods);
+      invoices, announcements, units, periods, notifications);
 
   private ListingEntity building;
   private UnitEntity twoRoom;
@@ -90,7 +95,7 @@ class ListingServiceEditTest {
         unitRecord(10, "Bigger 2-room", periodRecord(100, "2027-02-01", "2027-08-01")),
         unitRecord(0, "Penthouse", periodRecord(0, "2027-03-01", "2027-09-01")));
 
-    var result = service.updateListing(LANDLORD, draft);
+    var result = service.updateListing(LANDLORD, draft).listing();
 
     assertEquals("New title", building.getTitle());
     assertEquals("Bigger 2-room", twoRoom.getName());
@@ -99,6 +104,7 @@ class ListingServiceEditTest {
     verify(units).deleteAll(List.of(studio));
     assertEquals(List.of("Bigger 2-room", "Penthouse"), result.units().stream().map(UnitRecord::name).toList());
     verify(saved).deleteByUnitIdIn(List.of(11));
+    verify(notifications).deleteByUnitIdIn(List.of(11));
     verify(leases).findByPeriodIdIn(List.of(101));
   }
 
@@ -160,6 +166,7 @@ class ListingServiceEditTest {
     service.deleteListing(LANDLORD, 5);
 
     verify(saved).deleteByListingId(5);
+    verify(notifications).deleteByUnitIdIn(argThat(ids -> ids.containsAll(List.of(10, 11)) && ids.size() == 2));
     verify(announcements).deleteByListingId(5);
     verify(listings).delete(building);
   }
@@ -218,6 +225,41 @@ class ListingServiceEditTest {
     service.updateListing(LANDLORD, draft);
 
     assertEquals("New title", building.getTitle());
+  }
+
+  @Test
+  void rentedListingThatIsFreeAgainNotifiesEveryoneWhoSavedIt() {
+    building.setStatus("RENTED");
+    when(saved.findByListingIdAndUnitIdIsNull(5)).thenReturn(List.of(
+        new SavedListingEntity(7, 5), new SavedListingEntity(8, 5)));
+    var draft = listing(5, "BUILDING", "Old title",
+        unitRecord(10, "2-room", periodRecord(100, "2027-01-01", "2027-07-01")),
+        unitRecord(11, "Studio", periodRecord(101, "2027-01-01", "2027-07-01")));
+
+    var result = service.updateListing(LANDLORD, draft);
+
+    assertEquals(List.of(7, 8), result.notifiedTenantIds());
+    var sent = ArgumentCaptor.forClass(NotificationEntity.class);
+    verify(notifications, times(2)).save(sent.capture());
+    var all = sent.getAllValues();
+    assertEquals(List.of(7, 8), all.stream().map(NotificationEntity::getTenantId).toList());
+    assertTrue(List.of(10, 11).contains(all.get(0).getUnitId()));
+    assertTrue(all.get(0).getContent().contains("Old title"));
+    // one event: both rows share the same time, as the unique key expects
+    assertEquals(all.get(0).getAvailabilityEventAt(), all.get(1).getAvailabilityEventAt());
+  }
+
+  @Test
+  void listingThatWasAlreadyAvailableNotifiesNobody() {
+    when(saved.findByListingIdAndUnitIdIsNull(5)).thenReturn(List.of(new SavedListingEntity(7, 5)));
+    var draft = listing(5, "BUILDING", "Old title",
+        unitRecord(10, "2-room", periodRecord(100, "2027-01-01", "2027-07-01")),
+        unitRecord(11, "Studio", periodRecord(101, "2027-01-01", "2027-07-01")));
+
+    var result = service.updateListing(LANDLORD, draft);
+
+    assertEquals(List.of(), result.notifiedTenantIds());
+    verify(notifications, never()).save(any());
   }
 
   private LeaseEntity leaseEnding(LocalDate end) {

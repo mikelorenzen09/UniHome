@@ -17,4 +17,6 @@ public interface SavedListingRepository extends JpaRepository<SavedListingEntity
   void deleteByListingId(Integer listingId);
 
   void deleteByUnitIdIn(Collection<Integer> unitIds);
+
+  List<SavedListingEntity> findByListingIdAndUnitIdIsNull(Integer listingId);
 }

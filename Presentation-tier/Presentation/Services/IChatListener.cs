@@ -7,6 +7,9 @@ public interface IChatListener
 {
     Task OnMessageAsync(MessageSentEvent message);
 
+    // New system notifications were stored for this user.
+    Task OnNotificationAsync();
+
     // Live events may have been missed: reload state from the backend.
     Task OnResyncAsync();
 }

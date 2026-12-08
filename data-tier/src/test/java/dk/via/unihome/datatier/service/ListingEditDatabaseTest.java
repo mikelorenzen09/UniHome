@@ -66,7 +66,7 @@ class ListingEditDatabaseTest {
     var edited = listingService.updateListing(landlordId, new ListingRecord(created.id(), 0, "BUILDING",
         "Test edited building (renovated)", "Edited", "Testvej 3", "8700", "Horsens", List.of(
             unit(twoRoom.id(), "Bigger 2-room", "1", twoRoom.periods().get(0), period(0, start.plusYears(1))),
-            unit(0, "Penthouse", "3", period(0, start))), List.of()));
+            unit(0, "Penthouse", "3", period(0, start))), List.of())).listing();
 
     assertEquals("Test edited building (renovated)", edited.title());
     assertEquals(List.of("Bigger 2-room", "Penthouse"), edited.units().stream().map(UnitRecord::name).toList());
@@ -81,7 +81,7 @@ class ListingEditDatabaseTest {
     var again = listingService.updateListing(landlordId, new ListingRecord(created.id(), 0, "BUILDING",
         edited.title(), "Edited twice", "Testvej 3", "8700", "Horsens", List.of(
             unit(twoRoom.id(), "Bigger 2-room", "1", twoRoom.periods().get(0)),
-            unit(penthouse.id(), "Penthouse", "3", moved)), List.of()));
+            unit(penthouse.id(), "Penthouse", "3", moved)), List.of())).listing();
 
     assertEquals(1, again.units().get(0).periods().size());
     assertEquals(start.plusMonths(2), again.units().get(1).periods().get(0).startDate());

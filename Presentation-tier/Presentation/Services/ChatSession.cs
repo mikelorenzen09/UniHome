@@ -2,7 +2,7 @@ using Presentation.Models;
 
 namespace Presentation.Services;
 
-// The chat state of one browser tab: unread badge, contact list and the open conversation.
+// The chat state of one browser tab: unread badge, contact list, system notifications and the open conversation.
 // All changes run one at a time (UI actions, live events and the periodic resync), so the state stays consistent.
 public sealed class ChatSession(IChatApi api, IChatEvents events, ICurrentUser currentUser) : IChatListener, IAsyncDisposable
 {
@@ -23,6 +23,12 @@ public sealed class ChatSession(IChatApi api, IChatEvents events, ICurrentUser c
     public IReadOnlyList<ChatContact> Contacts { get; private set; } = [];
     public ChatContact? Active { get; private set; }
     public IReadOnlyList<ChatMessage> Thread { get; private set; } = [];
+    public int NotificationUnread { get; private set; }
+    public IReadOnlyList<Notification> Notifications { get; private set; } = [];
+    public bool IsSystemOpen { get; private set; }
+
+    // The badge counts unread messages and unread system notifications.
+    public int TotalUnread => Unread + NotificationUnread;
 
     // Raised after the state changed; the view re-renders.
     public event Func<Task>? Changed;
@@ -72,6 +78,15 @@ public sealed class ChatSession(IChatApi api, IChatEvents events, ICurrentUser c
         {
             IsLoadingThread = false;
         }
+    });
+
+    public Task OpenSystemAsync() => RunAsync(async () =>
+    {
+        CloseThread();
+        IsSystemOpen = true;
+        Error = null;
+        await LoadNotificationsAsync();
+        await MarkNotificationsReadAsync();
     });
 
     public Task BackAsync() => RunAsync(async () =>
@@ -143,11 +158,23 @@ public sealed class ChatSession(IChatApi api, IChatEvents events, ICurrentUser c
         }
     });
 
-    // The backend is the source of truth: reload the badge, and the contact list if it is visible.
+    // New system notifications for this user: reload them, and mark them read if they are on screen.
+    Task IChatListener.OnNotificationAsync() => RunAsync(async () =>
+    {
+        await LoadNotificationsAsync();
+        if (IsSystemOpen) await MarkNotificationsReadAsync();
+    });
+
+    // The backend is the source of truth: reload the badge, and the list that is visible.
     Task IChatListener.OnResyncAsync() => RunAsync(async () =>
     {
         await LoadUnreadAsync();
-        if (IsOpen && Active is null) await LoadContactsAsync();
+        if (IsSystemOpen)
+        {
+            await LoadNotificationsAsync();
+            await MarkNotificationsReadAsync();
+        }
+        else if (IsOpen && Active is null) await LoadContactsAsync();
     });
 
     public ValueTask DisposeAsync()
@@ -175,6 +202,30 @@ public sealed class ChatSession(IChatApi api, IChatEvents events, ICurrentUser c
     {
         try { Unread = await api.GetUnreadCountAsync(); }
         catch (ChatApiException) { /* keep the last known value; the next resync retries */ }
+        try { NotificationUnread = await api.GetNotificationUnreadCountAsync(); }
+        catch (ChatApiException) { /* same */ }
+    }
+
+    private async Task LoadNotificationsAsync()
+    {
+        try
+        {
+            Notifications = await api.GetNotificationsAsync();
+            NotificationUnread = Notifications.Count(n => !n.Read);
+        }
+        catch (ChatApiException) { /* keep the last known list; the next resync retries */ }
+    }
+
+    // The list keeps its Read flags, so what was new stays marked until the panel is reopened.
+    private async Task MarkNotificationsReadAsync()
+    {
+        if (NotificationUnread == 0) return;
+        try
+        {
+            await api.MarkNotificationsReadAsync();
+            NotificationUnread = 0;
+        }
+        catch (ChatApiException) { /* stays unread; the badge shows it after the next resync */ }
     }
 
     private async Task LoadContactsAsync()
@@ -188,6 +239,7 @@ public sealed class ChatSession(IChatApi api, IChatEvents events, ICurrentUser c
         {
             Error = "Chat is unavailable right now.";
         }
+        await LoadNotificationsAsync();
     }
 
     private void CloseThread()
@@ -195,6 +247,7 @@ public sealed class ChatSession(IChatApi api, IChatEvents events, ICurrentUser c
         Active = null;
         Thread = [];
         IsLoadingThread = false;
+        IsSystemOpen = false;
     }
 
     // Lists are replaced rather than changed, so a render never sees a half-updated list.

@@ -1,6 +1,8 @@
 package dk.via.unihome.applicationtier.listing;
 
 import dk.via.unihome.applicationtier.client.ListingClient;
+import dk.via.unihome.applicationtier.notification.NotificationEventPublisher;
+import dk.via.unihome.applicationtier.notification.NotificationEventPublisher.NotificationsCreatedEvent;
 import dk.via.unihome.generated.Listing;
 import dk.via.unihome.generated.ListingType;
 import dk.via.unihome.generated.RentalPeriod;
@@ -24,6 +26,7 @@ public class ListingServiceImpl implements ListingService {
 
     private final ListingClient listingClient;
     private final ListingValidator validator;
+    private final NotificationEventPublisher notificationEvents;
 
     @Override
     public ListingDto createListing(int landlordId, CreateListingDto dto) {
@@ -127,7 +130,12 @@ public class ListingServiceImpl implements ListingService {
 
         try {
             var listing = toProto(dto).toBuilder().setId(listingId).build();
-            return toDto(listingClient.updateListing(landlordId, listing));
+            var response = listingClient.updateListing(landlordId, listing);
+            if (response.getNotifiedTenantIdsCount() > 0) {
+                notificationEvents.notificationsCreated(
+                        new NotificationsCreatedEvent(listingId, response.getNotifiedTenantIdsList()));
+            }
+            return toDto(response.getListing());
         } catch (StatusRuntimeException e) {
             switch (e.getStatus().getCode()) {
                 case PERMISSION_DENIED -> throw new NotALandlordException();
