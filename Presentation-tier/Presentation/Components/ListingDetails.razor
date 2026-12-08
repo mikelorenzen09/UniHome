@@ -21,6 +21,7 @@
     </div>
     <div class="card-body">
         <p class="mb-1"><strong>Address:</strong> @Listing.Street, @Listing.PostalCode @Listing.City, Denmark</p>
+        <p class="mb-1"><strong>Nearest university:</strong> @Listing.UniversityDistance to @Listing.UniversityName</p>
         <p style="white-space: pre-line">@Listing.Description</p>
 
         @if (Listing.Units.Count == 0)

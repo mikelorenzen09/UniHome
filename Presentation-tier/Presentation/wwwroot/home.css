@@ -40,6 +40,10 @@ main > .content:has(> .home-landing) { max-width: none; padding: 0; }
 .home-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1rem, 2.3vw, 2.3rem); }
 .home-property { position: relative; min-width: 0; }
 .home-save { position: absolute; top: .65rem; right: .65rem; }
+.home-distance { position: absolute; top: .65rem; left: .65rem; display: flex; align-items: center; gap: .3rem; max-width: calc(100% - 4.5rem); margin: 0; padding: .22rem .5rem; border-radius: 999px; background: rgba(255, 255, 255, .92); color: var(--home-ink); font-size: .76rem; line-height: 1.2; pointer-events: none; }
+.home-distance svg { flex: none; color: #4a6254; }
+.home-distance strong { flex: none; font-weight: 650; }
+.home-distance-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-property-link, .home-property-link:hover { display: block; color: var(--home-ink); text-decoration: none; }
 .home-property-copy { padding-top: .95rem; }
 

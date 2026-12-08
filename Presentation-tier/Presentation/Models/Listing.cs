@@ -1,9 +1,15 @@
+using System.Globalization;
+
 namespace Presentation.Models;
 
 // a listing as returned by the application tier (amounts in DKK)
 public record Listing(int Id, int LandlordId, string Type, string Title, string Description,
-    string Street, string PostalCode, string City, List<ListingUnit> Units, List<int> ImageIds, int MainImageId)
+    string Street, string PostalCode, string City, string UniversityName, decimal UniversityDistanceKm,
+    List<ListingUnit> Units, List<int> ImageIds, int MainImageId)
 {
+    // e.g. "2.5 km", always with a decimal point
+    public string UniversityDistance => UniversityDistanceKm.ToString("0.0", CultureInfo.InvariantCulture) + " km";
+
     public string MainImage => MainImageId > 0 ? $"listing-images/{Id}/{MainImageId}" : "images/no-photo.svg";
 
     public List<int> OtherImageIds => ImageIds.Where(id => id != MainImageId).ToList();

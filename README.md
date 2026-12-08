@@ -28,15 +28,21 @@ The database settings live in `data-tier/src/main/resources/application.properti
 
 ## Database setup
 
-The script uses the default `postgres` database, so nothing has to be created first. Run it from the project directory:
+Run both from the project directory:
 
 ```powershell
 psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f database/unihome-eer.sql
 ```
 
-The script creates the `unihome_eer` schema with all tables (it does not need a `public` schema), applies the account rules, and adds examples only when the EER schema is new. It can be rerun without duplicating the examples. Back up an existing development database before applying schema changes. A case-insensitive email index requires existing emails not to differ only by letter case.
+Creates or updates the `unihome_eer` schema and its tables in the default `postgres` database.
+It can be rerun after every schema change and keeps your data.
 
-For an older prototype schema, the script adds the `password` column and copies existing `password_hash` values literally. Do not use this migration on a database containing real password hashes. Hibernate does not create or change tables.
+```powershell
+psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f database/demo-data.sql
+```
+
+Replaces all listing data with the same 24 demo listings for the whole team.
+Accounts are kept, but your own listings, leases, chats and saved listings are deleted.
 
 ## How to run (in this order)
 
@@ -82,6 +88,7 @@ FR06 create-listing JSON (camelCase, amounts in DKK, dates `YYYY-MM-DD`, end dat
 ```json
 { "type": "BUILDING", "title": "...", "description": "...",
   "street": "...", "postalCode": "8700", "city": "Horsens", "country": "Denmark",
+  "universityName": "VIA University College", "universityDistanceKm": 2.5,
   "units": [ { "name": "2-room apartment", "sizeM2": 45, "furnished": true, "numberOfRooms": 2,
                "monthlyRent": 6500, "fixedUtilities": 450, "deposit": 13000,
                "quantity": 3, "apartmentNumbers": ["1", "2", "3"],
@@ -90,7 +97,7 @@ FR06 create-listing JSON (camelCase, amounts in DKK, dates `YYYY-MM-DD`, end dat
 
 A unit is one **apartment type**: `quantity` identical apartments (rented whole) that share the details and rental periods, told apart by `apartmentNumbers`. A standalone `APARTMENT` is one unit with quantity 1 and at most one (optional) number; a `BUILDING` has one or more apartment types.
 
-Rules (application tier): `APARTMENT` has exactly one unit, `BUILDING` at least one; number of rooms 1-100; for a building, `quantity` 1-100 and exactly that many apartment numbers, each 1-20 characters without commas and unique in the building; rent > 0, utilities and deposit >= 0 (max 2 decimals); each unit needs at least one period, starting today or later, ending after its start, not overlapping; Danish postal code (1000-9999) and country Denmark. A `400` body looks like `{ "message": "...", "errors": [ { "field": "units[0].apartmentNumbers", "message": "..." } ] }`. Responses add `monthlyTotal` (rent + fixed utilities, per apartment) per unit.
+Rules (application tier): `APARTMENT` has exactly one unit, `BUILDING` at least one; number of rooms 1-100; for a building, `quantity` 1-100 and exactly that many apartment numbers, each 1-20 characters without commas and unique in the building; rent > 0, utilities and deposit >= 0 (max 2 decimals); each unit needs at least one period, starting today or later, ending after its start, not overlapping; Danish postal code (1000-9999) and country Denmark; the nearest university (`universityName`, 1-255 characters, written by the landlord) and the distance to it (`universityDistanceKm`, 0.1-100 km, at most 1 decimal), required when creating and when editing. A `400` body looks like `{ "message": "...", "errors": [ { "field": "units[0].apartmentNumbers", "message": "..." } ] }`. Responses add `monthlyTotal` (rent + fixed utilities, per apartment) per unit.
 
 ### gRPC (data tier, called by the application tier)
 
@@ -111,7 +118,7 @@ Defined in `UniHome.proto`, service `ListingService`:
 | `GetListingsPage` | `GetListingsPageRequest { page, page_size, city, max_price_ore, move_in_date }` | `GetListingsPageResponse { repeated Listing listings, page, page_size, total_count, total_pages }`, or `INVALID_ARGUMENT` if page < 1, page size is not 1-100 or city is longer than 100 characters. `city` "" means all cities, `max_price_ore` 0 any price and `move_in_date` "" any date |
 | `GetCities` | `GetCitiesRequest {}` | `GetCitiesResponse { repeated string cities }`: each city once (letter case merged), sorted |
 
-A `Listing` holds `repeated Unit units`, and each `Unit` holds `quantity`, `repeated string apartment_numbers` and `repeated RentalPeriod periods`, matching the `unihome_eer.listing`, `unit` and `rental_period` tables (`unit.apartment_numbers` stores the numbers as `'1, 2, 3'`). IDs are integers, amounts are whole øre (`int64`, 3500.00 DKK = 350000), dates are `"YYYY-MM-DD"` strings. The data tier saves a listing with all its units and periods in one save call.
+A `Listing` also holds `university_name` and `university_distance_km` (`double`, one decimal; stored as `numeric(4,1)`, so a later distance filter can compare it in SQL). Listings created before these fields existed got `'VIA'` and `1.0` km. A `Listing` holds `repeated Unit units`, and each `Unit` holds `quantity`, `repeated string apartment_numbers` and `repeated RentalPeriod periods`, matching the `unihome_eer.listing`, `unit` and `rental_period` tables (`unit.apartment_numbers` stores the numbers as `'1, 2, 3'`). IDs are integers, amounts are whole øre (`int64`, 3500.00 DKK = 350000), dates are `"YYYY-MM-DD"` strings. The data tier saves a listing with all its units and periods in one save call.
 
 Service `LeaseService` (tenants and their payments, simulated):
 
@@ -139,7 +146,7 @@ Only paid months are stored as `invoice` rows. The next month starts where the l
 - **gRPC**: BloomRPC or Postman (gRPC request) against `localhost:9090`, importing `data-tier/src/main/proto/UniHome.proto` (only the data tier must run).
 - **Database**: `SELECT * FROM unihome_eer.listing;` in `psql`.
 
-Note: the data-tier tests (`ListingServiceTest`) use the real database and the example accounts from `unihome-eer.sql`, so each run adds "Test apartment", "Test building" and "Test flat" listings for `landlord@example.test`.
+Note: the data-tier tests (`ListingServiceTest`) use the real database and the example accounts from `unihome-eer.sql`, so each run adds "Test apartment", "Test building" and "Test flat" listings for `landlord@example.test`. Run `database/demo-data.sql` again afterwards to get back to the demo listings.
 
 ## Rules
 

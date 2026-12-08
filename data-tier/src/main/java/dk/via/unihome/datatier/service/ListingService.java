@@ -32,6 +32,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -96,6 +97,7 @@ public class ListingService {
     listing.setStreet(draft.street());
     listing.setPostalCode(draft.postalCode());
     listing.setCity(draft.city());
+    copyUniversity(draft, listing);
     listing.setStatus(AVAILABLE);
 
     for (var unitDraft : draft.units()) {
@@ -252,6 +254,7 @@ public class ListingService {
     listing.setStreet(draft.street());
     listing.setPostalCode(draft.postalCode());
     listing.setCity(draft.city());
+    copyUniversity(draft, listing);
 
     var wasRented = RENTED.equals(listing.getStatus());
     listing.setStatus(AVAILABLE);
@@ -438,9 +441,15 @@ public class ListingService {
         .toList();
     return new ListingRecord(listing.getId(), listing.getLandlordId(), listing.getListingType(),
         listing.getTitle(), listing.getDescription(),
-        listing.getStreet(), listing.getPostalCode(), listing.getCity(), units,
+        listing.getStreet(), listing.getPostalCode(), listing.getCity(),
+        listing.getUniversityName(), listing.getUniversityDistanceKm().doubleValue(), units,
         listingImageRepository.findImageIds(listing.getId()),
         listingImageRepository.findMainImageIds(listing.getId()).stream().findFirst().orElse(0));
+  }
+
+  private static void copyUniversity(ListingRecord draft, ListingEntity listing) {
+    listing.setUniversityName(draft.universityName());
+    listing.setUniversityDistanceKm(BigDecimal.valueOf(draft.universityDistanceKm()).setScale(1, RoundingMode.HALF_UP));
   }
 
   private static List<String> splitNumbers(String numbers) {

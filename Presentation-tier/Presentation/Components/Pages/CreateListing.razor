@@ -91,6 +91,16 @@
                     <div class="form-text">UniHome only supports properties in Denmark.</div>
                     @FieldMessage("country")
                 </div>
+                <div class="col-md-8">
+                    <label for="universityName" class="form-label">Nearest university</label>
+                    <InputText id="universityName" class="form-control" maxlength="255" placeholder="e.g. VIA University College" @bind-Value="listing.UniversityName"/>
+                    @FieldMessage("universityName")
+                </div>
+                <div class="col-md-4">
+                    <label for="universityDistanceKm" class="form-label">Distance (km)</label>
+                    <InputNumber id="universityDistanceKm" class="form-control" min="0.1" max="100" step="0.1" @bind-Value="listing.UniversityDistanceKm"/>
+                    @FieldMessage("universityDistanceKm")
+                </div>
                 <div class="col-12">
                     <label for="description" class="form-label">Description</label>
                     <InputTextArea id="description" class="form-control" rows="4" maxlength="5000" @bind-Value="listing.Description"/>
@@ -263,6 +273,7 @@ else if (step == Step.Review)
             <dt class="col-sm-3">Type</dt><dd class="col-sm-9">@(IsBuilding ? "Building with apartments" : "Standalone apartment")</dd>
             <dt class="col-sm-3">Title</dt><dd class="col-sm-9">@listing.Title</dd>
             <dt class="col-sm-3">Address</dt><dd class="col-sm-9">@listing.Street, @listing.PostalCode @listing.City, Denmark</dd>
+            <dt class="col-sm-3">Nearest university</dt><dd class="col-sm-9">@(listing.UniversityDistanceKm is { } km && !string.IsNullOrWhiteSpace(listing.UniversityName) ? $"{km.ToString("0.0", CultureInfo.InvariantCulture)} km to {listing.UniversityName.Trim()}" : "–")</dd>
             <dt class="col-sm-3">Description</dt><dd class="col-sm-9" style="white-space: pre-line">@listing.Description</dd>
             @if (IsBuilding)
             {
@@ -484,6 +495,8 @@ else if (step == Step.Review)
             PostalCode = listing.PostalCode,
             City = listing.City,
             Country = "Denmark",
+            UniversityName = listing.UniversityName,
+            UniversityDistanceKm = listing.UniversityDistanceKm,
             Units = units
         };
     }

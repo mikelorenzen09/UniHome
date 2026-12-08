@@ -58,13 +58,13 @@ class ListingEditDatabaseTest {
     var landlordId = landlordId();
     var start = LocalDate.now().plusMonths(1);
     var created = create(landlordId, new ListingRecord(0, 0, "BUILDING", "Test edited building",
-        "Created by ListingEditDatabaseTest", "Testvej 3", "8700", "Horsens", List.of(
+        "Created by ListingEditDatabaseTest", "Testvej 3", "8700", "Horsens", "VIA", 1.0, List.of(
             unit(0, "2-room", "1", period(0, start)),
             unit(0, "Studio", "2", period(0, start))), List.of()));
     var twoRoom = created.units().get(0);
 
     var edited = listingService.updateListing(landlordId, new ListingRecord(created.id(), 0, "BUILDING",
-        "Test edited building (renovated)", "Edited", "Testvej 3", "8700", "Horsens", List.of(
+        "Test edited building (renovated)", "Edited", "Testvej 3", "8700", "Horsens", "VIA", 1.0, List.of(
             unit(twoRoom.id(), "Bigger 2-room", "1", twoRoom.periods().get(0), period(0, start.plusYears(1))),
             unit(0, "Penthouse", "3", period(0, start))), List.of())).listing();
 
@@ -79,7 +79,7 @@ class ListingEditDatabaseTest {
 
     var moved = period(penthouse.periods().get(0).id(), start.plusMonths(2));
     var again = listingService.updateListing(landlordId, new ListingRecord(created.id(), 0, "BUILDING",
-        edited.title(), "Edited twice", "Testvej 3", "8700", "Horsens", List.of(
+        edited.title(), "Edited twice", "Testvej 3", "8700", "Horsens", "VIA", 1.0, List.of(
             unit(twoRoom.id(), "Bigger 2-room", "1", twoRoom.periods().get(0)),
             unit(penthouse.id(), "Penthouse", "3", moved)), List.of())).listing();
 
@@ -100,9 +100,9 @@ class ListingEditDatabaseTest {
     var landlordId = landlordId();
     var start = LocalDate.now().plusMonths(1);
     var created = create(landlordId, new ListingRecord(0, 0, "BUILDING", "Test rejected edit",
-        "Created by ListingEditDatabaseTest", "Testvej 4", "8700", "Horsens", List.of(unit(0, "Studio", "1", period(0, start))), List.of()));
+        "Created by ListingEditDatabaseTest", "Testvej 4", "8700", "Horsens", "VIA", 1.0, List.of(unit(0, "Studio", "1", period(0, start))), List.of()));
 
-    var draft = new ListingRecord(created.id(), 0, "BUILDING", "Should not be saved", "Edited", "Testvej 4", "8700", "Horsens",
+    var draft = new ListingRecord(created.id(), 0, "BUILDING", "Should not be saved", "Edited", "Testvej 4", "8700", "Horsens", "VIA", 1.0,
         List.of(unit(0, "New unit", "2", period(0, start)), unit(Integer.MAX_VALUE, "Foreign", "3", period(0, start))), List.of());
     assertThrows(IllegalArgumentException.class, () -> listingService.updateListing(landlordId, draft));
 
@@ -117,7 +117,7 @@ class ListingEditDatabaseTest {
     var landlordId = landlordId();
     var start = LocalDate.now().plusMonths(1);
     var building = listingService.createListing(landlordId, new ListingRecord(0, 0, "BUILDING",
-        "Building with an announcement", "Test listing", "Testvej 6", "8700", "Horsens",
+        "Building with an announcement", "Test listing", "Testvej 6", "8700", "Horsens", "VIA", 1.0,
         List.of(unit(0, "Studio", "1", period(0, start))), List.of()));
     var notice = announcementService.publish(landlordId, building.id(), "Water outage", "Starts at noon.");
     assertNotNull(notice.createdAt());

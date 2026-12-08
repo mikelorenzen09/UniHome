@@ -16,6 +16,7 @@ import dk.via.unihome.datatier.repository.SavedListingRepository;
 import dk.via.unihome.datatier.repository.UnitRepository;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -46,6 +47,8 @@ class ListingServiceTenantTest {
     var listing = new ListingEntity();
     listing.setId(5);
     listing.setLandlordId(2);
+    listing.setUniversityName("VIA");
+    listing.setUniversityDistanceKm(BigDecimal.ONE);
     when(listings.findByIdAndStatusNot(5, "WITHDRAWN")).thenReturn(Optional.of(listing));
 
     assertTrue(service.saveListing(1, 5));

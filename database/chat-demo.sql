@@ -32,9 +32,10 @@ BEGIN
     END IF;
 
     INSERT INTO unihome_eer.listing(landlord_id, title, description, english_description,
-                                    street, postal_code, city, listing_type, status)
+                                    street, postal_code, city, listing_type, status,
+                                    university_name, university_distance_km)
     VALUES (v_landlord, 'Chat demo flat', 'Demo listing for chat testing', 'Demo listing for chat testing',
-            'Demovej 1', '8700', 'Horsens', 'APARTMENT', 'RENTED')
+            'Demovej 1', '8700', 'Horsens', 'APARTMENT', 'RENTED', 'VIA', 1.0)
     RETURNING listing_id INTO v_listing;
 
     INSERT INTO unihome_eer.unit(listing_id, name, size, furnished, monthly_rent,

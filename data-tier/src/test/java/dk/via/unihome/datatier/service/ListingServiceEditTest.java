@@ -67,6 +67,8 @@ class ListingServiceEditTest {
     building.setLandlordId(LANDLORD);
     building.setListingType("BUILDING");
     building.setTitle("Old title");
+    building.setUniversityName("AU Herning");
+    building.setUniversityDistanceKm(new BigDecimal("2.5"));
     building.setStatus("AVAILABLE");
     twoRoom = unit(10, "2-room", period(100, "2027-01-01", "2027-07-01"));
     studio = unit(11, "Studio", period(101, "2027-01-01", "2027-07-01"));
@@ -98,6 +100,8 @@ class ListingServiceEditTest {
     var result = service.updateListing(LANDLORD, draft).listing();
 
     assertEquals("New title", building.getTitle());
+    assertEquals("VIA", building.getUniversityName());
+    assertEquals(new BigDecimal("1.0"), building.getUniversityDistanceKm());
     assertEquals("Bigger 2-room", twoRoom.getName());
     assertEquals(LocalDate.parse("2027-02-01"), twoRoom.getPeriods().iterator().next().getStartDate());
     assertFalse(building.getUnits().contains(studio));
@@ -304,7 +308,7 @@ class ListingServiceEditTest {
   }
 
   private static ListingRecord listing(int id, String type, String title, UnitRecord... units) {
-    return new ListingRecord(id, 0, type, title, "Description", "Examplevej 1", "8700", "Horsens", List.of(units), List.of());
+    return new ListingRecord(id, 0, type, title, "Description", "Examplevej 1", "8700", "Horsens", "VIA", 1.0, List.of(units), List.of());
   }
 
   private static UnitRecord unitRecord(int id, String name, RentalPeriodRecord period) {

@@ -57,7 +57,7 @@ class LeaseServiceTest {
     var unit = new UnitRecord(0, "Studio", 30, true, 1, 500000, 50000, 1000000, 2, List.of("1", "2"),
         List.of(new RentalPeriodRecord(0, start, start.plusYears(1))));
     listing = listingService.createListing(landlordId, new ListingRecord(0, 0, "BUILDING", "Test rent building",
-        "Created by LeaseServiceTest", "Testvej 9", "8700", "Horsens", List.of(unit), List.of()));
+        "Created by LeaseServiceTest", "Testvej 9", "8700", "Horsens", "VIA", 1.0, List.of(unit), List.of()));
   }
 
   @AfterEach
@@ -162,7 +162,7 @@ class LeaseServiceTest {
     var newPeriod = new UnitRecord(unit.id(), unit.name(), 30, true, 1, 500000, 50000, 1000000, 2, List.of("1", "2"),
         List.of(new RentalPeriodRecord(0, period.startDate(), period.endDate())));
     listingService.updateListing(landlordId, new ListingRecord(listing.id(), 0, "BUILDING", listing.title(),
-        "Edited", "Testvej 9", "8700", "Horsens", List.of(newPeriod), List.of()));
+        "Edited", "Testvej 9", "8700", "Horsens", "VIA", 1.0, List.of(newPeriod), List.of()));
 
     assertEquals("AVAILABLE", status());
     assertTrue(isInBrowseHomes());
@@ -195,7 +195,7 @@ class LeaseServiceTest {
     var twoPeriods = new UnitRecord(unit.id(), unit.name(), 30, true, 1, 500000, 50000, 1000000, 2, List.of("1", "2"),
         List.of(first, new RentalPeriodRecord(0, first.endDate().plusDays(1), first.endDate().plusYears(1))));
     listingService.updateListing(landlordId, new ListingRecord(listing.id(), 0, "BUILDING", listing.title(),
-        "Edited", "Testvej 9", "8700", "Horsens", List.of(twoPeriods), List.of()));
+        "Edited", "Testvej 9", "8700", "Horsens", "VIA", 1.0, List.of(twoPeriods), List.of()));
 
     leaseService.rent(tenantId, listing.id(), first.id(), "1");
     assertTrue(isFoundFor(first.startDate()), "apartment 2 is still free");
@@ -304,7 +304,7 @@ class LeaseServiceTest {
     var moved = new UnitRecord(unit.id(), unit.name(), 30, true, 1, 500000, 50000, 1000000, 2, List.of("1", "2"),
         List.of(new RentalPeriodRecord(period.id(), period.startDate().plusMonths(1), period.endDate())));
     var draft = new ListingRecord(listing.id(), 0, "BUILDING", listing.title(), "Edited", "Testvej 9", "8700",
-        "Horsens", List.of(moved), List.of());
+        "Horsens", "VIA", 1.0, List.of(moved), List.of());
 
     assertThrows(AlreadyRentedException.class, () -> listingService.updateListing(landlordId, draft));
     var reread = listingService.getListingById(listing.id());
