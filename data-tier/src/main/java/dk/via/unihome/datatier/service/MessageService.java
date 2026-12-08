@@ -5,8 +5,6 @@ import dk.via.unihome.datatier.model.ChatMessageRecord;
 
 import java.util.List;
 
-// What the data tier offers for chat. Used by GrpcChatServer.
-// Methods that take a conversation throw ChatException (see ConversationAccess and MessageContentPolicy).
 public interface MessageService {
 
     List<ChatContactRecord> getContacts(int userId);

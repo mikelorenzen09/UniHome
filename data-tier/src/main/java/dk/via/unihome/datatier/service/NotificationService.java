@@ -16,7 +16,6 @@ public class NotificationService {
     private final NotificationRepository notifications;
     private final UnitRepository units;
 
-    // newest first
     @Transactional(readOnly = true)
     public List<NotificationRecord> getForTenant(int tenantId) {
         return notifications.findByTenantIdOrderByCreatedAtDesc(tenantId).stream()
@@ -29,7 +28,6 @@ public class NotificationService {
         return (int) notifications.countByTenantIdAndReadFalse(tenantId);
     }
 
-    // changes several rows, so all of them or none
     @Transactional
     public void markAllRead(int tenantId) {
         var unread = notifications.findByTenantIdAndReadFalse(tenantId);
@@ -37,7 +35,6 @@ public class NotificationService {
         notifications.saveAll(unread);
     }
 
-    // the table only stores the unit, the "View listing" link needs its listing
     private NotificationRecord toRecord(NotificationEntity notification) {
         var listingId = units.findById(notification.getUnitId()).orElseThrow().getListing().getId();
         return new NotificationRecord(notification.getId(), listingId, notification.getContent(),

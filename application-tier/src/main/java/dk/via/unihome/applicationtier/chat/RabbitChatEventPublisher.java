@@ -8,7 +8,6 @@ import org.springframework.amqp.core.FanoutExchange;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Component;
 
-// ChatEventPublisher over RabbitMQ: one fanout exchange, one queue per Blazor server.
 @Component
 public class RabbitChatEventPublisher implements ChatEventPublisher {
   private static final Logger LOG = LoggerFactory.getLogger(RabbitChatEventPublisher.class);
@@ -24,7 +23,6 @@ public class RabbitChatEventPublisher implements ChatEventPublisher {
   @Override
   public void messageSent(MessageSentEvent event) {
     try {
-      // Fanout ignores the routing key: every bound queue gets a copy.
       rabbit.convertAndSend(exchange.getName(), "", event);
       LOG.info("Published MessageSent [{}] for lease [{}]", event.messageId(), event.leaseId());
     } catch (AmqpException e) {

@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(LeaseController.class)
-@Import({LeaseService.class, HeaderCurrentUserProvider.class})
+@Import({LeaseServiceImpl.class, HeaderCurrentUserProvider.class})
 class LeaseControllerTest {
 
   private static final String ACCEPTED = """

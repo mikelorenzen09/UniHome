@@ -9,7 +9,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
-// REST entry point for chat. The caller is resolved by CurrentUserProvider (see the user package).
 @RestController
 @RequestMapping("/api/chat")
 @RequiredArgsConstructor

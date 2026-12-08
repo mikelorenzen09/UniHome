@@ -13,7 +13,6 @@ class ListingValidatorTest {
   private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
   private final ListingValidator validator = new ListingValidator();
 
-  // An apartment type with one apartment per number (at least one apartment)
   private static CreateUnitDto apartments(String name, String rent, List<String> numbers, CreateRentalPeriodDto... periods) {
     return new CreateUnitDto(name, 45, true, 2, new BigDecimal(rent), new BigDecimal("400"), new BigDecimal("3500"),
         Math.max(1, numbers.size()), numbers, List.of(periods));

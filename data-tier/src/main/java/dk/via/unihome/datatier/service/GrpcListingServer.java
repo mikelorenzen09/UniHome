@@ -63,7 +63,6 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
       responseObserver.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
       return;
     } catch (DateTimeParseException | DataIntegrityViolationException e) {
-      // The application tier validates first, so this only happens if a request skips it
       responseObserver.onError(Status.INVALID_ARGUMENT.withDescription("Invalid listing data").asRuntimeException());
       return;
     }
@@ -240,7 +239,6 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
       responseObserver.onError(Status.FAILED_PRECONDITION.withDescription(e.getMessage()).asRuntimeException());
       return;
     } catch (IllegalArgumentException | DateTimeParseException | DataIntegrityViolationException e) {
-      // application tier validates first, so this only happens if a request skips it
       responseObserver.onError(Status.INVALID_ARGUMENT.withDescription("Invalid listing data").asRuntimeException());
       return;
     }
@@ -350,7 +348,6 @@ public class GrpcListingServer extends ListingServiceGrpc.ListingServiceImplBase
       return builder.build();
     }
 
-    // Keeps the ids: createListing ignores them, updateListing uses them to match existing units and periods
     static ListingRecord fromProto(Listing listing) {
       var units = listing.getUnitsList().stream()
           .map(unit -> new UnitRecord(unit.getId(), unit.getName(), unit.getSizeM2(), unit.getFurnished(),

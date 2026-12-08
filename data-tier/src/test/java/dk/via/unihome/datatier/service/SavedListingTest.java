@@ -19,8 +19,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-// Uses the example accounts from database/unihome-eer.sql. Each test saves a listing it created itself,
-// because the example tenant already has saved listings from the script.
 @SpringBootTest(properties = "spring.grpc.server.port=0")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SavedListingTest {
@@ -41,7 +39,6 @@ class SavedListingTest {
   private int landlordId;
   private int listingId;
 
-  // One listing for all tests, deleted afterwards so it doesn't show on the public pages
   @BeforeAll
   void createListing() {
     tenantId = accountRepository.findByEmailIgnoreCase("tenant@example.test").orElseThrow().getId();

@@ -9,7 +9,6 @@ import java.math.BigDecimal;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-// A rentable unit: the whole apartment, or one room in a building
 @Entity
 @Table(name = "unit", schema = "unihome_eer")
 @Getter
@@ -22,7 +21,6 @@ public class UnitEntity {
   @Column(name = "unit_id")
   private Integer id;
 
-  // The default would be "listing_listing_id", so the real column name is needed here
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "listing_id")
   private ListingEntity listing;
@@ -30,13 +28,13 @@ public class UnitEntity {
   private String name;
   private Integer size;
   private boolean furnished;
-  private BigDecimal monthlyRent; // DKK
-  private BigDecimal fixedUtilities; // DKK
-  private BigDecimal deposit; // DKK
-  private String status; // PUBLISHED or WITHDRAWN
+  private BigDecimal monthlyRent;
+  private BigDecimal fixedUtilities;
+  private BigDecimal deposit;
+  private String status;
   private Integer numberOfRooms;
-  private Integer quantity; // how many identical apartments
-  private String apartmentNumbers; // e.g. "1, 2, 3, 4"
+  private Integer quantity;
+  private String apartmentNumbers;
 
   @OneToMany(mappedBy = "unit", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
   @OrderBy("startDate")

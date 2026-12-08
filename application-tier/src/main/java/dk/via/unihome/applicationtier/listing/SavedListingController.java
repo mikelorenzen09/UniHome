@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-// The signed-in tenant's saved listings. Used the chat.user package here since it helps
 @RestController
 @RequestMapping("/api/saved-listings")
 @RequiredArgsConstructor
@@ -34,8 +33,8 @@ public class SavedListingController {
     public ResponseEntity<?> saveListing(@CurrentUser int userId, @PathVariable int listingId) {
         try {
             return listingService.saveListing(userId, listingId)
-                    ? ResponseEntity.noContent().build() // lisitng saved
-                    : ResponseEntity.notFound().build(); // listing not found
+                    ? ResponseEntity.noContent().build()
+                    : ResponseEntity.notFound().build();
         } catch (NotATenantException e) {
             return notATenant();
         }

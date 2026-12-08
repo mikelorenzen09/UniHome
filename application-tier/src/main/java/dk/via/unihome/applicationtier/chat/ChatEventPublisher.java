@@ -2,7 +2,6 @@ package dk.via.unihome.applicationtier.chat;
 
 import dk.via.unihome.applicationtier.chat.ChatDtos.MessageSentEvent;
 
-// Tells interested parties (the presentation tier) that a message was stored.
 public interface ChatEventPublisher {
 
   /**

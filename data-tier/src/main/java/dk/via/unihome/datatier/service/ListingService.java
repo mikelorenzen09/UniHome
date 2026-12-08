@@ -46,13 +46,10 @@ import java.util.TreeMap;
 @Service
 public class ListingService {
 
-  // status of a listing
   private static final String AVAILABLE = "AVAILABLE";
   private static final String WITHDRAWN = "WITHDRAWN";
-  // status of a unit and of a rental period
   private static final String PUBLISHED = "PUBLISHED";
   private static final String OFFERED = "OFFERED";
-  // higher and later than any real price and start date, for a search without that filter
   private static final BigDecimal ANY_PRICE = new BigDecimal("999999999999");
   private static final LocalDate ANY_START = LocalDate.of(9999, 12, 31);
   private static final String RENTED = "RENTED";
@@ -89,7 +86,6 @@ public class ListingService {
   }
 
   public ListingRecord createListing(int landlordId, ListingRecord draft) {
-    // Only an existing landlord account may publish (FR06 ALT*2)
     requireLandlord(landlordId);
 
     var listing = new ListingEntity();
@@ -112,19 +108,15 @@ public class ListingService {
       listing.addUnit(unit);
     }
 
-    // One save call: the cascade saves the units and periods with the listing,
-    // so they are stored together or not at all (FR06 ALT*3)
     return toRecord(listingRepository.saveAndFlush(listing));
   }
 
-  // The listings with something free to rent, newest first
   public List<ListingRecord> getListings() {
     return listingRepository.findByStatusOrderByIdDesc(AVAILABLE).stream()
         .map(this::toRecord)
         .toList();
   }
 
-  // Also finds a rented listing, so its tenant and landlord can still open it
   public ListingRecord getListingById(int id) {
     return listingRepository.findByIdAndStatusNot(id, WITHDRAWN)
         .map(this::toRecord)
@@ -138,7 +130,6 @@ public class ListingService {
     try {
       savedListingRepository.saveAndFlush(new SavedListingEntity(tenantId, listingId));
     } catch (DataIntegrityViolationException e) {
-      // A second click saved it a moment earlier: the unique index refused the duplicate, which is fine
     }
     return true;
   }
@@ -155,16 +146,11 @@ public class ListingService {
         .toList();
     return listingRepository.findAllById(listingIds).stream()
         .filter(listing -> !WITHDRAWN.equals(listing.getStatus()))
-        // newest first
         .sorted(Comparator.comparingInt(listing -> listingIds.indexOf(listing.getId())))
         .map(this::toRecord)
         .toList();
   }
 
-  // One page of available listings, newest first. Pages start at 1.
-  // A city ("" for all) keeps only listings whose city contains that text, ignoring letter case.
-  // A max price (0 for any) is the monthly total, rent + utilities. A move-in date (null for any) keeps only
-  // homes with a free rental period that includes that day.
   public ListingPageRecord getListingsPage(int page, int pageSize, String city, long maxPriceOre, LocalDate moveIn) {
     if (page < 1 || pageSize < 1 || pageSize > 100) {
       throw new IllegalArgumentException("Page must be 1 or more and page size between 1 and 100");
@@ -176,14 +162,11 @@ public class ListingService {
     if (maxPriceOre < 0) {
       throw new IllegalArgumentException("The max price can't be negative");
     }
-    // PageRequest counts pages from 0
     var pageable = PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.DESC, "id"));
     Page<ListingEntity> result;
     if (maxPriceOre > 0 || moveIn != null) {
-      // a filter that isn't used gets a value that every period passes
       var maxPrice = maxPriceOre > 0 ? toDkk(maxPriceOre) : ANY_PRICE;
       var startBy = moveIn != null ? moveIn : ANY_START;
-      // a period that has ended can't be rented, whatever the move-in date
       var today = LocalDate.now();
       var endAfter = moveIn != null && moveIn.isAfter(today) ? moveIn : today;
       result = listingRepository.findByFilter(AVAILABLE, search, maxPrice, startBy, endAfter, pageable);
@@ -198,8 +181,6 @@ public class ListingService {
     return new ListingPageRecord(listings, page, pageSize, result.getTotalElements(), result.getTotalPages());
   }
 
-  // The cities with available listings, each once and sorted. The same city can be stored with
-  // different letter case ("Horsens", "horsens"), so they are merged, keeping a capitalised spelling.
   public List<String> getCities() {
     var cities = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
     for (var city : listingRepository.findCitiesByStatus(AVAILABLE)) {
@@ -210,7 +191,6 @@ public class ListingService {
     return List.copyOf(cities.values());
   }
 
-  // The listings the landlord has posted, rented ones too, newest first
   public List<ListingRecord> getLandlordListings(int landlordId) {
     requireLandlord(landlordId);
     return listingRepository.findByLandlordIdAndStatusNotOrderByIdDesc(landlordId, WITHDRAWN).stream()
@@ -258,8 +238,6 @@ public class ListingService {
         image.isMain());
   }
 
-  // Changes the landlord's listing. Units and periods are matched by id: an id of 0 is new,
-  // and any unit or period left out of the draft is deleted. A listing that is rented cannot be changed.
   @Transactional
   public ListingUpdateRecord updateListing(int landlordId, ListingRecord draft) {
     requireLandlord(landlordId);
@@ -276,7 +254,6 @@ public class ListingService {
     listing.setCity(draft.city());
 
     var wasRented = RENTED.equals(listing.getStatus());
-    // its last lease has ended, so it can be rented again
     listing.setStatus(AVAILABLE);
 
     var published = new HashMap<Integer, UnitEntity>();
@@ -308,17 +285,14 @@ public class ListingService {
     var removedPeriodIds = new ArrayList<>(removedPeriods.stream().map(RentalPeriodEntity::getId).toList());
     removedUnits.forEach(unit -> removedPeriodIds.addAll(periodIds(unit)));
 
-    // rows that point at the removed units and periods go first, then the periods and units themselves
     deleteEndedLeases(removedPeriodIds, today);
     if (!removedUnitIds.isEmpty()) {
       savedListingRepository.deleteByUnitIdIn(removedUnitIds);
       notificationRepository.deleteByUnitIdIn(removedUnitIds);
     }
-    // out of the sets too, or saving the listing (cascade = ALL) would try to save them again
     removedPeriods.forEach(period -> period.getUnit().getPeriods().remove(period));
     removedUnits.forEach(unit -> listing.getUnits().remove(unit));
     rentalPeriodRepository.deleteAll(removedPeriods);
-    // deleting a unit also deletes its periods (cascade = ALL on UnitEntity.periods)
     unitRepository.deleteAll(removedUnits);
 
     var saved = listingRepository.saveAndFlush(listing);
@@ -326,8 +300,6 @@ public class ListingService {
     return new ListingUpdateRecord(toRecord(saved), notified);
   }
 
-  // deletes the listing from the database
-  // a listing that is rented cannot be deleted
   @Transactional
   public void deleteListing(int landlordId, int listingId) {
     requireLandlord(landlordId);
@@ -345,8 +317,6 @@ public class ListingService {
     listingRepository.delete(listing);
   }
 
-  // Ended leases of these periods, with their messages and invoices
-  // a lease that is still running is kept, so if one was signed after requireNotRented, deleting its period fails and all is rolled back
   private void deleteEndedLeases(Collection<Integer> periodIds, LocalDate today) {
     if (periodIds.isEmpty()) return;
     var ended = leaseRepository.findByPeriodIdIn(periodIds).stream()
@@ -363,7 +333,6 @@ public class ListingService {
     return unit.getPeriods().stream().map(RentalPeriodEntity::getId).toList();
   }
 
-  // rented = a lease that hasn't ended yet, like LeaseService counts an ended period
   private void requireNotRented(ListingEntity listing, LocalDate today) {
     leaseRepository.findByListingId(listing.getId()).stream()
         .map(LeaseEntity::getEndDate)
@@ -375,14 +344,12 @@ public class ListingService {
         });
   }
 
-  // a listing of this landlord that isn't withdrawn
   private ListingEntity findOwnListing(int landlordId, int listingId) {
     return listingRepository.findByIdAndStatusNot(listingId, WITHDRAWN)
         .filter(listing -> listing.getLandlordId() == landlordId)
         .orElseThrow(() -> new ListingNotFoundException(listingId));
   }
 
-  // returns the ids of the tenants who were notified
   private List<Integer> notifySavers(ListingEntity listing) {
     var savers = savedListingRepository.findByListingIdAndUnitIdIsNull(listing.getId());
     if (savers.isEmpty()) return List.of();
@@ -393,8 +360,6 @@ public class ListingService {
         .orElseThrow()
         .getId();
 
-    // Instant here, not LocalDate because a date-only value would clash
-    // with the unique key if the listing frees up e.g. twice in one day
     var now = Instant.now();
     var content = "Your saved apartment in " + listing.getTitle() + " is available to rent again.";
 
@@ -404,7 +369,6 @@ public class ListingService {
     return savers.stream().map(SavedListingEntity::getTenantId).toList();
   }
 
-  // returns the periods left out of the drafts, which the caller deletes
   private static List<RentalPeriodEntity> updatePeriods(UnitEntity unit, List<RentalPeriodRecord> drafts) {
     var offered = new HashMap<Integer, RentalPeriodEntity>();
     unit.getPeriods().stream()
@@ -461,8 +425,6 @@ public class ListingService {
         .orElseThrow(() -> new NotATenantException(accountId));
   }
 
-  // Convert entities to plain records, so the gRPC layer never sees JPA entities.
-  // Only published units and offered periods are shown.
   private ListingRecord toRecord(ListingEntity listing) {
     var units = listing.getUnits().stream()
         .filter(unit -> PUBLISHED.equals(unit.getStatus()))
@@ -481,18 +443,15 @@ public class ListingService {
         listingImageRepository.findMainImageIds(listing.getId()).stream().findFirst().orElse(0));
   }
 
-  // "1, 2, 3" -> ["1", "2", "3"]; "" -> []
   private static List<String> splitNumbers(String numbers) {
     if (numbers == null || numbers.isBlank()) return List.of();
     return Arrays.stream(numbers.split(",")).map(String::strip).toList();
   }
 
-  // øre -> DKK: 350050 -> 3500.50
   private static BigDecimal toDkk(long ore) {
     return BigDecimal.valueOf(ore, 2);
   }
 
-  // DKK -> øre: 3500.50 -> 350050
   private static long toOre(BigDecimal dkk) {
     return dkk.movePointRight(2).longValueExact();
   }

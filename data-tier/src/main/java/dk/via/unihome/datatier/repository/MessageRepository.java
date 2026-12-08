@@ -9,7 +9,6 @@ import org.springframework.data.repository.query.Param;
 import java.util.Collection;
 import java.util.List;
 
-// Storing and reading messages. Who belongs to a conversation is in ConversationRepository.
 public interface MessageRepository extends JpaRepository<MessageEntity, Integer> {
 
     @Query(value = "SELECT count(*)::int FROM unihome_eer.message m "

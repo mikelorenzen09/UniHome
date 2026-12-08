@@ -10,8 +10,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-// FR06 step 5: checks required fields, prices, dates and that the property is in Denmark.
-// Collects every problem instead of stopping at the first, so the landlord sees all of them (ALT*1).
 @Component
 public class ListingValidator {
 
@@ -69,7 +67,6 @@ public class ListingValidator {
       errors.add(new FieldErrorDto("units", "Add at least one apartment."));
     if (units.size() > 100) errors.add(new FieldErrorDto("units", "A listing can have at most 100 apartment types."));
 
-    // Apartment numbers must be unique in the whole building, e.g. not "2" in two apartment types
     var usedNumbers = new HashSet<String>();
     for (int u = 0; u < units.size(); u++) {
       var unit = units.get(u);
@@ -95,7 +92,6 @@ public class ListingValidator {
                                           boolean isBuilding, Set<String> usedNumbers) {
     var numbers = unit.apartmentNumbers() == null ? List.<String>of() : unit.apartmentNumbers();
     if (!isBuilding) {
-      // A standalone apartment is one apartment; its number (e.g. "st. tv") is optional
       if (unit.quantity() != null && unit.quantity() != 1)
         errors.add(new FieldErrorDto(path + ".quantity", "A standalone apartment is one apartment."));
       if (numbers.size() > 1)
@@ -109,7 +105,6 @@ public class ListingValidator {
 
     for (var number : numbers) {
       var value = number == null ? "" : number.strip();
-      // Numbers are stored comma-separated, so a comma inside a number is not allowed
       if (value.isEmpty() || value.length() > 20 || value.contains(",")) {
         errors.add(new FieldErrorDto(path + ".apartmentNumbers",
             "Each apartment number must be 1-20 characters, without commas."));
@@ -140,7 +135,6 @@ public class ListingValidator {
       if (start != null && end != null && !end.isAfter(start))
         errors.add(new FieldErrorDto(path + ".endDate", "The end date must be after the start date."));
       if (start != null && end != null && end.isAfter(start)) {
-        // End dates are exclusive, so one period may end on the day the next one starts
         for (var other : valid) {
           if (start.isBefore(other[1]) && other[0].isBefore(end)) {
             errors.add(new FieldErrorDto(path, "Rental periods for the same unit must not overlap."));

@@ -5,7 +5,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-// Chat use cases. Depends only on abstractions: where data is stored and how events are published.
 @Service
 public class ChatService {
   private final ChatGateway gateway;
@@ -29,7 +28,6 @@ public class ChatService {
   }
 
   public ChatMessageDto send(int conversationId, int userId, String content) {
-    // Store first; if that fails, nothing is published.
     ChatMessageDto saved = gateway.sendMessage(conversationId, userId, content);
     events.messageSent(MessageSentEvent.from(saved));
     return saved;

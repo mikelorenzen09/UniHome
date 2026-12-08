@@ -36,7 +36,6 @@ class ListingEditDatabaseTest {
   @Autowired
   private AnnouncementRepository announcementRepository;
 
-  // listings this test created, removed even when an assertion fails
   private final List<Integer> createdIds = new ArrayList<>();
 
   @AfterEach

@@ -121,7 +121,7 @@ Service `LeaseService` (tenants and their payments, simulated):
 | `GetLeasePayments` | `LeasePaymentsRequest { tenant_id, lease_id }` | `LeasePayments { repeated Invoice invoices, Invoice next_payment, next_payment_payable }`; `next_payment` is unset when every month is paid; `NOT_FOUND` if the lease is not the tenant's |
 | `PayNextMonth` | `LeasePaymentsRequest { tenant_id, lease_id }` | the paid `Invoice`; `NOT_FOUND` as above; `FAILED_PRECONDITION` if all months are paid, the month is already paid, or it is more than one month before its due date |
 
-Service `NotificationService` (`Notification.proto`, FR17):
+Service `NotificationService` (`UniHome.proto`, FR17):
 
 | RPC | Request | Response |
 | --- | --- | --- |

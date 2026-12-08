@@ -35,11 +35,9 @@ import java.util.Locale;
 @Service
 public class LeaseService {
 
-  // status of a listing
   private static final String AVAILABLE = "AVAILABLE";
   private static final String RENTED = "RENTED";
   private static final String WITHDRAWN = "WITHDRAWN";
-  // status of a unit and of a rental period
   private static final String PUBLISHED = "PUBLISHED";
   private static final String OFFERED = "OFFERED";
   private static final ZoneId DENMARK = ZoneId.of("Europe/Copenhagen");
@@ -85,7 +83,6 @@ public class LeaseService {
         .filter(account -> "TENANT".equals(account.getRole()))
         .orElseThrow(() -> new NotATenantException(tenantId));
     var listing = findListing(listingId);
-    // one tenant at a time per listing, so whoever rents the last apartment sees that nothing is left
     listingRepository.findOwnedListingForUpdate(listing.getLandlordId(), listingId);
 
     UnitEntity unit = null;
@@ -106,7 +103,6 @@ public class LeaseService {
     if (!freeApartmentNumbers(unit, period).contains(number))
       throw new RentException("This apartment is already rented for this period.");
 
-    // if the last tenant cancelled, the new lease starts when theirs ends
     var start = period.getStartDate();
     for (var old : leaseRepository.findByPeriodIdIn(List.of(period.getId()))) {
       if (old.getApartmentNumber().equals(number) && old.getEndDate().isAfter(start)) start = old.getEndDate();
@@ -124,10 +120,8 @@ public class LeaseService {
     lease.setDeposit(unit.getDeposit());
     lease.setContractText(contract(listing, unit, number, start, period.getEndDate()));
     lease.setAcceptedAt(OffsetDateTime.now());
-    // the unique index stops two leases on the same apartment
     leaseRepository.saveAndFlush(lease);
 
-    // nothing left to rent: the listing disappears from Browse homes
     if (getRentOptions(listingId).isEmpty()) {
       listing.setStatus(RENTED);
       listingRepository.save(listing);
@@ -164,8 +158,6 @@ public class LeaseService {
         next == null ? null : toRecord(next), next != null && isPayable(next));
   }
 
-  // Pays the next unpaid month of the lease. A month can be paid from one month before it is due,
-  // so the tenant can pay the coming month but not months further ahead.
   @Transactional
   public InvoiceRecord payNextMonth(int tenantId, int leaseId) {
     var lease = findTenantLease(tenantId, leaseId);
@@ -174,7 +166,6 @@ public class LeaseService {
     if (!isPayable(invoice))
       throw new PaymentException("The next month can be paid from " + invoice.getDueDate().minusMonths(1) + ".");
     invoice.setPaidAt(OffsetDateTime.now());
-    // the unique (lease_id, period_start) index stops paying the same month twice
     invoiceRepository.saveAndFlush(invoice);
     return toRecord(invoice);
   }
@@ -229,7 +220,6 @@ public class LeaseService {
     return result;
   }
 
-  // cancelled 15 March -> ends 31 May
   static LocalDate cancelEndDate(LocalDate today) {
     return today.plusMonths(2).with(TemporalAdjusters.lastDayOfMonth());
   }
@@ -256,7 +246,6 @@ public class LeaseService {
     return new LeaseCancellationRecord(lease.getId(), false, end, depositOre, unpaidOre, depositOre - unpaidOre);
   }
 
-  // unpaid months the deposit can pay for
   private static List<InvoiceEntity> monthsPaidByDeposit(LeaseEntity lease, List<InvoiceEntity> invoices,
                                                         LocalDate today) {
     var months = new ArrayList<>(invoices);
@@ -282,7 +271,6 @@ public class LeaseService {
     return lease;
   }
 
-  // Who rents what in all the landlord's listings. Leases that have ended are left out.
   public List<RentedApartmentRecord> getRentedApartments(int landlordId) {
     accountRepository.findById(landlordId)
         .filter(account -> "LANDLORD".equals(account.getRole()))
@@ -299,7 +287,6 @@ public class LeaseService {
         .filter(lease -> lease.getEndDate().isAfter(today))
         .toList();
 
-    // all the tenants in one query, not one query per lease
     var names = new HashMap<Integer, String>();
     for (var tenant : accountRepository.findAllById(leases.stream().map(LeaseEntity::getTenantId).toList())) {
       names.put(tenant.getId(), tenant.getFirstName() + " " + tenant.getLastName());
@@ -336,8 +323,6 @@ public class LeaseService {
         .orElseThrow(() -> new LeaseNotFoundException(leaseId));
   }
 
-  // The month after the last paid one, or null when the lease has no months left.
-  // Without any invoice the first month is next, and it includes the deposit.
   private static InvoiceEntity nextMonth(LeaseEntity lease, List<InvoiceEntity> invoices) {
     var start = invoices.isEmpty() ? lease.getStartDate() : invoices.get(invoices.size() - 1).getPeriodEnd();
     if (!start.isBefore(lease.getEndDate())) return null;
@@ -393,7 +378,6 @@ public class LeaseService {
         toOre(invoice.getUtilitiesAmount()), toOre(invoice.getDepositAmount()), invoice.getPaidAt());
   }
 
-  // DKK -> øre: 3500.50 -> 350050
   private static long toOre(BigDecimal dkk) {
     return dkk.movePointRight(2).longValueExact();
   }

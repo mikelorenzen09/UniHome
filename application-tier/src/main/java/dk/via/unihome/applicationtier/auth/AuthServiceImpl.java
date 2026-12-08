@@ -1,0 +1,72 @@
+package dk.via.unihome.applicationtier.auth;
+
+import dk.via.unihome.applicationtier.client.AccountClient;
+import dk.via.unihome.generated.Account;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
+import org.springframework.stereotype.Service;
+
+import java.util.Locale;
+
+@Service
+public class AuthServiceImpl implements AuthService {
+
+    private final AccountClient accountClient;
+
+    public AuthServiceImpl(AccountClient accountClient) {
+        this.accountClient = accountClient;
+    }
+
+    @Override
+    public UserDto register(RegisterRequestDto request) {
+        if (!isValid(request)) throw new InvalidAccountException("Please check your details");
+        if ("TENANT".equals(request.role()) && !request.studentStatus())
+            throw new InvalidAccountException("Only students can register as tenants");
+
+        var email = request.email().trim().toLowerCase(Locale.ROOT);
+        var phone = request.phone() == null ? "" : request.phone().trim();
+        try {
+            return toDto(accountClient.createAccount(email, request.password(), request.firstName().trim(),
+                    request.lastName().trim(), phone, request.role()));
+        } catch (StatusRuntimeException e) {
+            if (e.getStatus().getCode() == Status.Code.ALREADY_EXISTS) throw new EmailTakenException();
+            throw e;
+        }
+    }
+
+    @Override
+    public UserDto login(LoginRequestDto request) {
+        if (request.email() == null || request.password() == null) throw new InvalidLoginException();
+
+        Account account;
+        try {
+            account = accountClient.findAccount(request.email().trim());
+        } catch (StatusRuntimeException e) {
+            if (e.getStatus().getCode() == Status.Code.NOT_FOUND) throw new InvalidLoginException();
+            throw e;
+        }
+        if (account.getPassword().equals("!NO_LOGIN!") || !account.getPassword().equals(request.password()))
+            throw new InvalidLoginException();
+        return toDto(account);
+    }
+
+    private static boolean isValid(RegisterRequestDto request) {
+        return request.email() != null
+                && request.email().trim().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+                && request.email().trim().length() <= 255
+                && isFilled(request.password())
+                && isFilled(request.firstName())
+                && isFilled(request.lastName())
+                && (request.phone() == null || request.phone().length() <= 40)
+                && ("TENANT".equals(request.role()) || "LANDLORD".equals(request.role()));
+    }
+
+    private static boolean isFilled(String value) {
+        return value != null && !value.isBlank() && value.length() <= 255;
+    }
+
+    private static UserDto toDto(Account account) {
+        return new UserDto(account.getId(), account.getEmail(), account.getFirstName(), account.getLastName(),
+                account.getRole());
+    }
+}

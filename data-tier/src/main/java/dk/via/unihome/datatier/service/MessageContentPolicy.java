@@ -4,7 +4,6 @@ import org.springframework.stereotype.Component;
 
 import static dk.via.unihome.datatier.service.ChatException.Reason.INVALID_CONTENT;
 
-// The rules for the text of a message, kept in one place.
 @Component
 public class MessageContentPolicy {
     public static final int MAX_LENGTH = 2000;

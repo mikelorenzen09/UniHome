@@ -14,7 +14,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-// Uses the example accounts and listings from database/unihome-eer.sql
 @SpringBootTest(properties = "spring.grpc.server.port=0")
 class ListingServiceTest {
 
@@ -172,7 +171,6 @@ class ListingServiceTest {
   void priceAndMoveInDateMustMatchTheSameApartmentType() {
     var start = LocalDate.now().plusMonths(1);
     var later = start.plusYears(1);
-    // monthly total = rent + 400 DKK utilities: 4400 from next month, 8400 from a year later
     var listing = new ListingRecord(0, 0, "BUILDING", "Test filter", "Created by ListingServiceTest",
         "Testvej 1", "9999", "Filterby", List.of(
             unit("Cheap", 400000, List.of("1"), start, later),

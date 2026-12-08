@@ -7,8 +7,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.Map;
 
-// Translates chat failures to HTTP statuses for the chat API only,
-// so the existing listing and auth endpoints keep their current behaviour.
 @RestControllerAdvice(assignableTypes = ChatController.class)
 public class ChatErrorHandler {
 

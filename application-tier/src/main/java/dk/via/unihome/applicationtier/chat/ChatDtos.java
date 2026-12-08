@@ -19,7 +19,6 @@ public final class ChatDtos {
   public record UnreadCountDto(int count) {
   }
 
-  // Published after a message is stored; read by the presentation tier.
   public record MessageSentEvent(int messageId, int leaseId, int senderId, int recipientId,
                                  String content, String sentAt) {
 

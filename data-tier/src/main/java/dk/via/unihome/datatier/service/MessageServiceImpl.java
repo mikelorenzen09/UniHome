@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-// Coordinates the chat use cases; the rules live in ConversationAccess and MessageContentPolicy.
 @Service
 public class MessageServiceImpl implements MessageService {
     private static final int DEFAULT_PAGE = 50;
@@ -56,7 +55,7 @@ public class MessageServiceImpl implements MessageService {
         Participants participants = access.requireParticipant(conversationId, userId);
         int size = limit <= 0 ? DEFAULT_PAGE : Math.min(limit, MAX_PAGE);
         List<MessageEntity> page = new ArrayList<>(messages.findPage(conversationId, Math.max(beforeId, 0), size));
-        Collections.reverse(page); // oldest first for display
+        Collections.reverse(page);
         return page.stream().map(m -> toRecord(m, participants)).toList();
     }
 

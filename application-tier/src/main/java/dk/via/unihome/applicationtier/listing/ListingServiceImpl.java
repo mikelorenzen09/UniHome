@@ -39,7 +39,6 @@ public class ListingServiceImpl implements ListingService {
             if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotALandlordException();
             if (e.getStatus().getCode() == Status.Code.INVALID_ARGUMENT)
                 throw new InvalidListingException(List.of(new FieldErrorDto("", "The listing could not be saved. Check the details.")));
-            // UNAVAILABLE, DEADLINE_EXCEEDED, INTERNAL...: the save may or may not have happened
             throw new SaveNotConfirmedException(e);
         }
     }
@@ -51,7 +50,6 @@ public class ListingServiceImpl implements ListingService {
 
     @Override
     public ListingPageDto getListingsPage(int page, int pageSize, String city, int maxPrice, LocalDate moveIn) {
-        // Out-of-range values from the URL are adjusted instead of failing the page
         var safePage = Math.max(1, page);
         var safeSize = Math.clamp(pageSize, 1, 50);
         var search = city == null ? "" : city.strip();
@@ -201,10 +199,8 @@ public class ListingServiceImpl implements ListingService {
                     .setMonthlyRentOre(toOre(unitDto.monthlyRent()))
                     .setFixedUtilitiesOre(toOre(unitDto.fixedUtilities()))
                     .setDepositOre(toOre(unitDto.deposit()))
-                    // a standalone apartment is always one apartment
                     .setQuantity(isBuilding ? unitDto.quantity() : 1)
                     .addAllApartmentNumbers(numbers.stream().map(String::strip).toList())
-                    // id is 0 for new units
                     .setId(unitDto.id() == null ? 0 : unitDto.id());
             for (var periodDto : unitDto.periods()) {
                 unit.addPeriods(RentalPeriod.newBuilder()
@@ -233,12 +229,10 @@ public class ListingServiceImpl implements ListingService {
                 listing.getImageIdsList(), listing.getMainImageId());
     }
 
-    // DKK -> øre: 3500.50 -> 350050
     private static long toOre(BigDecimal dkk) {
         return dkk.movePointRight(2).longValueExact();
     }
 
-    // øre -> DKK: 350050 -> 3500.50
     private static BigDecimal toDkk(long ore) {
         return BigDecimal.valueOf(ore, 2);
     }

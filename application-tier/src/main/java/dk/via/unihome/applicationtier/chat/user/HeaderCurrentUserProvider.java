@@ -5,8 +5,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
-// Reads the user id from the X-User-Id header, which Blazor sets server-side from the login cookie.
-// Only acceptable because the application tier listens on 127.0.0.1 (local prototype only).
 @Component
 public class HeaderCurrentUserProvider implements CurrentUserProvider {
   public static final String HEADER = "X-User-Id";

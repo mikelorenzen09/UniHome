@@ -25,7 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(MyLeaseController.class)
-@Import({LeaseService.class, HeaderCurrentUserProvider.class})
+@Import({LeaseServiceImpl.class, HeaderCurrentUserProvider.class})
 class MyLeaseControllerTest {
 
   private static final String CONFIRMED = "{\"confirmed\": true}";

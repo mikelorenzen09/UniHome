@@ -5,8 +5,6 @@ import dk.via.unihome.applicationtier.chat.ChatDtos.ChatMessageDto;
 
 import java.util.List;
 
-// Where chat data is stored (the data tier). Implementations hide the protocol, e.g. gRPC.
-// Every method throws ChatException when the request cannot be completed.
 public interface ChatGateway {
 
   List<ChatContactDto> getContacts(int userId);

@@ -5,7 +5,6 @@ import dk.via.unihome.datatier.model.ChatMessageRecord;
 import dk.via.unihome.generated.ChatContact;
 import dk.via.unihome.generated.ChatMessage;
 
-// Converts chat records to the generated protobuf messages.
 final class ChatProtoMapper {
     private ChatProtoMapper() {
     }
