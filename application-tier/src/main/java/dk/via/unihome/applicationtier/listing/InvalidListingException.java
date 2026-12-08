@@ -2,7 +2,6 @@ package dk.via.unihome.applicationtier.listing;
 
 import java.util.List;
 
-// FR06 ALT*1: something must be corrected
 public class InvalidListingException extends RuntimeException {
     private final List<FieldErrorDto> errors;
 

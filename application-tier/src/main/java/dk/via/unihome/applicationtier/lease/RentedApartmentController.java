@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-// Who rents what in the signed-in landlord's listings. The landlord comes from the X-User-Id header (@CurrentUser)
 @RestController
 @RequestMapping("/api/my-listings/rented-apartments")
 @RequiredArgsConstructor

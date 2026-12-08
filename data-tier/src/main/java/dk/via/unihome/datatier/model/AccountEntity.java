@@ -12,7 +12,6 @@ public class AccountEntity {
     @Column(name = "account_id")
     private Integer id;
     private String email;
-    // Local prototype only: this column currently contains the entered password.
     @Column(name = "password")
     private String password;
     @Column(name = "first_name") private String firstName;

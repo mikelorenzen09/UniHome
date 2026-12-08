@@ -28,7 +28,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// HTTP behaviour of the landlord's own listings API, with the data tier (gRPC client) mocked.
 @WebMvcTest(MyListingController.class)
 @Import({ListingServiceImpl.class, ListingValidator.class, HeaderCurrentUserProvider.class})
 class MyListingControllerTest {

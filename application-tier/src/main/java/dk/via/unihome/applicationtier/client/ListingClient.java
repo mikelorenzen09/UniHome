@@ -10,11 +10,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
-// Wraps the generated stub, so the REST layer doesn't have to build request messages.
 @Service
 public class ListingClient
 {
-  // A stuck data tier fails with DEADLINE_EXCEEDED instead of hanging the request
   private static final long TIMEOUT_SECONDS = 5;
 
   private final ListingServiceGrpc.ListingServiceBlockingStub stub;
@@ -29,7 +27,6 @@ public class ListingClient
     return stub.withDeadlineAfter(TIMEOUT_SECONDS, TimeUnit.SECONDS);
   }
 
-  // Throws StatusRuntimeException: PERMISSION_DENIED if the account isn't a landlord
   public Listing createListing(int landlordId, Listing listing)
   {
     CreateListingRequest request = CreateListingRequest.newBuilder()
@@ -44,7 +41,6 @@ public class ListingClient
     return response.getListingsList();
   }
 
-  // Throws StatusRuntimeException: PERMISSION_DENIED if the account isn't a tenant, NOT_FOUND for an unknown listing
   public void saveListing(int tenantId, int listingId)
   {
     SavedListingRequest request = SavedListingRequest.newBuilder()
@@ -59,15 +55,12 @@ public class ListingClient
     withTimeout().unsaveListing(request);
   }
 
-  // Throws StatusRuntimeException: PERMISSION_DENIED if the account isn't a tenant
   public List<Listing> getSavedListings(int tenantId)
   {
     GetSavedListingsRequest request = GetSavedListingsRequest.newBuilder().setTenantId(tenantId).build();
     return withTimeout().getSavedListings(request).getListingsList();
   }
 
-  // One page of published listings, newest first. Pages start at 1.
-  // city "" means all cities
   public GetListingsPageResponse getListingsPage(int page, int pageSize, String city, long maxPriceOre, String moveInDate)
   {
     GetListingsPageRequest request = GetListingsPageRequest.newBuilder()
@@ -76,13 +69,11 @@ public class ListingClient
     return withTimeout().getListingsPage(request);
   }
 
-  // The cities that have published listings, sorted
   public List<String> getCities()
   {
     return withTimeout().getCities(GetCitiesRequest.newBuilder().build()).getCitiesList();
   }
 
-  // Throws StatusRuntimeException: PERMISSION_DENIED if the account isn't a landlord
   public List<Listing> getLandlordListings(int landlordId)
   {
     GetLandlordListingsRequest request = GetLandlordListingsRequest.newBuilder().setLandlordId(landlordId).build();
@@ -96,7 +87,6 @@ public class ListingClient
     return withTimeout().updateListing(request);
   }
 
-  // deletes the listing from the database
   public void deleteListing(int landlordId, int listingId)
   {
     DeleteListingRequest request = DeleteListingRequest.newBuilder()

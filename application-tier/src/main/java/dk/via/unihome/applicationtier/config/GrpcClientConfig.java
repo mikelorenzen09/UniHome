@@ -1,5 +1,7 @@
 package dk.via.unihome.applicationtier.config;
 
+import dk.via.unihome.generated.AccountServiceGrpc;
+import dk.via.unihome.generated.BuildingAnnouncementServiceGrpc;
 import dk.via.unihome.generated.ChatServiceGrpc;
 import dk.via.unihome.generated.LeaseServiceGrpc;
 import dk.via.unihome.generated.ListingServiceGrpc;
@@ -10,8 +12,6 @@ import org.springframework.grpc.client.GrpcChannelFactory;
 @Configuration
 public class GrpcClientConfig {
 
-  // Creates a stub connected to the channel named "datatier" (see application.properties).
-  // The stub is the object we call methods on - it sends them to the data tier.
   @Bean
   public ListingServiceGrpc.ListingServiceBlockingStub listingStub(GrpcChannelFactory channels) {
     return ListingServiceGrpc.newBlockingStub(channels.createChannel("datatier"));
@@ -25,5 +25,16 @@ public class GrpcClientConfig {
   @Bean
   public LeaseServiceGrpc.LeaseServiceBlockingStub leaseStub(GrpcChannelFactory channels) {
     return LeaseServiceGrpc.newBlockingStub(channels.createChannel("datatier"));
+  }
+
+  @Bean
+  public AccountServiceGrpc.AccountServiceBlockingStub accountStub(GrpcChannelFactory channels) {
+    return AccountServiceGrpc.newBlockingStub(channels.createChannel("datatier"));
+  }
+
+  @Bean
+  public BuildingAnnouncementServiceGrpc.BuildingAnnouncementServiceBlockingStub announcementStub(
+      GrpcChannelFactory channels) {
+    return BuildingAnnouncementServiceGrpc.newBlockingStub(channels.createChannel("datatier"));
   }
 }

@@ -1,6 +1,6 @@
 package dk.via.unihome.datatier.service;
 
-import dk.via.unihome.datatier.model.AccountEntity;
+import dk.via.unihome.datatier.model.AccountRecord;
 import dk.via.unihome.generated.Account;
 import dk.via.unihome.generated.CreateAccountRequest;
 import dk.via.unihome.generated.FindAccountRequest;
@@ -29,16 +29,8 @@ class GrpcAccountServerTest {
         .setLastName("Hansen").setPhone("12345678").setRole("TENANT").build();
   }
 
-  private static AccountEntity anna() {
-    AccountEntity account = new AccountEntity();
-    account.setId(7);
-    account.setEmail("anna@example.test");
-    account.setPassword("secret1");
-    account.setFirstName("Anna");
-    account.setLastName("Hansen");
-    account.setPhone("12345678");
-    account.setRole("TENANT");
-    return account;
+  private static AccountRecord anna() {
+    return new AccountRecord(7, "anna@example.test", "secret1", "Anna", "Hansen", "12345678", "TENANT");
   }
 
   private Status.Code errorCode() {

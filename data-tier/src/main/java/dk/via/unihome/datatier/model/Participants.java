@@ -1,6 +1,5 @@
 package dk.via.unihome.datatier.model;
 
-// The two people who can take part in a conversation.
 public record Participants(int tenantId, int landlordId) {
 
     public boolean includes(int userId) {

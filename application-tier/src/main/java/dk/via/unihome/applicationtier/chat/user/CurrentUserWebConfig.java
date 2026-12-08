@@ -11,7 +11,6 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.List;
 
-// Fills @CurrentUser parameters using the configured CurrentUserProvider.
 @Configuration
 public class CurrentUserWebConfig implements WebMvcConfigurer {
   private final CurrentUserProvider users;

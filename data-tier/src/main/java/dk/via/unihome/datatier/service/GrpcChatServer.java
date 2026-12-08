@@ -10,7 +10,6 @@ import org.springframework.grpc.server.service.GrpcService;
 
 import java.util.function.Supplier;
 
-// gRPC entry point for chat: translates requests to MessageService calls and errors to gRPC statuses.
 @GrpcService
 public class GrpcChatServer extends ChatServiceGrpc.ChatServiceImplBase {
     private static final Logger LOG = LoggerFactory.getLogger(GrpcChatServer.class);

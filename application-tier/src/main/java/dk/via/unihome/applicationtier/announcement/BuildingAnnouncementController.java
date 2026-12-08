@@ -1,15 +1,8 @@
 package dk.via.unihome.applicationtier.announcement;
 
 import dk.via.unihome.applicationtier.chat.user.CurrentUser;
-import dk.via.unihome.generated.BuildingAnnouncement;
-import dk.via.unihome.generated.BuildingAnnouncementServiceGrpc;
-import dk.via.unihome.generated.CreateBuildingAnnouncementRequest;
-import dk.via.unihome.generated.DeleteBuildingAnnouncementRequest;
-import dk.via.unihome.generated.GetBuildingAnnouncementsRequest;
-import dk.via.unihome.generated.GetTenantAnnouncementsRequest;
-import io.grpc.Status;
-import io.grpc.StatusRuntimeException;
-import org.springframework.grpc.client.GrpcChannelFactory;
+import dk.via.unihome.applicationtier.listing.NotALandlordException;
+import dk.via.unihome.applicationtier.listing.NotATenantException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,103 +15,86 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api/building-announcements")
 public class BuildingAnnouncementController {
 
-    private final BuildingAnnouncementServiceGrpc.BuildingAnnouncementServiceBlockingStub announcements;
+    private final BuildingAnnouncementService announcementService;
 
-    public BuildingAnnouncementController(GrpcChannelFactory channels) {
-        announcements = BuildingAnnouncementServiceGrpc.newBlockingStub(channels.createChannel("datatier"));
+    public BuildingAnnouncementController(BuildingAnnouncementService announcementService) {
+        this.announcementService = announcementService;
     }
 
     @GetMapping
     public List<AnnouncementDto> getAnnouncements(@CurrentUser int landlordId) {
         try {
-            var request = GetBuildingAnnouncementsRequest.newBuilder().setLandlordId(landlordId).build();
-            return announcements.withDeadlineAfter(5, TimeUnit.SECONDS).getBuildingAnnouncements(request)
-                    .getAnnouncementsList().stream().map(AnnouncementDto::fromProto).toList();
-        } catch (StatusRuntimeException e) {
-            throw toLandlordHttpException(e);
+            return announcementService.getLandlordAnnouncements(landlordId);
+        } catch (NotALandlordException e) {
+            throw notTheLandlord();
+        } catch (InvalidAnnouncementException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } catch (AnnouncementNotFoundException e) {
+            throw notFound();
+        } catch (AnnouncementsUnavailableException e) {
+            throw unavailable(e);
         }
     }
 
     @GetMapping("/tenant-feed")
     public List<AnnouncementDto> getTenantFeed(@CurrentUser int tenantId) {
         try {
-            var request = GetTenantAnnouncementsRequest.newBuilder().setTenantId(tenantId).build();
-            return announcements.withDeadlineAfter(5, TimeUnit.SECONDS).getTenantAnnouncements(request)
-                    .getAnnouncementsList().stream().map(AnnouncementDto::fromProto).toList();
-        } catch (StatusRuntimeException e) {
-            if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only tenants can view this feed.");
-            }
+            return announcementService.getTenantAnnouncements(tenantId);
+        } catch (NotATenantException e) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only tenants can view this feed.");
+        } catch (AnnouncementsUnavailableException e) {
             throw unavailable(e);
         }
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public AnnouncementDto createAnnouncement(@CurrentUser int landlordId, @RequestBody AnnouncementDraft draft) {
-        if (draft.listingId() <= 0 || draft.title() == null || draft.message() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a building and enter a title and message.");
-        }
-
+    public AnnouncementDto createAnnouncement(@CurrentUser int landlordId,
+                                              @RequestBody CreateAnnouncementDto announcement) {
         try {
-            var request = CreateBuildingAnnouncementRequest.newBuilder()
-                    .setLandlordId(landlordId)
-                    .setListingId(draft.listingId())
-                    .setTitle(draft.title())
-                    .setMessage(draft.message())
-                    .build();
-
-            return AnnouncementDto.fromProto(announcements.withDeadlineAfter(5, TimeUnit.SECONDS)
-                    .createBuildingAnnouncement(request));
-        } catch (StatusRuntimeException e) {
-            throw toLandlordHttpException(e);
+            return announcementService.createAnnouncement(landlordId, announcement);
+        } catch (InvalidAnnouncementException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } catch (NotALandlordException e) {
+            throw notTheLandlord();
+        } catch (AnnouncementNotFoundException e) {
+            throw notFound();
+        } catch (AnnouncementsUnavailableException e) {
+            throw unavailable(e);
         }
     }
 
     @DeleteMapping("/{announcementId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAnnouncement(@CurrentUser int landlordId, @PathVariable int announcementId) {
-        if (announcementId <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid announcement ID.");
-        }
-
         try {
-            var request = DeleteBuildingAnnouncementRequest.newBuilder()
-                    .setLandlordId(landlordId)
-                    .setAnnouncementId(announcementId)
-                    .build();
-            announcements.withDeadlineAfter(5, TimeUnit.SECONDS).deleteBuildingAnnouncement(request);
-        } catch (StatusRuntimeException e) {
-            throw toLandlordHttpException(e);
+            announcementService.deleteAnnouncement(landlordId, announcementId);
+        } catch (InvalidAnnouncementException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } catch (NotALandlordException e) {
+            throw notTheLandlord();
+        } catch (AnnouncementNotFoundException e) {
+            throw notFound();
+        } catch (AnnouncementsUnavailableException e) {
+            throw unavailable(e);
         }
     }
 
-    private static ResponseStatusException toLandlordHttpException(StatusRuntimeException exception) {
-        return switch (exception.getStatus().getCode()) {
-            case PERMISSION_DENIED -> new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Building announcements are only available to the building's landlord.");
-            case INVALID_ARGUMENT -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Check the announcement title and message.");
-            case NOT_FOUND -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Announcement not found.");
-            default -> unavailable(exception);
-        };
+    private static ResponseStatusException notTheLandlord() {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Building announcements are only available to the building's landlord.");
     }
 
-    private static ResponseStatusException unavailable(StatusRuntimeException exception) {
-        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Could not reach the announcement feed.", exception);
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Announcement not found.");
     }
 
-    public record AnnouncementDraft(int listingId, String title, String message) {}
-
-    public record AnnouncementDto(int id, int listingId, String title, String message, String createdAt, String buildingTitle) {
-        static AnnouncementDto fromProto(BuildingAnnouncement announcement) {
-            return new AnnouncementDto(announcement.getId(), announcement.getListingId(), announcement.getTitle(),
-                    announcement.getMessage(), announcement.getCreatedAt(), announcement.getBuildingTitle());
-        }
+    private static ResponseStatusException unavailable(AnnouncementsUnavailableException e) {
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Could not reach the announcement feed.", e);
     }
 }

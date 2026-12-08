@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-// The listings the signed-in landlord has posted. The landlord comes from the X-User-Id header (@CurrentUser)
 @RestController
 @RequestMapping("/api/my-listings")
 @RequiredArgsConstructor

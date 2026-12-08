@@ -18,7 +18,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// HTTP behaviour of the chat API: status codes, JSON and how the caller is identified.
 @WebMvcTest(ChatController.class)
 @Import({ChatService.class, ChatErrorHandler.class, HeaderCurrentUserProvider.class})
 class ChatControllerTest {

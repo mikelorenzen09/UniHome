@@ -8,7 +8,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-// Plain unit test: ChatService only depends on interfaces, so simple fakes are enough (no Spring, gRPC or RabbitMQ).
 class ChatServiceTest {
 
   private final FakeGateway gateway = new FakeGateway();

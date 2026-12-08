@@ -1,6 +1,7 @@
 package dk.via.unihome.datatier.service;
 
 import dk.via.unihome.datatier.model.AccountEntity;
+import dk.via.unihome.datatier.model.AccountRecord;
 import dk.via.unihome.datatier.repository.AccountRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -18,17 +19,16 @@ class AccountServiceTest {
 
   @Test
   void createAccountSavesAllFields() {
-    when(accounts.saveAndFlush(any(AccountEntity.class))).thenAnswer(call -> call.getArgument(0));
+    when(accounts.saveAndFlush(any(AccountEntity.class))).thenAnswer(call -> {
+      AccountEntity saved = call.getArgument(0);
+      saved.setId(7);
+      return saved;
+    });
 
-    AccountEntity account = service.createAccount("anna@example.test", "secret1", "Anna", "Hansen",
-        "12345678", "TENANT");
+    var account = service.createAccount("anna@example.test", "secret1", "Anna", "Hansen", "12345678", "TENANT");
 
-    assertEquals("anna@example.test", account.getEmail());
-    assertEquals("secret1", account.getPassword());
-    assertEquals("Anna", account.getFirstName());
-    assertEquals("Hansen", account.getLastName());
-    assertEquals("12345678", account.getPhone());
-    assertEquals("TENANT", account.getRole());
+    assertEquals(new AccountRecord(7, "anna@example.test", "secret1", "Anna", "Hansen", "12345678", "TENANT"),
+        account);
   }
 
   @Test
@@ -42,9 +42,10 @@ class AccountServiceTest {
   @Test
   void findAccountUsesEmailLookup() {
     AccountEntity anna = new AccountEntity();
+    anna.setId(7);
     when(accounts.findByEmailIgnoreCase("Anna@Example.test")).thenReturn(Optional.of(anna));
 
-    assertSame(anna, service.findAccount("Anna@Example.test").orElseThrow());
+    assertEquals(7, service.findAccount("Anna@Example.test").orElseThrow().id());
     assertTrue(service.findAccount("nobody@example.test").isEmpty());
   }
 }

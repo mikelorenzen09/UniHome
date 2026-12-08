@@ -14,8 +14,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-// The signed-in tenant's leases and their monthly payments (FR10).
-// The tenant comes from the X-User-Id header (@CurrentUser)
 @RestController
 @RequestMapping("/api/my-leases")
 @RequiredArgsConstructor

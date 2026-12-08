@@ -140,7 +140,6 @@ class LeaseServiceTest {
     leaseService.rent(tenantId, listing.id(), periodId, "2");
     assertEquals("RENTED", status());
     assertFalse(isInBrowseHomes());
-    // the landlord and the tenant can still open it
     assertNotNull(listingService.getListingById(listing.id()));
     assertTrue(listingService.getLandlordListings(landlordId).stream().anyMatch(l -> l.id() == listing.id()));
     assertThrows(RentException.class, () -> leaseService.rent(tenantId, listing.id(), periodId, "1"));
@@ -160,7 +159,6 @@ class LeaseServiceTest {
     });
     leaseRepository.saveAllAndFlush(leases);
 
-    // the old period is left out and a new one is added
     var newPeriod = new UnitRecord(unit.id(), unit.name(), 30, true, 1, 500000, 50000, 1000000, 2, List.of("1", "2"),
         List.of(new RentalPeriodRecord(0, period.startDate(), period.endDate())));
     listingService.updateListing(landlordId, new ListingRecord(listing.id(), 0, "BUILDING", listing.title(),
@@ -192,7 +190,6 @@ class LeaseServiceTest {
 
   @Test
   void filterOnlyFindsPeriodsThatStillHaveAFreeApartment() {
-    // a second period keeps the listing AVAILABLE when the first one is fully rented
     var first = listing.units().get(0).periods().get(0);
     var unit = listing.units().get(0);
     var twoPeriods = new UnitRecord(unit.id(), unit.name(), 30, true, 1, 500000, 50000, 1000000, 2, List.of("1", "2"),
@@ -243,7 +240,6 @@ class LeaseServiceTest {
   void deletingAListingWithAnEndedLeaseDeletesTheLeaseAndItsInvoices() {
     var periodId = listing.units().get(0).periods().get(0).id();
     var lease = leaseRepository.findById(leaseService.rent(tenantId, listing.id(), periodId, "1").id()).orElseThrow();
-    // move the lease into the past, so it no longer blocks the delete
     lease.setStartDate(LocalDate.now().minusYears(1));
     lease.setEndDate(LocalDate.now().minusMonths(1));
     lease.setOriginalEndDate(lease.getEndDate());
@@ -261,14 +257,12 @@ class LeaseServiceTest {
     var periodId = listing.units().get(0).periods().get(0).id();
     var leaseId = leaseService.rent(tenantId, listing.id(), periodId, "1").id();
 
-    // the lease starts in a month, so its second month is two months away
     var payments = leaseService.getPayments(tenantId, leaseId);
     assertEquals(1, payments.invoices().size());
     assertEquals(1000000, payments.invoices().get(0).depositOre());
     assertFalse(payments.nextPaymentPayable());
     assertThrows(PaymentException.class, () -> leaseService.payNextMonth(tenantId, leaseId));
 
-    // move the lease one month back: now the second month starts in a month
     var today = LocalDate.now();
     var lease = leaseRepository.findById(leaseId).orElseThrow();
     lease.setStartDate(today);
@@ -346,7 +340,6 @@ class LeaseServiceTest {
     leaseService.rent(tenantId, listing.id(), periodId, "2");
     assertEquals("RENTED", status());
 
-    // the lease started a month ago and the second month is 2 days overdue
     var today = LocalDate.now(ZoneId.of("Europe/Copenhagen"));
     var start = today.minusMonths(1).minusDays(2);
     var lease = leaseRepository.findById(leaseId).orElseThrow();

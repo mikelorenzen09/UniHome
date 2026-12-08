@@ -19,7 +19,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// POST /api/listings: the landlord is the signed-in user from the X-User-Id header, with the data tier mocked.
 @WebMvcTest(ListingController.class)
 @Import({ListingServiceImpl.class, ListingValidator.class, HeaderCurrentUserProvider.class})
 class CreateListingControllerTest {
@@ -30,7 +29,6 @@ class CreateListingControllerTest {
   @MockitoBean
   private ListingClient listingClient;
 
-  // "landlordId" in the body is an old field: it must be ignored, not used as the landlord
   private static final String CREATE_JSON = """
       {"landlordId": 999, "type": "APARTMENT", "title": "Studio near VIA", "description": "Own kitchen",
        "street": "Examplevej 1", "postalCode": "8700", "city": "Horsens", "country": "Denmark",

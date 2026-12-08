@@ -11,79 +11,106 @@ import dk.via.unihome.generated.GetBuildingAnnouncementsResponse;
 import dk.via.unihome.generated.GetTenantAnnouncementsRequest;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
-import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.grpc.server.service.GrpcService;
 
 import java.util.List;
-import java.util.function.Supplier;
 
 @GrpcService
-@RequiredArgsConstructor
 public class GrpcBuildingAnnouncementServer extends BuildingAnnouncementServiceGrpc.BuildingAnnouncementServiceImplBase {
-    private final BuildingAnnouncementService announcements;
+    private static final Logger LOG = LoggerFactory.getLogger(GrpcBuildingAnnouncementServer.class);
+
+    private final BuildingAnnouncementService announcementService;
+
+    public GrpcBuildingAnnouncementServer(BuildingAnnouncementService announcementService) {
+        this.announcementService = announcementService;
+    }
 
     @Override
     public void getBuildingAnnouncements(GetBuildingAnnouncementsRequest request,
-                                         StreamObserver<GetBuildingAnnouncementsResponse> observer) {
-        respond(observer, () -> toResponse(announcements.getForLandlord(request.getLandlordId())));
+                                         StreamObserver<GetBuildingAnnouncementsResponse> responseObserver) {
+        List<AnnouncementRecord> announcements;
+        try {
+            announcements = announcementService.getForLandlord(request.getLandlordId());
+        } catch (AnnouncementException e) {
+            responseObserver.onError(toStatus(e).asRuntimeException());
+            return;
+        }
+        responseObserver.onNext(AnnouncementMapper.toResponse(announcements));
+        LOG.info("{} announcement(s) of landlord [{}] retrieved", announcements.size(), request.getLandlordId());
+        responseObserver.onCompleted();
     }
 
     @Override
     public void getTenantAnnouncements(GetTenantAnnouncementsRequest request,
-                                       StreamObserver<GetBuildingAnnouncementsResponse> observer) {
-        respond(observer, () -> toResponse(announcements.getForTenant(request.getTenantId())));
+                                       StreamObserver<GetBuildingAnnouncementsResponse> responseObserver) {
+        List<AnnouncementRecord> announcements;
+        try {
+            announcements = announcementService.getForTenant(request.getTenantId());
+        } catch (AnnouncementException e) {
+            responseObserver.onError(toStatus(e).asRuntimeException());
+            return;
+        }
+        responseObserver.onNext(AnnouncementMapper.toResponse(announcements));
+        LOG.info("{} announcement(s) for tenant [{}] retrieved", announcements.size(), request.getTenantId());
+        responseObserver.onCompleted();
     }
 
     @Override
     public void createBuildingAnnouncement(CreateBuildingAnnouncementRequest request,
-                                           StreamObserver<BuildingAnnouncement> observer) {
-        respond(observer, () -> toProto(announcements.publish(
-                request.getLandlordId(), request.getListingId(), request.getTitle(), request.getMessage())));
+                                           StreamObserver<BuildingAnnouncement> responseObserver) {
+        AnnouncementRecord announcement;
+        try {
+            announcement = announcementService.publish(
+                    request.getLandlordId(), request.getListingId(), request.getTitle(), request.getMessage());
+        } catch (AnnouncementException e) {
+            responseObserver.onError(toStatus(e).asRuntimeException());
+            return;
+        }
+        responseObserver.onNext(AnnouncementMapper.toProto(announcement));
+        LOG.info("Announcement [{}] published by landlord [{}]", announcement.id(), request.getLandlordId());
+        responseObserver.onCompleted();
     }
 
     @Override
     public void deleteBuildingAnnouncement(DeleteBuildingAnnouncementRequest request,
-                                           StreamObserver<DeleteBuildingAnnouncementResponse> observer) {
-        respond(observer, () -> {
-            announcements.delete(request.getLandlordId(), request.getAnnouncementId());
-            return DeleteBuildingAnnouncementResponse.getDefaultInstance();
-        });
-    }
-
-    private static <T> void respond(StreamObserver<T> observer, Supplier<T> operation) {
-        T response;
+                                           StreamObserver<DeleteBuildingAnnouncementResponse> responseObserver) {
         try {
-            response = operation.get();
+            announcementService.delete(request.getLandlordId(), request.getAnnouncementId());
         } catch (AnnouncementException e) {
-            var status = switch (e.reason()) {
-                case ACCESS_DENIED -> Status.PERMISSION_DENIED;
-                case INVALID_INPUT -> Status.INVALID_ARGUMENT;
-                case NOT_FOUND -> Status.NOT_FOUND;
-            };
-            observer.onError(status.asRuntimeException());
+            responseObserver.onError(toStatus(e).asRuntimeException());
             return;
         }
-
-        observer.onNext(response);
-        observer.onCompleted();
+        responseObserver.onNext(DeleteBuildingAnnouncementResponse.getDefaultInstance());
+        LOG.info("Announcement [{}] deleted by landlord [{}]", request.getAnnouncementId(), request.getLandlordId());
+        responseObserver.onCompleted();
     }
 
-    private static GetBuildingAnnouncementsResponse toResponse(List<AnnouncementRecord> announcements) {
-        return GetBuildingAnnouncementsResponse.newBuilder()
-                .addAllAnnouncements(announcements.stream().map(GrpcBuildingAnnouncementServer::toProto).toList())
-                .build();
+    private static Status toStatus(AnnouncementException e) {
+        return switch (e.reason()) {
+            case ACCESS_DENIED -> Status.PERMISSION_DENIED;
+            case INVALID_INPUT -> Status.INVALID_ARGUMENT;
+            case NOT_FOUND -> Status.NOT_FOUND;
+        };
     }
 
-    private static BuildingAnnouncement toProto(AnnouncementRecord announcement) {
-        var builder = BuildingAnnouncement.newBuilder()
-                .setId(announcement.id())
-                .setListingId(announcement.listingId())
-                .setTitle(announcement.title())
-                .setMessage(announcement.message())
-                .setCreatedAt(announcement.createdAt().toString());
-        if (announcement.buildingTitle() != null) {
-            builder.setBuildingTitle(announcement.buildingTitle());
+    private static class AnnouncementMapper {
+        static GetBuildingAnnouncementsResponse toResponse(List<AnnouncementRecord> announcements) {
+            return GetBuildingAnnouncementsResponse.newBuilder()
+                    .addAllAnnouncements(announcements.stream().map(AnnouncementMapper::toProto).toList())
+                    .build();
         }
-        return builder.build();
+
+        static BuildingAnnouncement toProto(AnnouncementRecord announcement) {
+            return BuildingAnnouncement.newBuilder()
+                    .setId(announcement.id())
+                    .setListingId(announcement.listingId())
+                    .setTitle(announcement.title())
+                    .setMessage(announcement.message())
+                    .setCreatedAt(announcement.createdAt().toString())
+                    .setBuildingTitle(announcement.buildingTitle() == null ? "" : announcement.buildingTitle())
+                    .build();
+        }
     }
 }

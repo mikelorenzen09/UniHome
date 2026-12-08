@@ -5,7 +5,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-// A listing a tenant has saved. unit_id null for now
 @Entity
 @Table(name = "saved_listing", schema = "unihome_eer")
 @Getter

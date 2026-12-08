@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-// No database: only a tenant account may save a listing
 class ListingServiceTenantTest {
 
   private final ListingRepository listings = mock(ListingRepository.class);

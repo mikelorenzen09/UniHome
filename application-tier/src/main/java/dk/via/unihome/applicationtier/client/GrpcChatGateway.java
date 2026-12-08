@@ -13,8 +13,6 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
-// ChatGateway over gRPC. Each call has a deadline so a slow data tier cannot block REST requests,
-// and gRPC errors are translated so nothing gRPC-specific leaves this class.
 @Service
 public class GrpcChatGateway implements ChatGateway {
   private static final long DEADLINE_SECONDS = 3;

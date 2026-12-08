@@ -2,8 +2,6 @@ package dk.via.unihome.datatier.service;
 
 import dk.via.unihome.datatier.model.Participants;
 
-// Decides who may take part in a conversation.
-// Today a conversation is a lease; another implementation could allow enquiries about a listing.
 public interface ConversationAccess {
 
     /**

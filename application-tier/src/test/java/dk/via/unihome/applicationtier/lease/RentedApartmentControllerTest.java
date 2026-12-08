@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(RentedApartmentController.class)
-@Import({LeaseService.class, HeaderCurrentUserProvider.class})
+@Import({LeaseServiceImpl.class, HeaderCurrentUserProvider.class})
 class RentedApartmentControllerTest {
 
   @Autowired

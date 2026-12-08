@@ -8,9 +8,6 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
-// Who takes part in a conversation and who a user can chat with.
-// A conversation is identified by its lease: lease -> rental_period -> unit -> listing gives the landlord.
-// Aliases are double-quoted because PostgreSQL lowercases unquoted ones.
 public interface ConversationRepository extends Repository<MessageEntity, Integer> {
 
     interface LeaseParticipants {
