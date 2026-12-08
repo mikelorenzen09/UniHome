@@ -80,7 +80,6 @@ public class ListingClient
     return withTimeout().getLandlordListings(request).getListingsList();
   }
 
-  // the changed listing, and the tenants who were told it is available again
   public UpdateListingResponse updateListing(int landlordId, Listing listing)
   {
     UpdateListingRequest request = UpdateListingRequest.newBuilder()

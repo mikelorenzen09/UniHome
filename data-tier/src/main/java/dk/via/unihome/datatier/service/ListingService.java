@@ -254,7 +254,6 @@ public class ListingService {
     listing.setCity(draft.city());
 
     var wasRented = RENTED.equals(listing.getStatus());
-    // its last lease has ended, so it can be rented again
     listing.setStatus(AVAILABLE);
 
     var published = new HashMap<Integer, UnitEntity>();
@@ -291,7 +290,6 @@ public class ListingService {
       savedListingRepository.deleteByUnitIdIn(removedUnitIds);
       notificationRepository.deleteByUnitIdIn(removedUnitIds);
     }
-    // out of the sets too, or saving the listing (cascade = ALL) would try to save them again
     removedPeriods.forEach(period -> period.getUnit().getPeriods().remove(period));
     removedUnits.forEach(unit -> listing.getUnits().remove(unit));
     rentalPeriodRepository.deleteAll(removedPeriods);
@@ -352,7 +350,6 @@ public class ListingService {
         .orElseThrow(() -> new ListingNotFoundException(listingId));
   }
 
-  // returns the ids of the tenants who were notified
   private List<Integer> notifySavers(ListingEntity listing) {
     var savers = savedListingRepository.findByListingIdAndUnitIdIsNull(listing.getId());
     if (savers.isEmpty()) return List.of();
@@ -363,8 +360,6 @@ public class ListingService {
         .orElseThrow()
         .getId();
 
-    // Instant here, not LocalDate because a date-only value would clash
-    // with the unique key if the listing frees up e.g. twice in one day
     var now = Instant.now();
     var content = "Your saved apartment in " + listing.getTitle() + " is available to rent again.";
 
@@ -374,7 +369,6 @@ public class ListingService {
     return savers.stream().map(SavedListingEntity::getTenantId).toList();
   }
 
-  // returns the periods left out of the drafts, which the caller deletes
   private static List<RentalPeriodEntity> updatePeriods(UnitEntity unit, List<RentalPeriodRecord> drafts) {
     var offered = new HashMap<Integer, RentalPeriodEntity>();
     unit.getPeriods().stream()

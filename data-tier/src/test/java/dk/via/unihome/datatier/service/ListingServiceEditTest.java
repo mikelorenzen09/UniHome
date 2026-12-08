@@ -245,7 +245,6 @@ class ListingServiceEditTest {
     assertEquals(List.of(7, 8), all.stream().map(NotificationEntity::getTenantId).toList());
     assertTrue(List.of(10, 11).contains(all.get(0).getUnitId()));
     assertTrue(all.get(0).getContent().contains("Old title"));
-    // one event: both rows share the same time, as the unique key expects
     assertEquals(all.get(0).getAvailabilityEventAt(), all.get(1).getAvailabilityEventAt());
   }
 

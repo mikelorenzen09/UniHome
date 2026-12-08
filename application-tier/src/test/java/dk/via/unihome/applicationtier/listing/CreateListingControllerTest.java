@@ -33,7 +33,6 @@ class CreateListingControllerTest {
   @MockitoBean
   private NotificationEventPublisher notificationEvents;
 
-  // "landlordId" in the body is an old field: it must be ignored, not used as the landlord
   private static final String CREATE_JSON = """
       {"landlordId": 999, "type": "APARTMENT", "title": "Studio near VIA", "description": "Own kitchen",
        "street": "Examplevej 1", "postalCode": "8700", "city": "Horsens", "country": "Denmark",

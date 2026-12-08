@@ -7,8 +7,6 @@ import org.springframework.amqp.core.FanoutExchange;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Component;
 
-// same fanout exchange as the chat events over RabbitMQ
-// the message type tells the subscriber which event it is
 @Component
 public class RabbitNotificationEventPublisher implements NotificationEventPublisher {
     public static final String TYPE = "NotificationsCreated";

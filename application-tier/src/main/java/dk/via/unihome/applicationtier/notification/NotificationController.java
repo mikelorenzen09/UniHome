@@ -14,7 +14,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
-// tenant's system notifications
 @RestController
 @RequestMapping("/api/notifications")
 public class NotificationController {
@@ -25,7 +24,6 @@ public class NotificationController {
         this.notifications = notifications;
     }
 
-    // newest first
     @GetMapping
     public List<NotificationDto> getNotifications(@CurrentUser int tenantId) {
         try {
