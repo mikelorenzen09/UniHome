@@ -2,6 +2,7 @@ package dk.via.unihome.applicationtier.lease;
 
 import dk.via.unihome.applicationtier.chat.user.HeaderCurrentUserProvider;
 import dk.via.unihome.applicationtier.client.LeaseClient;
+import dk.via.unihome.applicationtier.notification.NotificationEventPublisher;
 import dk.via.unihome.generated.RentedApartment;
 import io.grpc.Status;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,9 @@ class RentedApartmentControllerTest {
 
   @MockitoBean
   private LeaseClient leaseClient;
+
+  @MockitoBean
+  private NotificationEventPublisher notificationEvents;
 
   @Test
   void landlordSeesWhoRentsWhat() throws Exception {

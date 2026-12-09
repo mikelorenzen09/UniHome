@@ -3,11 +3,14 @@ package dk.via.unihome.datatier.service;
 import dk.via.unihome.datatier.model.ListingRecord;
 import dk.via.unihome.datatier.model.RentalPeriodRecord;
 import dk.via.unihome.datatier.model.RentedApartmentRecord;
+import dk.via.unihome.datatier.model.SavedListingEntity;
 import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.datatier.repository.AccountRepository;
 import dk.via.unihome.datatier.repository.InvoiceRepository;
 import dk.via.unihome.datatier.repository.LeaseRepository;
 import dk.via.unihome.datatier.repository.ListingRepository;
+import dk.via.unihome.datatier.repository.NotificationRepository;
+import dk.via.unihome.datatier.repository.SavedListingRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +48,12 @@ class LeaseServiceTest {
   @Autowired
   private InvoiceRepository invoiceRepository;
 
+  @Autowired
+  private SavedListingRepository savedListingRepository;
+
+  @Autowired
+  private NotificationRepository notificationRepository;
+
   private int landlordId;
   private int tenantId;
   private ListingRecord listing;
@@ -62,6 +71,11 @@ class LeaseServiceTest {
 
   @AfterEach
   void deleteListing() {
+    var unitIds = listing.units().stream().map(UnitRecord::id).toList();
+    notificationRepository.deleteAll(notificationRepository.findByTenantIdOrderByCreatedAtDesc(tenantId).stream()
+        .filter(notification -> unitIds.contains(notification.getUnitId()))
+        .toList());
+    savedListingRepository.deleteAll(savedListingRepository.findByListingIdAndUnitIdIsNull(listing.id()));
     for (var lease : leaseRepository.findByListingId(listing.id())) {
       invoiceRepository.deleteAll(invoiceRepository.findByLeaseIdOrderByPeriodStart(lease.getId()));
       leaseRepository.delete(lease);
@@ -351,7 +365,7 @@ class LeaseServiceTest {
     invoiceRepository.saveAndFlush(first);
 
     var preview = leaseService.previewCancel(tenantId, leaseId);
-    var cancelled = leaseService.cancel(tenantId, leaseId);
+    var cancelled = leaseService.cancel(tenantId, leaseId).cancellation();
 
     assertEquals(preview, cancelled);
     assertFalse(cancelled.beforeStart());
@@ -379,12 +393,38 @@ class LeaseServiceTest {
     var periodId = listing.units().get(0).periods().get(0).id();
     var leaseId = leaseService.rent(tenantId, listing.id(), periodId, "1").id();
 
-    var cancelled = leaseService.cancel(tenantId, leaseId);
+    var cancelled = leaseService.cancel(tenantId, leaseId).cancellation();
 
     assertTrue(cancelled.beforeStart());
     assertEquals(1550000, cancelled.refundOre());
     assertTrue(leaseRepository.findById(leaseId).isEmpty());
     assertEquals(List.of("1", "2"), leaseService.getRentOptions(listing.id()).get(0).apartmentNumbers());
+  }
+
+  @Test
+  void cancellingALeaseOfARentedListingNotifiesTheTenantsWhoSavedIt() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+    savedListingRepository.save(new SavedListingEntity(tenantId, listing.id()));
+    var leaseId = leaseService.rent(tenantId, listing.id(), periodId, "1").id();
+    leaseService.rent(tenantId, listing.id(), periodId, "2");
+    assertEquals("RENTED", status());
+
+    var cancelled = leaseService.cancel(tenantId, leaseId);
+
+    assertEquals("AVAILABLE", status());
+    assertEquals(listing.id(), cancelled.listingId());
+    assertEquals(List.of(tenantId), cancelled.notifiedTenantIds());
+    assertTrue(notificationRepository.findByTenantIdOrderByCreatedAtDesc(tenantId).stream()
+        .anyMatch(notification -> notification.getUnitId() == listing.units().get(0).id()));
+  }
+
+  @Test
+  void cancellingALeaseOfAListingThatWasNotRentedNotifiesNobody() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+    savedListingRepository.save(new SavedListingEntity(tenantId, listing.id()));
+    var leaseId = leaseService.rent(tenantId, listing.id(), periodId, "1").id();
+
+    assertEquals(List.of(), leaseService.cancel(tenantId, leaseId).notifiedTenantIds());
   }
 
   @Test

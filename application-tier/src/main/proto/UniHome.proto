@@ -60,8 +60,8 @@ message Listing {
   repeated Unit units = 10;
   repeated int32 image_ids = 11;   // main photo first
   int32 main_image_id = 12;        // 0 when there is no main photo
-  string university_name = 13;     // nearest university
-  double university_distance_km = 14;  // to that university
+  string university_name = 13;     // nearest university, as the landlord wrote it
+  double university_distance_km = 14;  // to that university, one decimal
 }
 
 message CreateListingRequest {
@@ -321,6 +321,8 @@ message LeaseCancellation {
   int64 deposit_ore = 4;
   int64 unpaid_ore = 5;
   int64 refund_ore = 6;
+  int32 listing_id = 7;                     // the listing the lease is in
+  repeated int32 notified_tenant_ids = 8;   // only when cancelling: tenants told the listing is available again (FR17)
 }
 
 service BuildingAnnouncementService {

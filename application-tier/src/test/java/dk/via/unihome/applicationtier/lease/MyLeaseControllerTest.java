@@ -2,6 +2,8 @@ package dk.via.unihome.applicationtier.lease;
 
 import dk.via.unihome.applicationtier.chat.user.HeaderCurrentUserProvider;
 import dk.via.unihome.applicationtier.client.LeaseClient;
+import dk.via.unihome.applicationtier.notification.NotificationEventPublisher;
+import dk.via.unihome.applicationtier.notification.NotificationEventPublisher.NotificationsCreatedEvent;
 import dk.via.unihome.generated.Invoice;
 import dk.via.unihome.generated.LeaseCancellation;
 import dk.via.unihome.generated.LeasePayments;
@@ -16,7 +18,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -35,6 +39,9 @@ class MyLeaseControllerTest {
 
   @MockitoBean
   private LeaseClient leaseClient;
+
+  @MockitoBean
+  private NotificationEventPublisher notificationEvents;
 
   private static Invoice.Builder month(LocalDate start) {
     return Invoice.newBuilder().setLeaseId(7)
@@ -120,6 +127,19 @@ class MyLeaseControllerTest {
         .andExpect(jsonPath("$.endDate").value("2027-05-31"))
         .andExpect(jsonPath("$.unpaid").value(5500.00))
         .andExpect(jsonPath("$.refund").value(4500.00));
+
+    verify(notificationEvents, never()).notificationsCreated(any());
+  }
+
+  @Test
+  void cancelThatFreesARentedListingTellsTheTenantsWhoSavedIt() throws Exception {
+    when(leaseClient.cancel(12, 7)).thenReturn(LeaseCancellation.newBuilder().setLeaseId(7).setListingId(5)
+        .addAllNotifiedTenantIds(List.of(2, 4)).setEndDate("2027-05-31").build());
+
+    mvc.perform(post("/api/my-leases/7/cancellation").header("X-User-Id", 12))
+        .andExpect(status().isOk());
+
+    verify(notificationEvents).notificationsCreated(new NotificationsCreatedEvent(5, List.of(2, 4)));
   }
 
   @Test

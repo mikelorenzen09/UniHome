@@ -2,6 +2,7 @@ package dk.via.unihome.datatier.service;
 
 import dk.via.unihome.datatier.model.InvoiceRecord;
 import dk.via.unihome.datatier.model.LeaseCancellationRecord;
+import dk.via.unihome.datatier.model.LeaseCancelledRecord;
 import dk.via.unihome.datatier.model.LeasePaymentsRecord;
 import dk.via.unihome.datatier.model.LeaseRecord;
 import dk.via.unihome.datatier.model.RentOptionRecord;
@@ -190,9 +191,9 @@ public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
 
   @Override
   public void cancelLease(CancelLeaseRequest request, StreamObserver<LeaseCancellation> responseObserver) {
-    LeaseCancellationRecord cancellation;
+    LeaseCancelledRecord cancelled;
     try {
-      cancellation = leaseService.cancel(request.getTenantId(), request.getLeaseId());
+      cancelled = leaseService.cancel(request.getTenantId(), request.getLeaseId());
     } catch (LeaseNotFoundException e) {
       responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
       return;
@@ -203,9 +204,13 @@ public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
       responseObserver.onError(Status.FAILED_PRECONDITION.withDescription(e.getMessage()).asRuntimeException());
       return;
     }
-    responseObserver.onNext(toProto(cancellation));
-    LOG.info("Lease [{}] cancelled by tenant [{}], ends {}", cancellation.leaseId(), request.getTenantId(),
-        cancellation.endDate());
+    var cancellation = cancelled.cancellation();
+    responseObserver.onNext(toProto(cancellation).toBuilder()
+        .setListingId(cancelled.listingId())
+        .addAllNotifiedTenantIds(cancelled.notifiedTenantIds())
+        .build());
+    LOG.info("Lease [{}] cancelled by tenant [{}], ends {}, {} tenant(s) notified", cancellation.leaseId(),
+        request.getTenantId(), cancellation.endDate(), cancelled.notifiedTenantIds().size());
     responseObserver.onCompleted();
   }
 

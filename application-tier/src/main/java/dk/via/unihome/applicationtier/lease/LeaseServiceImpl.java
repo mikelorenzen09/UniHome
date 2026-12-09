@@ -4,6 +4,8 @@ import dk.via.unihome.applicationtier.client.LeaseClient;
 import dk.via.unihome.applicationtier.listing.ListingNotFoundException;
 import dk.via.unihome.applicationtier.listing.NotALandlordException;
 import dk.via.unihome.applicationtier.listing.NotATenantException;
+import dk.via.unihome.applicationtier.notification.NotificationEventPublisher;
+import dk.via.unihome.applicationtier.notification.NotificationEventPublisher.NotificationsCreatedEvent;
 import dk.via.unihome.generated.Invoice;
 import dk.via.unihome.generated.Lease;
 import dk.via.unihome.generated.LeaseCancellation;
@@ -21,9 +23,11 @@ public class LeaseServiceImpl implements LeaseService {
     private static final ZoneId DENMARK = ZoneId.of("Europe/Copenhagen");
 
     private final LeaseClient leaseClient;
+    private final NotificationEventPublisher notificationEvents;
 
-    public LeaseServiceImpl(LeaseClient leaseClient) {
+    public LeaseServiceImpl(LeaseClient leaseClient, NotificationEventPublisher notificationEvents) {
         this.leaseClient = leaseClient;
+        this.notificationEvents = notificationEvents;
     }
 
     @Override
@@ -117,7 +121,12 @@ public class LeaseServiceImpl implements LeaseService {
     @Override
     public LeaseCancellationDto cancel(int tenantId, int leaseId) {
         try {
-            return toDto(leaseClient.cancel(tenantId, leaseId));
+            var cancellation = leaseClient.cancel(tenantId, leaseId);
+            if (cancellation.getNotifiedTenantIdsCount() > 0) {
+                notificationEvents.notificationsCreated(new NotificationsCreatedEvent(cancellation.getListingId(),
+                        cancellation.getNotifiedTenantIdsList()));
+            }
+            return toDto(cancellation);
         } catch (StatusRuntimeException e) {
             throw cancelError(e);
         }

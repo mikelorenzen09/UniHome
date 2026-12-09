@@ -3,6 +3,7 @@ package dk.via.unihome.datatier.service;
 import dk.via.unihome.datatier.model.InvoiceEntity;
 import dk.via.unihome.datatier.model.InvoiceRecord;
 import dk.via.unihome.datatier.model.LeaseCancellationRecord;
+import dk.via.unihome.datatier.model.LeaseCancelledRecord;
 import dk.via.unihome.datatier.model.LeaseEntity;
 import dk.via.unihome.datatier.model.LeasePaymentsRecord;
 import dk.via.unihome.datatier.model.LeaseRecord;
@@ -49,16 +50,19 @@ public class LeaseService {
   private final InvoiceRepository invoiceRepository;
   private final RentalPeriodRepository rentalPeriodRepository;
   private final MessageRepository messageRepository;
+  private final NotificationService notificationService;
 
   public LeaseService(ListingRepository listingRepository, AccountRepository accountRepository,
                       LeaseRepository leaseRepository, InvoiceRepository invoiceRepository,
-                      RentalPeriodRepository rentalPeriodRepository, MessageRepository messageRepository) {
+                      RentalPeriodRepository rentalPeriodRepository, MessageRepository messageRepository,
+                      NotificationService notificationService) {
     this.listingRepository = listingRepository;
     this.accountRepository = accountRepository;
     this.leaseRepository = leaseRepository;
     this.invoiceRepository = invoiceRepository;
     this.rentalPeriodRepository = rentalPeriodRepository;
     this.messageRepository = messageRepository;
+    this.notificationService = notificationService;
   }
 
   @Transactional(readOnly = true)
@@ -189,7 +193,7 @@ public class LeaseService {
   }
 
   @Transactional
-  public LeaseCancellationRecord cancel(int tenantId, int leaseId) {
+  public LeaseCancelledRecord cancel(int tenantId, int leaseId) {
     var lease = findLeaseToCancel(tenantId, leaseId);
     var today = LocalDate.now(DENMARK);
     var invoices = invoiceRepository.findByLeaseIdOrderByPeriodStart(leaseId);
@@ -213,11 +217,13 @@ public class LeaseService {
       leaseRepository.saveAndFlush(lease);
     }
 
+    var notified = List.<Integer>of();
     if (RENTED.equals(listing.getStatus()) && !getRentOptions(listing.getId()).isEmpty()) {
       listing.setStatus(AVAILABLE);
       listingRepository.save(listing);
+      notified = notificationService.notifySavers(listing);
     }
-    return result;
+    return new LeaseCancelledRecord(result, listing.getId(), notified);
   }
 
   static LocalDate cancelEndDate(LocalDate today) {
