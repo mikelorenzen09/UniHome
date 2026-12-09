@@ -144,7 +144,8 @@ class GrpcLeaseServerTest {
     var options = reply(observer).getOptionsList();
     assertEquals(List.of("1", "2"), options.get(0).getApartmentNumbersList());
     assertEquals(4, options.get(1).getPeriodId());
-    assertEquals(Map.of("1", "2027-01-01", "2", "2027-03-31"), options.get(0).getStartDatesMap());
+    assertEquals("2", options.get(0).getStartDates(1).getApartmentNumber());
+    assertEquals("2027-03-31", options.get(0).getStartDates(1).getStartDate());
   }
 
   @Test

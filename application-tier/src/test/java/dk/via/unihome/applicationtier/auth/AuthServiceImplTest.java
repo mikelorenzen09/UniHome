@@ -1,9 +1,9 @@
 package dk.via.unihome.applicationtier.auth;
 
 import dk.via.unihome.applicationtier.client.AccountClient;
+import dk.via.unihome.applicationtier.client.DataTierUnavailableException;
 import dk.via.unihome.generated.Account;
 import io.grpc.Status;
-import io.grpc.StatusRuntimeException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -96,13 +96,12 @@ class AuthServiceImplTest {
   }
 
   @Test
-  void dataTierErrorOtherThanTakenEmailIsPassedOn() {
+  void dataTierDownDuringRegisterIsNotReportedAsATakenEmail() {
     when(accountClient.createAccount(any(), any(), any(), any(), any(), any()))
         .thenThrow(Status.UNAVAILABLE.asRuntimeException());
 
-    var error = assertThrows(StatusRuntimeException.class,
+    assertThrows(DataTierUnavailableException.class,
         () -> authService.register(landlord("anna" + DOMAIN, "secret1", null)));
-    assertEquals(Status.Code.UNAVAILABLE, error.getStatus().getCode());
   }
 
   @Test
@@ -132,8 +131,7 @@ class AuthServiceImplTest {
   void dataTierDownDuringLoginIsNotReportedAsAWrongPassword() {
     when(accountClient.findAccount(any())).thenThrow(Status.UNAVAILABLE.asRuntimeException());
 
-    var error = assertThrows(StatusRuntimeException.class,
+    assertThrows(DataTierUnavailableException.class,
         () -> authService.login(new LoginRequestDto("anna" + DOMAIN, "secret1")));
-    assertEquals(Status.Code.UNAVAILABLE, error.getStatus().getCode());
   }
 }

@@ -1,5 +1,6 @@
 package dk.via.unihome.applicationtier.lease;
 
+import dk.via.unihome.applicationtier.client.DataTierUnavailableException;
 import dk.via.unihome.applicationtier.client.LeaseClient;
 import dk.via.unihome.applicationtier.notification.NotificationEventPublisher;
 import dk.via.unihome.generated.Invoice;
@@ -101,10 +102,17 @@ class LeaseServiceImplTest {
   }
 
   @Test
-  void dataTierDownIsPassedOn() {
+  void dataTierDownBecomesDataTierUnavailable() {
     when(leaseClient.getPayments(2, 7)).thenThrow(Status.UNAVAILABLE.asRuntimeException());
 
+    assertThrows(DataTierUnavailableException.class, () -> leaseService.getPayments(2, 7));
+  }
+
+  @Test
+  void otherDataTierErrorIsPassedOn() {
+    when(leaseClient.getPayments(2, 7)).thenThrow(Status.INTERNAL.asRuntimeException());
+
     var error = assertThrows(StatusRuntimeException.class, () -> leaseService.getPayments(2, 7));
-    assertEquals(Status.Code.UNAVAILABLE, error.getStatus().getCode());
+    assertEquals(Status.Code.INTERNAL, error.getStatus().getCode());
   }
 }

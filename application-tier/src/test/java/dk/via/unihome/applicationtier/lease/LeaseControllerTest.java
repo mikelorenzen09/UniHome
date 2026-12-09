@@ -3,6 +3,7 @@ package dk.via.unihome.applicationtier.lease;
 import dk.via.unihome.applicationtier.chat.user.HeaderCurrentUserProvider;
 import dk.via.unihome.applicationtier.client.LeaseClient;
 import dk.via.unihome.applicationtier.notification.NotificationEventPublisher;
+import dk.via.unihome.generated.ApartmentStartDate;
 import dk.via.unihome.generated.Lease;
 import dk.via.unihome.generated.RentOption;
 import io.grpc.Status;
@@ -45,7 +46,9 @@ class LeaseControllerTest {
   void rentOptionsTellWhenEachApartmentCanBeRented() throws Exception {
     when(leaseClient.getRentOptions(3)).thenReturn(List.of(RentOption.newBuilder()
         .setUnitId(10).setPeriodId(4).addApartmentNumbers("1").addApartmentNumbers("2")
-        .putStartDates("1", "2027-01-01").putStartDates("2", "2027-03-31").build()));
+        .addStartDates(ApartmentStartDate.newBuilder().setApartmentNumber("1").setStartDate("2027-01-01"))
+        .addStartDates(ApartmentStartDate.newBuilder().setApartmentNumber("2").setStartDate("2027-03-31"))
+        .build()));
 
     mvc.perform(get("/api/listings/3/rent-options"))
         .andExpect(status().isOk())

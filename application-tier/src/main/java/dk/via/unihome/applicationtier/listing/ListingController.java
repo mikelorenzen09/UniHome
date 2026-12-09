@@ -1,6 +1,7 @@
 package dk.via.unihome.applicationtier.listing;
 
 import dk.via.unihome.applicationtier.chat.user.CurrentUser;
+import dk.via.unihome.applicationtier.client.DataTierUnavailableException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -49,34 +50,52 @@ public class ListingController {
         } catch (SaveNotConfirmedException e) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(new ErrorResponseDto("The listing could not be confirmed as saved.", List.of()));
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
         }
     }
 
     @GetMapping
-    public List<ListingDto> getListings() {
-        return listingService.getListings();
+    public ResponseEntity<?> getListings() {
+        try {
+            return ResponseEntity.ok(listingService.getListings());
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
+        }
     }
 
     @GetMapping("/page")
-    public ListingPageDto getListingsPage(@RequestParam(defaultValue = "1") int page,
-                                          @RequestParam(defaultValue = "12") int size,
-                                          @RequestParam(defaultValue = "") String city,
-                                          @RequestParam(defaultValue = "0") int maxPrice,
-                                          @RequestParam(required = false)
-                                          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate moveIn) {
-        return listingService.getListingsPage(page, size, city, maxPrice, moveIn);
+    public ResponseEntity<?> getListingsPage(@RequestParam(defaultValue = "1") int page,
+                                             @RequestParam(defaultValue = "12") int size,
+                                             @RequestParam(defaultValue = "") String city,
+                                             @RequestParam(defaultValue = "0") int maxPrice,
+                                             @RequestParam(required = false)
+                                             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate moveIn) {
+        try {
+            return ResponseEntity.ok(listingService.getListingsPage(page, size, city, maxPrice, moveIn));
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
+        }
     }
 
     @GetMapping("/cities")
-    public List<String> getCities() {
-        return listingService.getCities();
+    public ResponseEntity<?> getCities() {
+        try {
+            return ResponseEntity.ok(listingService.getCities());
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
+        }
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ListingDto> getListing(@PathVariable int id) {
-        return listingService.getListing(id)
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+    public ResponseEntity<?> getListing(@PathVariable int id) {
+        try {
+            var listing = listingService.getListing(id);
+            if (listing.isEmpty()) return ResponseEntity.notFound().build();
+            return ResponseEntity.ok(listing.get());
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
+        }
     }
 
     @PostMapping("/{listingId}/images")
@@ -99,16 +118,22 @@ public class ListingController {
         } catch (NotALandlordException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new ErrorResponseDto("Only the landlord of the listing can add images.", List.of()));
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
         }
     }
 
     @GetMapping("/{listingId}/images/{imageId}")
-    public ResponseEntity<byte[]> getImage(@PathVariable int listingId, @PathVariable int imageId) {
-        return listingService.getImage(listingId, imageId)
-                .map(image -> ResponseEntity.ok()
-                        .contentType(MediaType.parseMediaType(image.contentType()))
-                        .body(image.data()))
-                .orElseGet(() -> ResponseEntity.notFound().build());
+    public ResponseEntity<?> getImage(@PathVariable int listingId, @PathVariable int imageId) {
+        try {
+            var image = listingService.getImage(listingId, imageId);
+            if (image.isEmpty()) return ResponseEntity.notFound().build();
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(image.get().contentType()))
+                    .body(image.get().data());
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
+        }
     }
 
     @DeleteMapping("/{listingId}/images/{imageId}")
@@ -120,6 +145,13 @@ public class ListingController {
         } catch (NotALandlordException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new ErrorResponseDto("Only the landlord of the listing can delete images.", List.of()));
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
         }
+    }
+
+    private static ResponseEntity<ErrorResponseDto> unavailable() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErrorResponseDto("The service is not available right now. Try again later.", List.of()));
     }
 }

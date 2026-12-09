@@ -1,5 +1,6 @@
 package dk.via.unihome.applicationtier.auth;
 
+import dk.via.unihome.applicationtier.client.DataTierUnavailableException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,6 +28,8 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         } catch (EmailTakenException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already registered");
+        } catch (DataTierUnavailableException e) {
+            throw unavailable();
         }
     }
 
@@ -36,6 +39,13 @@ public class AuthController {
             return authService.login(request);
         } catch (InvalidLoginException e) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
+        } catch (DataTierUnavailableException e) {
+            throw unavailable();
         }
+    }
+
+    private static ResponseStatusException unavailable() {
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                "The service is not available right now. Try again later.");
     }
 }

@@ -1,6 +1,7 @@
 package dk.via.unihome.applicationtier.listing;
 
 import dk.via.unihome.applicationtier.chat.user.CurrentUser;
+import dk.via.unihome.applicationtier.client.DataTierUnavailableException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +27,8 @@ public class SavedListingController {
             return ResponseEntity.ok(listingService.getSavedListings(userId));
         } catch (NotATenantException e) {
             return notATenant();
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
         }
     }
 
@@ -37,17 +40,28 @@ public class SavedListingController {
                     : ResponseEntity.notFound().build();
         } catch (NotATenantException e) {
             return notATenant();
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
         }
     }
 
     @DeleteMapping("/{listingId}")
-    public ResponseEntity<Void> unsaveListing(@CurrentUser int userId, @PathVariable int listingId) {
-        listingService.unsaveListing(userId, listingId);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<?> unsaveListing(@CurrentUser int userId, @PathVariable int listingId) {
+        try {
+            listingService.unsaveListing(userId, listingId);
+            return ResponseEntity.noContent().build();
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
+        }
     }
 
     private static ResponseEntity<ErrorResponseDto> notATenant() {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(new ErrorResponseDto("Only tenants can save listings.", List.of()));
+    }
+
+    private static ResponseEntity<ErrorResponseDto> unavailable() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErrorResponseDto("The service is not available right now. Try again later.", List.of()));
     }
 }

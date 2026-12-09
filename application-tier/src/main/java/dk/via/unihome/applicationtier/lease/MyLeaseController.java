@@ -1,6 +1,7 @@
 package dk.via.unihome.applicationtier.lease;
 
 import dk.via.unihome.applicationtier.chat.user.CurrentUser;
+import dk.via.unihome.applicationtier.client.DataTierUnavailableException;
 import dk.via.unihome.applicationtier.listing.ErrorResponseDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,8 +23,12 @@ public class MyLeaseController {
     private final LeaseService leaseService;
 
     @GetMapping
-    public List<LeaseDto> getMyLeases(@CurrentUser int userId) {
-        return leaseService.getTenantLeases(userId);
+    public ResponseEntity<?> getMyLeases(@CurrentUser int userId) {
+        try {
+            return ResponseEntity.ok(leaseService.getTenantLeases(userId));
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
+        }
     }
 
     @GetMapping("/{leaseId}/payments")
@@ -32,6 +37,8 @@ public class MyLeaseController {
             return ResponseEntity.ok(leaseService.getPayments(userId, leaseId));
         } catch (LeaseNotFoundException e) {
             return notFound();
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
         }
     }
 
@@ -46,6 +53,8 @@ public class MyLeaseController {
             return notFound();
         } catch (PaymentException e) {
             return error(HttpStatus.CONFLICT, e.getMessage());
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
         }
     }
 
@@ -59,6 +68,8 @@ public class MyLeaseController {
             return error(HttpStatus.FORBIDDEN, "This is not your lease.");
         } catch (CancelLeaseException e) {
             return error(HttpStatus.CONFLICT, e.getMessage());
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
         }
     }
 
@@ -72,6 +83,8 @@ public class MyLeaseController {
             return error(HttpStatus.FORBIDDEN, "This is not your lease.");
         } catch (CancelLeaseException e) {
             return error(HttpStatus.CONFLICT, e.getMessage());
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
         }
     }
 
@@ -81,5 +94,10 @@ public class MyLeaseController {
 
     private static ResponseEntity<ErrorResponseDto> error(HttpStatus status, String message) {
         return ResponseEntity.status(status).body(new ErrorResponseDto(message, List.of()));
+    }
+
+    private static ResponseEntity<ErrorResponseDto> unavailable() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErrorResponseDto("The service is not available right now. Try again later.", List.of()));
     }
 }
