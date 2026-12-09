@@ -8,6 +8,7 @@ import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.datatier.repository.AccountRepository;
 import dk.via.unihome.datatier.repository.InvoiceRepository;
 import dk.via.unihome.datatier.repository.LeaseRepository;
+import dk.via.unihome.datatier.repository.RentalPeriodRepository;
 import dk.via.unihome.datatier.repository.ListingRepository;
 import dk.via.unihome.datatier.repository.NotificationRepository;
 import dk.via.unihome.datatier.repository.SavedListingRepository;
@@ -47,6 +48,9 @@ class LeaseServiceTest {
   private LeaseRepository leaseRepository;
 
   @Autowired
+  private RentalPeriodRepository rentalPeriodRepository;
+
+  @Autowired
   private InvoiceRepository invoiceRepository;
 
   @Autowired
@@ -82,6 +86,24 @@ class LeaseServiceTest {
       leaseRepository.delete(lease);
     }
     listingRepository.deleteById(listing.id());
+  }
+
+  @Test
+  void periodThatHasAlreadyStartedIsRentedFromToday() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+    var period = rentalPeriodRepository.findById(periodId).orElseThrow();
+    period.setStartDate(LocalDate.now().minusMonths(2));
+    rentalPeriodRepository.save(period);
+    var today = LocalDate.now(ZoneId.of("Europe/Copenhagen"));
+
+    assertEquals(today, leaseService.getRentOptions(listing.id()).get(0).startDates().get("1"));
+    var lease = leaseService.rent(tenantId, listing.id(), periodId, "1");
+
+    assertEquals(today, lease.startDate());
+    assertTrue(lease.contractText().contains(today.toString()));
+    var invoices = invoiceRepository.findByLeaseIdOrderByPeriodStart(lease.id());
+    assertEquals(today, invoices.get(0).getPeriodStart());
+    assertEquals(today.plusMonths(1), invoices.get(0).getPeriodEnd());
   }
 
   @Test

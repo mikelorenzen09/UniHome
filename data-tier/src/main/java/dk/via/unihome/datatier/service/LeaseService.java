@@ -310,7 +310,8 @@ public class LeaseService {
   }
 
   private LocalDate startDate(RentalPeriodEntity period, String apartmentNumber) {
-    var start = period.getStartDate();
+    var today = LocalDate.now(DENMARK);
+    var start = period.getStartDate().isBefore(today) ? today : period.getStartDate();
     for (var old : leaseRepository.findByPeriodIdIn(List.of(period.getId()))) {
       if (old.getApartmentNumber().equals(apartmentNumber) && old.getEndDate().isAfter(start)) start = old.getEndDate();
     }
