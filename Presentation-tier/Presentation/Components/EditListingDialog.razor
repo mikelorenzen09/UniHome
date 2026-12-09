@@ -15,37 +15,6 @@
             </div>
 
             <EditForm Model="draft" OnSubmit="StartReview" FormName="edit-listing" class="modal-body">
-                @* Who the change applies to. Renting isn't built yet, so the tenant list is a placeholder:
-                   it will list the tenants renting in this listing once leases exist. *@
-                <fieldset class="border rounded p-3 mb-3">
-                    <legend class="float-none w-auto px-2 fs-6 mb-0">Apply changes to</legend>
-                    <div class="form-check">
-                        <input class="form-check-input" type="radio" id="edit-all-tenants" name="edit-scope" checked/>
-                        <label class="form-check-label" for="edit-all-tenants">All tenants</label>
-                    </div>
-                    <div class="ms-4 mt-2">
-                        <div class="small text-body-secondary mb-1">Tenants renting in this listing</div>
-                        @if (tenants.Count == 0)
-                        {
-                            <p class="small text-body-secondary fst-italic mb-0">
-                                in the future listed tenants will be here
-                            </p>
-                        }
-                        else
-                        {
-                            <ul class="list-unstyled mb-0">
-                                @foreach (var tenant in tenants)
-                                {
-                                    <li class="form-check">
-                                        <input class="form-check-input" type="checkbox" id="@($"edit-tenant{tenant.Id}")" checked disabled/>
-                                        <label class="form-check-label" for="@($"edit-tenant{tenant.Id}")">@tenant.Name</label>
-                                    </li>
-                                }
-                            </ul>
-                        }
-                    </div>
-                </fieldset>
-
                 @if (notConfirmed)
                 {
                     <div class="alert alert-warning" role="alert">
@@ -348,7 +317,7 @@
                     }
                     else
                     {
-                        <p>These changes to <strong>@Listing.Title</strong> apply to <strong>all tenants</strong>.</p>
+                        <p>Everyone browsing homes will see these changes to <strong>@Listing.Title</strong>.</p>
                         @foreach (var group in changes)
                         {
                             <h3 class="fs-6 mt-3">@group.Heading</h3>
@@ -406,10 +375,6 @@
     [Parameter] public EventCallback<Listing> OnSaved { get; set; }
     [Parameter] public EventCallback<int> OnDeleted { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
-
-    // Placeholder until renting (leases) exists: will hold the tenants renting in this listing
-    private record TenantOption(int Id, string Name);
-    private readonly List<TenantOption> tenants = [];
 
     private CreateListingRequest draft = new();
     private List<FieldError> errors = [];

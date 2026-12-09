@@ -9,7 +9,6 @@ import dk.via.unihome.datatier.model.RentOptionRecord;
 import dk.via.unihome.datatier.model.RentedApartmentRecord;
 import dk.via.unihome.generated.CancelLeaseRequest;
 import dk.via.unihome.generated.GetLeasesResponse;
-import dk.via.unihome.generated.GetListingLeasesRequest;
 import dk.via.unihome.generated.GetRentOptionsRequest;
 import dk.via.unihome.generated.GetRentOptionsResponse;
 import dk.via.unihome.generated.GetRentedApartmentsRequest;
@@ -32,6 +31,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.grpc.server.service.GrpcService;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @GrpcService
 public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
@@ -57,7 +58,9 @@ public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
       response.addOptions(RentOption.newBuilder()
           .setUnitId(option.unitId())
           .setPeriodId(option.periodId())
-          .addAllApartmentNumbers(option.apartmentNumbers()));
+          .addAllApartmentNumbers(option.apartmentNumbers())
+          .putAllStartDates(option.startDates().entrySet().stream()
+              .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().toString()))));
     }
     responseObserver.onNext(response.build());
     responseObserver.onCompleted();
@@ -97,19 +100,6 @@ public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
   }
 
   @Override
-  public void getListingLeases(GetListingLeasesRequest request, StreamObserver<GetLeasesResponse> responseObserver) {
-    List<LeaseRecord> leases;
-    try {
-      leases = leaseService.getListingLeases(request.getLandlordId(), request.getListingId());
-    } catch (ListingNotFoundException e) {
-      responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
-      return;
-    }
-    responseObserver.onNext(toProto(leases));
-    responseObserver.onCompleted();
-  }
-
-  @Override
   public void getRentedApartments(GetRentedApartmentsRequest request,
                                   StreamObserver<GetRentedApartmentsResponse> responseObserver) {
     List<RentedApartmentRecord> apartments;
@@ -124,7 +114,9 @@ public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
       response.addApartments(RentedApartment.newBuilder()
           .setPeriodId(apartment.periodId())
           .setApartmentNumber(apartment.apartmentNumber())
-          .setTenantName(apartment.tenantName()));
+          .setTenantName(apartment.tenantName())
+          .setStartDate(apartment.startDate().toString())
+          .setEndDate(apartment.endDate().toString()));
     }
     responseObserver.onNext(response.build());
     responseObserver.onCompleted();

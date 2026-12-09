@@ -8,6 +8,7 @@ import dk.via.unihome.datatier.model.UnitRecord;
 import dk.via.unihome.datatier.repository.AccountRepository;
 import dk.via.unihome.datatier.repository.InvoiceRepository;
 import dk.via.unihome.datatier.repository.LeaseRepository;
+import dk.via.unihome.datatier.repository.RentalPeriodRepository;
 import dk.via.unihome.datatier.repository.ListingRepository;
 import dk.via.unihome.datatier.repository.NotificationRepository;
 import dk.via.unihome.datatier.repository.SavedListingRepository;
@@ -21,6 +22,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -44,6 +46,9 @@ class LeaseServiceTest {
 
   @Autowired
   private LeaseRepository leaseRepository;
+
+  @Autowired
+  private RentalPeriodRepository rentalPeriodRepository;
 
   @Autowired
   private InvoiceRepository invoiceRepository;
@@ -84,6 +89,24 @@ class LeaseServiceTest {
   }
 
   @Test
+  void periodThatHasAlreadyStartedIsRentedFromToday() {
+    var periodId = listing.units().get(0).periods().get(0).id();
+    var period = rentalPeriodRepository.findById(periodId).orElseThrow();
+    period.setStartDate(LocalDate.now().minusMonths(2));
+    rentalPeriodRepository.save(period);
+    var today = LocalDate.now(ZoneId.of("Europe/Copenhagen"));
+
+    assertEquals(today, leaseService.getRentOptions(listing.id()).get(0).startDates().get("1"));
+    var lease = leaseService.rent(tenantId, listing.id(), periodId, "1");
+
+    assertEquals(today, lease.startDate());
+    assertTrue(lease.contractText().contains(today.toString()));
+    var invoices = invoiceRepository.findByLeaseIdOrderByPeriodStart(lease.id());
+    assertEquals(today, invoices.get(0).getPeriodStart());
+    assertEquals(today.plusMonths(1), invoices.get(0).getPeriodEnd());
+  }
+
+  @Test
   void tenantRentsAnApartmentAndPaysDepositAndFirstMonth() {
     var period = listing.units().get(0).periods().get(0);
     assertEquals(List.of("1", "2"), leaseService.getRentOptions(listing.id()).get(0).apartmentNumbers());
@@ -101,7 +124,7 @@ class LeaseServiceTest {
     assertEquals(period.startDate().plusMonths(1), invoices.get(0).getPeriodEnd());
     assertEquals(List.of("2"), leaseService.getRentOptions(listing.id()).get(0).apartmentNumbers());
     assertTrue(leaseService.getTenantLeases(tenantId).stream().anyMatch(l -> l.id() == lease.id()));
-    assertEquals(1, leaseService.getListingLeases(landlordId, listing.id()).size());
+    assertEquals(1, rentedIn(period.id()).size());
   }
 
   @Test
@@ -185,9 +208,11 @@ class LeaseServiceTest {
   @Test
   void landlordSeesWhoRentsAnApartmentUntilTheLeaseEnds() {
     var periodId = listing.units().get(0).periods().get(0).id();
+    var period = listing.units().get(0).periods().get(0);
     var leaseId = leaseService.rent(tenantId, listing.id(), periodId, "2").id();
 
-    assertEquals(List.of(new RentedApartmentRecord(periodId, "2", "Example Tenant")), rentedIn(periodId));
+    assertEquals(List.of(new RentedApartmentRecord(periodId, "2", "Example Tenant", period.startDate(),
+        period.endDate())), rentedIn(periodId));
     assertThrows(NotALandlordException.class, () -> leaseService.getRentedApartments(tenantId));
 
     var lease = leaseRepository.findById(leaseId).orElseThrow();
@@ -196,6 +221,32 @@ class LeaseServiceTest {
     lease.setOriginalEndDate(lease.getEndDate());
     leaseRepository.saveAndFlush(lease);
     assertTrue(rentedIn(periodId).isEmpty());
+  }
+
+  @Test
+  void cancelledApartmentIsShownOnceForEachTenantAndIsOnlyFreeWhenTheOldTenantMovesOut() {
+    var period = listing.units().get(0).periods().get(0);
+    var today = LocalDate.now(ZoneId.of("Europe/Copenhagen"));
+    var leaseId = leaseService.rent(tenantId, listing.id(), period.id(), "1").id();
+    leaseService.rent(tenantId, listing.id(), period.id(), "2");
+    var lease = leaseRepository.findById(leaseId).orElseThrow();
+    lease.setStartDate(today.minusMonths(1));
+    leaseRepository.saveAndFlush(lease);
+
+    var movesOut = leaseService.cancel(tenantId, leaseId).cancellation().endDate();
+
+    assertFalse(isFoundFor(movesOut.minusDays(1)), "the old tenant still lives there");
+    assertTrue(isFoundFor(movesOut));
+
+    leaseService.rent(tenantId, listing.id(), period.id(), "1");
+
+    var rented = rentedIn(period.id());
+    assertEquals(3, rented.size());
+    assertEquals(List.of("1", "1", "2"), rented.stream().map(RentedApartmentRecord::apartmentNumber).toList());
+    assertEquals(movesOut, rented.get(0).endDate());
+    assertEquals(movesOut, rented.get(1).startDate());
+    assertEquals(period.endDate(), rented.get(1).endDate());
+    assertFalse(isFoundFor(movesOut));
   }
 
   private List<RentedApartmentRecord> rentedIn(int periodId) {
@@ -383,7 +434,9 @@ class LeaseServiceTest {
     assertThrows(CancelLeaseException.class, () -> leaseService.cancel(tenantId, leaseId));
 
     assertEquals("AVAILABLE", status());
-    assertEquals(List.of("1"), leaseService.getRentOptions(listing.id()).get(0).apartmentNumbers());
+    var option = leaseService.getRentOptions(listing.id()).get(0);
+    assertEquals(List.of("1"), option.apartmentNumbers());
+    assertEquals(cancelled.endDate(), option.startDates().get("1"));
     var next = leaseService.rent(tenantId, listing.id(), periodId, "1");
     assertEquals(cancelled.endDate(), next.startDate());
   }
@@ -398,7 +451,10 @@ class LeaseServiceTest {
     assertTrue(cancelled.beforeStart());
     assertEquals(1550000, cancelled.refundOre());
     assertTrue(leaseRepository.findById(leaseId).isEmpty());
-    assertEquals(List.of("1", "2"), leaseService.getRentOptions(listing.id()).get(0).apartmentNumbers());
+    var option = leaseService.getRentOptions(listing.id()).get(0);
+    assertEquals(List.of("1", "2"), option.apartmentNumbers());
+    var periodStart = listing.units().get(0).periods().get(0).startDate();
+    assertEquals(Map.of("1", periodStart, "2", periodStart), option.startDates());
   }
 
   @Test

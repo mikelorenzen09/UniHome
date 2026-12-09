@@ -29,7 +29,9 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 
@@ -75,7 +77,10 @@ public class LeaseService {
       for (var period : unit.getPeriods()) {
         if (!OFFERED.equals(period.getStatus()) || !period.getEndDate().isAfter(today)) continue;
         var free = freeApartmentNumbers(unit, period);
-        if (!free.isEmpty()) options.add(new RentOptionRecord(unit.getId(), period.getId(), free));
+        if (free.isEmpty()) continue;
+        var startDates = new LinkedHashMap<String, LocalDate>();
+        for (var number : free) startDates.put(number, startDate(period, number));
+        options.add(new RentOptionRecord(unit.getId(), period.getId(), free, startDates));
       }
     }
     return options;
@@ -107,10 +112,7 @@ public class LeaseService {
     if (!freeApartmentNumbers(unit, period).contains(number))
       throw new RentException("This apartment is already rented for this period.");
 
-    var start = period.getStartDate();
-    for (var old : leaseRepository.findByPeriodIdIn(List.of(period.getId()))) {
-      if (old.getApartmentNumber().equals(number) && old.getEndDate().isAfter(start)) start = old.getEndDate();
-    }
+    var start = startDate(period, number);
 
     var lease = new LeaseEntity();
     lease.setPeriodId(period.getId());
@@ -172,16 +174,6 @@ public class LeaseService {
     invoice.setPaidAt(OffsetDateTime.now());
     invoiceRepository.saveAndFlush(invoice);
     return toRecord(invoice);
-  }
-
-  @Transactional(readOnly = true)
-  public List<LeaseRecord> getListingLeases(int landlordId, int listingId) {
-    listingRepository.findById(listingId)
-        .filter(listing -> listing.getLandlordId() == landlordId)
-        .orElseThrow(() -> new ListingNotFoundException(listingId));
-    return leaseRepository.findByListingId(listingId).stream()
-        .map(this::toLeaseRecord)
-        .toList();
   }
 
   @Transactional(readOnly = true)
@@ -291,6 +283,7 @@ public class LeaseService {
     var today = LocalDate.now(DENMARK);
     var leases = leaseRepository.findByPeriodIdIn(periodIds).stream()
         .filter(lease -> lease.getEndDate().isAfter(today))
+        .sorted(Comparator.comparing(LeaseEntity::getApartmentNumber).thenComparing(LeaseEntity::getStartDate))
         .toList();
 
     var names = new HashMap<Integer, String>();
@@ -299,13 +292,22 @@ public class LeaseService {
     }
     return leases.stream()
         .map(lease -> new RentedApartmentRecord(lease.getPeriodId(), lease.getApartmentNumber(),
-            names.get(lease.getTenantId())))
+            names.get(lease.getTenantId()), lease.getStartDate(), lease.getEndDate()))
         .toList();
   }
 
   static List<String> apartmentOptions(String numbers) {
     if (numbers == null || numbers.isBlank()) return List.of("");
     return Arrays.stream(numbers.split(",")).map(String::strip).toList();
+  }
+
+  private LocalDate startDate(RentalPeriodEntity period, String apartmentNumber) {
+    var today = LocalDate.now(DENMARK);
+    var start = period.getStartDate().isBefore(today) ? today : period.getStartDate();
+    for (var old : leaseRepository.findByPeriodIdIn(List.of(period.getId()))) {
+      if (old.getApartmentNumber().equals(apartmentNumber) && old.getEndDate().isAfter(start)) start = old.getEndDate();
+    }
+    return start;
   }
 
   private List<String> freeApartmentNumbers(UnitEntity unit, RentalPeriodEntity period) {

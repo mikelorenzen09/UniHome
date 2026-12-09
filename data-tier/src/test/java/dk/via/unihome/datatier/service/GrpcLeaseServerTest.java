@@ -21,6 +21,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -132,8 +133,10 @@ class GrpcLeaseServerTest {
 
   @Test
   void everyRentOptionIsSent() {
-    when(leaseService.getRentOptions(5)).thenReturn(List.of(new RentOptionRecord(10, 3, List.of("1", "2")),
-        new RentOptionRecord(11, 4, List.of("3"))));
+    when(leaseService.getRentOptions(5)).thenReturn(List.of(
+        new RentOptionRecord(10, 3, List.of("1", "2"),
+            Map.of("1", LocalDate.of(2027, 1, 1), "2", LocalDate.of(2027, 3, 31))),
+        new RentOptionRecord(11, 4, List.of("3"), Map.of("3", LocalDate.of(2027, 2, 1)))));
     StreamObserver<GetRentOptionsResponse> observer = observer();
 
     server.getRentOptions(GetRentOptionsRequest.newBuilder().setListingId(5).build(), observer);
@@ -141,6 +144,7 @@ class GrpcLeaseServerTest {
     var options = reply(observer).getOptionsList();
     assertEquals(List.of("1", "2"), options.get(0).getApartmentNumbersList());
     assertEquals(4, options.get(1).getPeriodId());
+    assertEquals(Map.of("1", "2027-01-01", "2", "2027-03-31"), options.get(0).getStartDatesMap());
   }
 
   @Test

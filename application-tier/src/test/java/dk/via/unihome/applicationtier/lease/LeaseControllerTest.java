@@ -4,6 +4,7 @@ import dk.via.unihome.applicationtier.chat.user.HeaderCurrentUserProvider;
 import dk.via.unihome.applicationtier.client.LeaseClient;
 import dk.via.unihome.applicationtier.notification.NotificationEventPublisher;
 import dk.via.unihome.generated.Lease;
+import dk.via.unihome.generated.RentOption;
 import io.grpc.Status;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,9 +14,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -36,6 +40,19 @@ class LeaseControllerTest {
 
   @MockitoBean
   private NotificationEventPublisher notificationEvents;
+
+  @Test
+  void rentOptionsTellWhenEachApartmentCanBeRented() throws Exception {
+    when(leaseClient.getRentOptions(3)).thenReturn(List.of(RentOption.newBuilder()
+        .setUnitId(10).setPeriodId(4).addApartmentNumbers("1").addApartmentNumbers("2")
+        .putStartDates("1", "2027-01-01").putStartDates("2", "2027-03-31").build()));
+
+    mvc.perform(get("/api/listings/3/rent-options"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].apartmentNumbers[1]").value("2"))
+        .andExpect(jsonPath("$[0].startDates.1").value("2027-01-01"))
+        .andExpect(jsonPath("$[0].startDates.2").value("2027-03-31"));
+  }
 
   @Test
   void tenantRentsAndPaysDepositAndFirstMonth() throws Exception {

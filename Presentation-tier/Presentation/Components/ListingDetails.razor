@@ -82,6 +82,14 @@
                                                     <span class="badge text-bg-secondary">Rented</span>
                                                     @(apartment.ApartmentNumber == "" ? "" : $"No. {apartment.ApartmentNumber}:")
                                                     @apartment.TenantName
+                                                    @if (apartment.StartDate != period.StartDate && IsFuture(apartment.StartDate))
+                                                    {
+                                                        <small class="text-muted ms-1">from @Date(apartment.StartDate)</small>
+                                                    }
+                                                    else if (apartment.EndDate != period.EndDate)
+                                                    {
+                                                        <small class="text-muted ms-1">until @Date(apartment.EndDate)</small>
+                                                    }
                                                 </div>
                                             }
                                             @if (HasEnded(period))
@@ -120,6 +128,10 @@
     private int ApartmentCount => Listing.Units.Sum(u => u.Quantity);
 
     // a period can't be rented from its end date on, the same rule as when a tenant rents
+    private static bool IsFuture(string isoDate) =>
+        DateOnly.TryParse(isoDate, CultureInfo.InvariantCulture, out var date)
+        && date > DateOnly.FromDateTime(DateTime.Today);
+
     private static bool HasEnded(ListingPeriod period) =>
         DateOnly.TryParse(period.EndDate, CultureInfo.InvariantCulture, out var end)
         && end <= DateOnly.FromDateTime(DateTime.Today);

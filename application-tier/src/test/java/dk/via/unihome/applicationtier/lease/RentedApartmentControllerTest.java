@@ -35,13 +35,16 @@ class RentedApartmentControllerTest {
   @Test
   void landlordSeesWhoRentsWhat() throws Exception {
     when(leaseClient.getRentedApartments(3)).thenReturn(List.of(RentedApartment.newBuilder()
-        .setPeriodId(8).setApartmentNumber("2").setTenantName("Anna Hansen").build()));
+        .setPeriodId(8).setApartmentNumber("2").setTenantName("Anna Hansen")
+        .setStartDate("2027-01-01").setEndDate("2027-03-31").build()));
 
     mvc.perform(get("/api/my-listings/rented-apartments").header("X-User-Id", 3))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].periodId").value(8))
         .andExpect(jsonPath("$[0].apartmentNumber").value("2"))
-        .andExpect(jsonPath("$[0].tenantName").value("Anna Hansen"));
+        .andExpect(jsonPath("$[0].tenantName").value("Anna Hansen"))
+        .andExpect(jsonPath("$[0].startDate").value("2027-01-01"))
+        .andExpect(jsonPath("$[0].endDate").value("2027-03-31"));
   }
 
   @Test
