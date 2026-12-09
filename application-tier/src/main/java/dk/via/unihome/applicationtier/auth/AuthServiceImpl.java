@@ -1,6 +1,7 @@
 package dk.via.unihome.applicationtier.auth;
 
 import dk.via.unihome.applicationtier.client.AccountClient;
+import dk.via.unihome.applicationtier.client.DataTierUnavailableException;
 import dk.via.unihome.generated.Account;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -30,7 +31,7 @@ public class AuthServiceImpl implements AuthService {
                     request.lastName().trim(), phone, request.role()));
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.ALREADY_EXISTS) throw new EmailTakenException();
-            throw e;
+            throw dataTierError(e);
         }
     }
 
@@ -43,7 +44,7 @@ public class AuthServiceImpl implements AuthService {
             account = accountClient.findAccount(request.email().trim());
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) throw new InvalidLoginException();
-            throw e;
+            throw dataTierError(e);
         }
         if (account.getPassword().equals("!NO_LOGIN!") || !account.getPassword().equals(request.password()))
             throw new InvalidLoginException();
@@ -68,5 +69,12 @@ public class AuthServiceImpl implements AuthService {
     private static UserDto toDto(Account account) {
         return new UserDto(account.getId(), account.getEmail(), account.getFirstName(), account.getLastName(),
                 account.getRole());
+    }
+
+    private static RuntimeException dataTierError(StatusRuntimeException e) {
+        return switch (e.getStatus().getCode()) {
+            case UNAVAILABLE, DEADLINE_EXCEEDED -> new DataTierUnavailableException(e);
+            default -> e;
+        };
     }
 }

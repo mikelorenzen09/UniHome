@@ -1,10 +1,10 @@
-package dk.via.unihome.applicationtier.config;
+package dk.via.unihome.applicationtier.client;
 
 import dk.via.unihome.applicationtier.auth.AuthController;
 import dk.via.unihome.applicationtier.auth.AuthServiceImpl;
 import dk.via.unihome.applicationtier.chat.user.HeaderCurrentUserProvider;
-import dk.via.unihome.applicationtier.client.AccountClient;
-import dk.via.unihome.applicationtier.client.ListingClient;
+import dk.via.unihome.applicationtier.lease.LeaseServiceImpl;
+import dk.via.unihome.applicationtier.lease.MyLeaseController;
 import dk.via.unihome.applicationtier.listing.ListingController;
 import dk.via.unihome.applicationtier.listing.ListingServiceImpl;
 import dk.via.unihome.applicationtier.listing.ListingValidator;
@@ -18,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -25,10 +26,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest({ListingController.class, AuthController.class})
-@Import({ListingServiceImpl.class, ListingValidator.class, AuthServiceImpl.class, HeaderCurrentUserProvider.class,
-    DataTierErrorHandler.class})
-class DataTierErrorHandlerTest {
+@WebMvcTest({ListingController.class, AuthController.class, MyLeaseController.class})
+@Import({ListingServiceImpl.class, ListingValidator.class, AuthServiceImpl.class, LeaseServiceImpl.class,
+    HeaderCurrentUserProvider.class})
+class DataTierUnavailableTest {
 
   @Autowired
   private MockMvc mvc;
@@ -38,6 +39,9 @@ class DataTierErrorHandlerTest {
 
   @MockitoBean
   private AccountClient accountClient;
+
+  @MockitoBean
+  private LeaseClient leaseClient;
 
   @MockitoBean
   private NotificationEventPublisher notificationEvents;
@@ -65,12 +69,19 @@ class DataTierErrorHandlerTest {
   }
 
   @Test
-  void otherDataTierErrorIs500() throws Exception {
+  void otherDataTierErrorIsNotTurnedInto503() {
     listingsFailWith(Status.INTERNAL);
 
-    mvc.perform(get("/api/listings/page"))
-        .andExpect(status().isInternalServerError())
-        .andExpect(jsonPath("$.message").value("Something went wrong."));
+    assertThrows(Exception.class, () -> mvc.perform(get("/api/listings/page")));
+  }
+
+  @Test
+  void myLeasesWhenDataTierIsDownIs503() throws Exception {
+    when(leaseClient.getTenantLeases(2)).thenThrow(Status.UNAVAILABLE.asRuntimeException());
+
+    mvc.perform(get("/api/my-leases").header("X-User-Id", 2))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.message").value("The service is not available right now. Try again later."));
   }
 
   @Test

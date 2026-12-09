@@ -1,6 +1,7 @@
 package dk.via.unihome.applicationtier.lease;
 
 import dk.via.unihome.applicationtier.chat.user.CurrentUser;
+import dk.via.unihome.applicationtier.client.DataTierUnavailableException;
 import dk.via.unihome.applicationtier.listing.ErrorResponseDto;
 import dk.via.unihome.applicationtier.listing.NotALandlordException;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,13 @@ public class RentedApartmentController {
         } catch (NotALandlordException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new ErrorResponseDto("Only landlords can see who rents their apartments.", List.of()));
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
         }
+    }
+
+    private static ResponseEntity<ErrorResponseDto> unavailable() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErrorResponseDto("The service is not available right now. Try again later.", List.of()));
     }
 }

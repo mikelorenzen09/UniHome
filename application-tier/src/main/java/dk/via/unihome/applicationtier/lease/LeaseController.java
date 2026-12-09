@@ -1,6 +1,7 @@
 package dk.via.unihome.applicationtier.lease;
 
 import dk.via.unihome.applicationtier.chat.user.CurrentUser;
+import dk.via.unihome.applicationtier.client.DataTierUnavailableException;
 import dk.via.unihome.applicationtier.listing.ErrorResponseDto;
 import dk.via.unihome.applicationtier.listing.ListingNotFoundException;
 import dk.via.unihome.applicationtier.listing.NotATenantException;
@@ -24,11 +25,13 @@ public class LeaseController {
     private final LeaseService leaseService;
 
     @GetMapping("/rent-options")
-    public ResponseEntity<List<RentOptionDto>> getRentOptions(@PathVariable int listingId) {
+    public ResponseEntity<?> getRentOptions(@PathVariable int listingId) {
         try {
             return ResponseEntity.ok(leaseService.getRentOptions(listingId));
         } catch (ListingNotFoundException e) {
             return ResponseEntity.notFound().build();
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
         }
     }
 
@@ -45,10 +48,17 @@ public class LeaseController {
             return error(HttpStatus.NOT_FOUND, "This listing is not available anymore.");
         } catch (RentException e) {
             return error(HttpStatus.CONFLICT, e.getMessage());
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
         }
     }
 
     private static ResponseEntity<ErrorResponseDto> error(HttpStatus status, String message) {
         return ResponseEntity.status(status).body(new ErrorResponseDto(message, List.of()));
+    }
+
+    private static ResponseEntity<ErrorResponseDto> unavailable() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErrorResponseDto("The service is not available right now. Try again later.", List.of()));
     }
 }

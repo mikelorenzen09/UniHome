@@ -1,20 +1,23 @@
 package dk.via.unihome.applicationtier.lease;
 
+import dk.via.unihome.applicationtier.client.DataTierUnavailableException;
 import dk.via.unihome.applicationtier.client.LeaseClient;
 import dk.via.unihome.applicationtier.listing.ListingNotFoundException;
 import dk.via.unihome.applicationtier.listing.NotALandlordException;
 import dk.via.unihome.applicationtier.listing.NotATenantException;
-import dk.via.unihome.applicationtier.notification.NotificationEventPublisher;
 import dk.via.unihome.applicationtier.notification.NotificationEventPublisher.NotificationsCreatedEvent;
+import dk.via.unihome.applicationtier.notification.NotificationEventPublisher;
 import dk.via.unihome.generated.Invoice;
 import dk.via.unihome.generated.Lease;
 import dk.via.unihome.generated.LeaseCancellation;
+import dk.via.unihome.generated.RentOption;
 import io.grpc.StatusRuntimeException;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 @Service
@@ -34,13 +37,12 @@ public class LeaseServiceImpl implements LeaseService {
     public List<RentOptionDto> getRentOptions(int listingId) {
         try {
             return leaseClient.getRentOptions(listingId).stream()
-                    .map(option -> new RentOptionDto(option.getUnitId(), option.getPeriodId(),
-                            option.getApartmentNumbersList(), option.getStartDatesMap()))
+                    .map(LeaseServiceImpl::toDto)
                     .toList();
         } catch (StatusRuntimeException e) {
             switch (e.getStatus().getCode()) {
                 case NOT_FOUND -> throw new ListingNotFoundException();
-                default -> throw e;
+                default -> throw dataTierError(e);
             }
         }
     }
@@ -55,14 +57,18 @@ public class LeaseServiceImpl implements LeaseService {
                 case PERMISSION_DENIED -> throw new NotATenantException();
                 case NOT_FOUND -> throw new ListingNotFoundException();
                 case FAILED_PRECONDITION -> throw new RentException(e.getStatus().getDescription());
-                default -> throw e;
+                default -> throw dataTierError(e);
             }
         }
     }
 
     @Override
     public List<LeaseDto> getTenantLeases(int tenantId) {
-        return leaseClient.getTenantLeases(tenantId).stream().map(LeaseServiceImpl::toDto).toList();
+        try {
+            return leaseClient.getTenantLeases(tenantId).stream().map(LeaseServiceImpl::toDto).toList();
+        } catch (StatusRuntimeException e) {
+            throw dataTierError(e);
+        }
     }
 
     @Override
@@ -75,7 +81,7 @@ public class LeaseServiceImpl implements LeaseService {
         } catch (StatusRuntimeException e) {
             switch (e.getStatus().getCode()) {
                 case PERMISSION_DENIED -> throw new NotALandlordException();
-                default -> throw e;
+                default -> throw dataTierError(e);
             }
         }
     }
@@ -91,7 +97,7 @@ public class LeaseServiceImpl implements LeaseService {
         } catch (StatusRuntimeException e) {
             switch (e.getStatus().getCode()) {
                 case NOT_FOUND -> throw new LeaseNotFoundException();
-                default -> throw e;
+                default -> throw dataTierError(e);
             }
         }
     }
@@ -104,7 +110,7 @@ public class LeaseServiceImpl implements LeaseService {
             switch (e.getStatus().getCode()) {
                 case NOT_FOUND -> throw new LeaseNotFoundException();
                 case FAILED_PRECONDITION -> throw new PaymentException(e.getStatus().getDescription());
-                default -> throw e;
+                default -> throw dataTierError(e);
             }
         }
     }
@@ -132,12 +138,19 @@ public class LeaseServiceImpl implements LeaseService {
         }
     }
 
+    private static RuntimeException dataTierError(StatusRuntimeException e) {
+        return switch (e.getStatus().getCode()) {
+            case UNAVAILABLE, DEADLINE_EXCEEDED -> new DataTierUnavailableException(e);
+            default -> e;
+        };
+    }
+
     private static RuntimeException cancelError(StatusRuntimeException e) {
         return switch (e.getStatus().getCode()) {
             case NOT_FOUND -> new LeaseNotFoundException();
             case PERMISSION_DENIED -> new NotYourLeaseException();
             case FAILED_PRECONDITION -> new CancelLeaseException(e.getStatus().getDescription());
-            default -> e;
+            default -> dataTierError(e);
         };
     }
 
@@ -171,5 +184,14 @@ public class LeaseServiceImpl implements LeaseService {
 
     private static BigDecimal toDkk(long ore) {
         return BigDecimal.valueOf(ore, 2);
+    }
+
+    private static RentOptionDto toDto(RentOption option) {
+        var startDates = new LinkedHashMap<String, String>();
+        for (var startDate : option.getStartDatesList()) {
+            startDates.put(startDate.getApartmentNumber(), startDate.getStartDate());
+        }
+        return new RentOptionDto(option.getUnitId(), option.getPeriodId(), option.getApartmentNumbersList(),
+                startDates);
     }
 }

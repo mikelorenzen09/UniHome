@@ -1,6 +1,7 @@
 package dk.via.unihome.applicationtier.listing;
 
 import dk.via.unihome.applicationtier.chat.user.CurrentUser;
+import dk.via.unihome.applicationtier.client.DataTierUnavailableException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +29,8 @@ public class MyListingController {
         } catch (NotALandlordException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new ErrorResponseDto("Only landlords have posted listings.", List.of()));
+        } catch (DataTierUnavailableException e) {
+            return unavailable();
         }
     }
 
@@ -75,5 +78,10 @@ public class MyListingController {
     private static ResponseEntity<ErrorResponseDto> notFound() {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(new ErrorResponseDto("This listing no longer exists, or it isn't yours.", List.of()));
+    }
+
+    private static ResponseEntity<ErrorResponseDto> unavailable() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErrorResponseDto("The service is not available right now. Try again later.", List.of()));
     }
 }

@@ -1,8 +1,9 @@
 package dk.via.unihome.applicationtier.listing;
 
+import dk.via.unihome.applicationtier.client.DataTierUnavailableException;
 import dk.via.unihome.applicationtier.client.ListingClient;
-import dk.via.unihome.applicationtier.notification.NotificationEventPublisher;
 import dk.via.unihome.applicationtier.notification.NotificationEventPublisher.NotificationsCreatedEvent;
+import dk.via.unihome.applicationtier.notification.NotificationEventPublisher;
 import dk.via.unihome.generated.Listing;
 import dk.via.unihome.generated.ListingType;
 import dk.via.unihome.generated.RentalPeriod;
@@ -46,7 +47,11 @@ public class ListingServiceImpl implements ListingService {
 
     @Override
     public List<ListingDto> getListings() {
-        return listingClient.getListings().stream().map(ListingServiceImpl::toDto).toList();
+        try {
+            return listingClient.getListings().stream().map(ListingServiceImpl::toDto).toList();
+        } catch (StatusRuntimeException e) {
+            throw dataTierError(e);
+        }
     }
 
     @Override
@@ -57,20 +62,32 @@ public class ListingServiceImpl implements ListingService {
         if (search.length() > 100) search = search.substring(0, 100);
         var maxPriceOre = Math.max(0, maxPrice) * 100L;
         var moveInDate = moveIn == null ? "" : moveIn.toString();
-        var result = listingClient.getListingsPage(safePage, safeSize, search, maxPriceOre, moveInDate);
-        var listings = result.getListingsList().stream().map(ListingServiceImpl::toDto).toList();
-        return new ListingPageDto(listings, result.getPage(), result.getPageSize(), result.getTotalCount(),
-                result.getTotalPages());
+        try {
+            var result = listingClient.getListingsPage(safePage, safeSize, search, maxPriceOre, moveInDate);
+            var listings = result.getListingsList().stream().map(ListingServiceImpl::toDto).toList();
+            return new ListingPageDto(listings, result.getPage(), result.getPageSize(), result.getTotalCount(),
+                    result.getTotalPages());
+        } catch (StatusRuntimeException e) {
+            throw dataTierError(e);
+        }
     }
 
     @Override
     public List<String> getCities() {
-        return listingClient.getCities();
+        try {
+            return listingClient.getCities();
+        } catch (StatusRuntimeException e) {
+            throw dataTierError(e);
+        }
     }
 
     @Override
     public Optional<ListingDto> getListing(int id) {
-        return listingClient.getListing(id).map(ListingServiceImpl::toDto);
+        try {
+            return listingClient.getListing(id).map(ListingServiceImpl::toDto);
+        } catch (StatusRuntimeException e) {
+            throw dataTierError(e);
+        }
     }
 
     @Override
@@ -81,13 +98,17 @@ public class ListingServiceImpl implements ListingService {
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotATenantException();
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) return false;
-            throw e;
+            throw dataTierError(e);
         }
     }
 
     @Override
     public void unsaveListing(int tenantId, int listingId) {
-        listingClient.unsaveListing(tenantId, listingId);
+        try {
+            listingClient.unsaveListing(tenantId, listingId);
+        } catch (StatusRuntimeException e) {
+            throw dataTierError(e);
+        }
     }
 
     @Override
@@ -96,7 +117,7 @@ public class ListingServiceImpl implements ListingService {
             return listingClient.getSavedListings(tenantId).stream().map(ListingServiceImpl::toDto).toList();
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotATenantException();
-            throw e;
+            throw dataTierError(e);
         }
     }
 
@@ -106,7 +127,7 @@ public class ListingServiceImpl implements ListingService {
             return listingClient.getLandlordListings(landlordId).stream().map(ListingServiceImpl::toDto).toList();
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotALandlordException();
-            throw e;
+            throw dataTierError(e);
         }
     }
 
@@ -120,7 +141,7 @@ public class ListingServiceImpl implements ListingService {
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotALandlordException();
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) return Optional.empty();
-            throw e;
+            throw dataTierError(e);
         }
     }
 
@@ -152,8 +173,12 @@ public class ListingServiceImpl implements ListingService {
 
     @Override
     public Optional<ListingImageDto> getImage(int listingId, int imageId) {
-        return listingClient.getListingImage(listingId, imageId)
-                .map(image -> new ListingImageDto(image.getContentType(), image.getData().toByteArray()));
+        try {
+            return listingClient.getListingImage(listingId, imageId)
+                    .map(image -> new ListingImageDto(image.getContentType(), image.getData().toByteArray()));
+        } catch (StatusRuntimeException e) {
+            throw dataTierError(e);
+        }
     }
 
     @Override
@@ -164,7 +189,7 @@ public class ListingServiceImpl implements ListingService {
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() == Status.Code.PERMISSION_DENIED) throw new NotALandlordException();
             if (e.getStatus().getCode() == Status.Code.NOT_FOUND) return false;
-            throw e;
+            throw dataTierError(e);
         }
     }
 
@@ -179,6 +204,13 @@ public class ListingServiceImpl implements ListingService {
                 throw new ListingRentedException(e.getStatus().getDescription());
             throw new SaveNotConfirmedException(e);
         }
+    }
+
+    private static RuntimeException dataTierError(StatusRuntimeException e) {
+        return switch (e.getStatus().getCode()) {
+            case UNAVAILABLE, DEADLINE_EXCEEDED -> new DataTierUnavailableException(e);
+            default -> e;
+        };
     }
 
     private static Listing toProto(CreateListingDto dto) {
