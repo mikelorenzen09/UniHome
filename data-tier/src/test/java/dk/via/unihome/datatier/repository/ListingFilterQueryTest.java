@@ -58,15 +58,24 @@ class ListingFilterQueryTest {
   }
 
   private void lease(int period, LocalDate cancellationNoticeDate) {
+    lease(period, cancellationNoticeDate, END);
+  }
+
+  private void lease(int period, LocalDate cancellationNoticeDate, LocalDate endDate) {
+    lease(period, "", START, cancellationNoticeDate, endDate);
+  }
+
+  private void lease(int period, String apartmentNumber, LocalDate startDate, LocalDate cancellationNoticeDate,
+                     LocalDate endDate) {
     int tenant = jdbc.queryForObject("""
         INSERT INTO unihome_eer.account(email,password,first_name,last_name,role)
         VALUES (gen_random_uuid() || '@filter-test.dk','!NO_LOGIN!','Test','Tenant','TENANT') RETURNING account_id""",
         Integer.class);
     jdbc.update("""
-        INSERT INTO unihome_eer.lease(period_id,tenant_id,start_date,end_date,original_end_date,
+        INSERT INTO unihome_eer.lease(period_id,tenant_id,apartment_number,start_date,end_date,original_end_date,
           monthly_rent,fixed_utilities,deposit,contract_text,accepted_at,cancellation_notice_date)
-        VALUES (?, ?, ?, ?, ?, 5000.00, 500.00, 0, 'test', now(), ?)""",
-        period, tenant, START, END, END, cancellationNoticeDate);
+        VALUES (?, ?, ?, ?, ?, ?, 5000.00, 500.00, 0, 'test', now(), ?)""",
+        period, tenant, apartmentNumber, startDate, endDate, END, cancellationNoticeDate);
   }
 
   private List<ListingEntity> search(String city, BigDecimal maxPrice, LocalDate startBy, LocalDate endAfter) {
@@ -147,10 +156,23 @@ class ListingFilterQueryTest {
   }
 
   @Test
-  void cancelledLeaseFreesTheApartment() {
-    lease(offeredPeriod(1), START);
+  void cancelledLeaseFreesTheApartmentWhenTheTenantMovesOut() {
+    var movesOut = START.plusMonths(2);
+    lease(offeredPeriod(1), START, movesOut);
 
-    assertEquals(1, found());
+    assertEquals(0, found(RENT_AND_UTILITIES, movesOut.minusDays(1), movesOut.minusDays(1)));
+    assertEquals(1, found(RENT_AND_UTILITIES, movesOut, movesOut));
+  }
+
+  @Test
+  void reRentedApartmentCountsOnceSoTheOtherApartmentIsStillFound() {
+    var movesOut = START.plusMonths(2);
+    var period = offeredPeriod(2);
+    lease(period, "1", START, START, movesOut);
+    lease(period, "1", movesOut, null, END);
+
+    assertEquals(1, found(RENT_AND_UTILITIES, START, START));
+    assertEquals(1, found(RENT_AND_UTILITIES, movesOut, movesOut));
   }
 
   @Test

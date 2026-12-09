@@ -208,9 +208,11 @@ class LeaseServiceTest {
   @Test
   void landlordSeesWhoRentsAnApartmentUntilTheLeaseEnds() {
     var periodId = listing.units().get(0).periods().get(0).id();
+    var period = listing.units().get(0).periods().get(0);
     var leaseId = leaseService.rent(tenantId, listing.id(), periodId, "2").id();
 
-    assertEquals(List.of(new RentedApartmentRecord(periodId, "2", "Example Tenant")), rentedIn(periodId));
+    assertEquals(List.of(new RentedApartmentRecord(periodId, "2", "Example Tenant", period.startDate(),
+        period.endDate())), rentedIn(periodId));
     assertThrows(NotALandlordException.class, () -> leaseService.getRentedApartments(tenantId));
 
     var lease = leaseRepository.findById(leaseId).orElseThrow();
@@ -219,6 +221,32 @@ class LeaseServiceTest {
     lease.setOriginalEndDate(lease.getEndDate());
     leaseRepository.saveAndFlush(lease);
     assertTrue(rentedIn(periodId).isEmpty());
+  }
+
+  @Test
+  void cancelledApartmentIsShownOnceForEachTenantAndIsOnlyFreeWhenTheOldTenantMovesOut() {
+    var period = listing.units().get(0).periods().get(0);
+    var today = LocalDate.now(ZoneId.of("Europe/Copenhagen"));
+    var leaseId = leaseService.rent(tenantId, listing.id(), period.id(), "1").id();
+    leaseService.rent(tenantId, listing.id(), period.id(), "2");
+    var lease = leaseRepository.findById(leaseId).orElseThrow();
+    lease.setStartDate(today.minusMonths(1));
+    leaseRepository.saveAndFlush(lease);
+
+    var movesOut = leaseService.cancel(tenantId, leaseId).cancellation().endDate();
+
+    assertFalse(isFoundFor(movesOut.minusDays(1)), "the old tenant still lives there");
+    assertTrue(isFoundFor(movesOut));
+
+    leaseService.rent(tenantId, listing.id(), period.id(), "1");
+
+    var rented = rentedIn(period.id());
+    assertEquals(3, rented.size());
+    assertEquals(List.of("1", "1", "2"), rented.stream().map(RentedApartmentRecord::apartmentNumber).toList());
+    assertEquals(movesOut, rented.get(0).endDate());
+    assertEquals(movesOut, rented.get(1).startDate());
+    assertEquals(period.endDate(), rented.get(1).endDate());
+    assertFalse(isFoundFor(movesOut));
   }
 
   private List<RentedApartmentRecord> rentedIn(int periodId) {

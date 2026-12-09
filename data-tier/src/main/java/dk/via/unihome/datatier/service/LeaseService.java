@@ -29,6 +29,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -292,6 +293,7 @@ public class LeaseService {
     var today = LocalDate.now(DENMARK);
     var leases = leaseRepository.findByPeriodIdIn(periodIds).stream()
         .filter(lease -> lease.getEndDate().isAfter(today))
+        .sorted(Comparator.comparing(LeaseEntity::getApartmentNumber).thenComparing(LeaseEntity::getStartDate))
         .toList();
 
     var names = new HashMap<Integer, String>();
@@ -300,7 +302,7 @@ public class LeaseService {
     }
     return leases.stream()
         .map(lease -> new RentedApartmentRecord(lease.getPeriodId(), lease.getApartmentNumber(),
-            names.get(lease.getTenantId())))
+            names.get(lease.getTenantId()), lease.getStartDate(), lease.getEndDate()))
         .toList();
   }
 

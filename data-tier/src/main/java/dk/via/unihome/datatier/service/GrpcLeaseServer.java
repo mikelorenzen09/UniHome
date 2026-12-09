@@ -128,7 +128,9 @@ public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
       response.addApartments(RentedApartment.newBuilder()
           .setPeriodId(apartment.periodId())
           .setApartmentNumber(apartment.apartmentNumber())
-          .setTenantName(apartment.tenantName()));
+          .setTenantName(apartment.tenantName())
+          .setStartDate(apartment.startDate().toString())
+          .setEndDate(apartment.endDate().toString()));
     }
     responseObserver.onNext(response.build());
     responseObserver.onCompleted();

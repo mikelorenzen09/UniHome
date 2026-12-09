@@ -70,7 +70,7 @@ public class LeaseServiceImpl implements LeaseService {
         try {
             return leaseClient.getRentedApartments(landlordId).stream()
                     .map(apartment -> new RentedApartmentDto(apartment.getPeriodId(), apartment.getApartmentNumber(),
-                            apartment.getTenantName()))
+                            apartment.getTenantName(), apartment.getStartDate(), apartment.getEndDate()))
                     .toList();
         } catch (StatusRuntimeException e) {
             switch (e.getStatus().getCode()) {

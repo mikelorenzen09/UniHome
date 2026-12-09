@@ -37,8 +37,9 @@ public interface ListingRepository extends JpaRepository<ListingEntity, Integer>
                       AND p.unit.status = 'PUBLISHED' AND p.status = 'OFFERED'
                       AND p.unit.monthlyRent + p.unit.fixedUtilities <= :maxPrice
                       AND p.startDate <= :startBy AND p.endDate > :endAfter
-                      AND (SELECT COUNT(le) FROM LeaseEntity le
-                           WHERE le.periodId = p.id AND le.cancellationNoticeDate IS NULL) < p.unit.quantity)
+                      AND (SELECT COUNT(DISTINCT le.apartmentNumber) FROM LeaseEntity le
+                           WHERE le.periodId = p.id
+                             AND (le.cancellationNoticeDate IS NULL OR le.endDate > :startBy)) < p.unit.quantity)
       """)
   Page<ListingEntity> findByFilter(@Param("status") String status, @Param("city") String city,
                                    @Param("maxPrice") BigDecimal maxPrice, @Param("startBy") LocalDate startBy,

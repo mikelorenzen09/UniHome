@@ -289,6 +289,8 @@ message RentedApartment {
   int32 period_id = 1;
   string apartment_number = 2;  // "" when the apartment has no number
   string tenant_name = 3;       // first and last name
+  string start_date = 4;        // yyyy-MM-dd
+  string end_date = 5;          // yyyy-MM-dd, earlier than the period end when the tenant cancelled
 }
 
 message GetRentedApartmentsRequest { int32 landlord_id = 1; }

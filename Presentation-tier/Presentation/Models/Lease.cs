@@ -15,8 +15,10 @@ public record Lease(int Id, int PeriodId, string ApartmentNumber, string StartDa
 public record LeaseCancellation(int LeaseId, bool BeforeStart, string EndDate, decimal Deposit, decimal Unpaid,
     decimal Refund);
 
-// an apartment that is rented in this rental period ("" when it has no number)
-public record RentedApartment(int PeriodId, string ApartmentNumber, string TenantName);
+// an apartment that is rented in this rental period ("" when it has no number). After a cancellation the same
+// apartment can have two tenants: the one moving out (EndDate before the period end) and the next one
+public record RentedApartment(int PeriodId, string ApartmentNumber, string TenantName, string StartDate,
+    string EndDate);
 
 // Status: PAID, OVERDUE, DUE or NOT_DUE_YET
 public record Payment(int Id, string PeriodStart, string PeriodEnd, string DueDate, decimal Rent,
