@@ -32,6 +32,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.grpc.server.service.GrpcService;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @GrpcService
 public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
@@ -57,7 +59,9 @@ public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
       response.addOptions(RentOption.newBuilder()
           .setUnitId(option.unitId())
           .setPeriodId(option.periodId())
-          .addAllApartmentNumbers(option.apartmentNumbers()));
+          .addAllApartmentNumbers(option.apartmentNumbers())
+          .putAllStartDates(option.startDates().entrySet().stream()
+              .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().toString()))));
     }
     responseObserver.onNext(response.build());
     responseObserver.onCompleted();

@@ -90,6 +90,10 @@
                                         {
                                             <small>rented</small>
                                         }
+                                        else if (Option.StartDates.GetValueOrDefault(number, Period.StartDate) != Period.StartDate)
+                                        {
+                                            <small>from @Date(Option.StartDates[number])</small>
+                                        }
                                     </button>
                                 }
                             </div>
@@ -103,7 +107,7 @@
                                 Lease of <strong>@Unit.Name@(apartmentNumber == "" ? "" : ", apartment no. " + apartmentNumber)</strong>
                                 at @listing.Street, @listing.PostalCode @listing.City.
                             </p>
-                            <p>The lease runs from <strong>@Date(Period.StartDate)</strong> to <strong>@Date(Period.EndDate)</strong>.</p>
+                            <p>The lease runs from <strong>@Date(StartDate)</strong> to <strong>@Date(Period.EndDate)</strong>.</p>
                             <p>
                                 Monthly rent is @Dkk(Unit.MonthlyRent) plus @Dkk(Unit.FixedUtilities) in fixed utilities.
                                 The deposit is @Dkk(Unit.Deposit).
@@ -126,7 +130,7 @@
                         </div>
                     </div>
                     <div class="row-line"><span>Apartment</span><span>@Unit.Name@(apartmentNumber == "" ? "" : ", no. " + apartmentNumber)</span></div>
-                    <div class="row-line"><span>Period</span><span>@Date(Period.StartDate) – @Date(Period.EndDate)</span></div>
+                    <div class="row-line"><span>Period</span><span>@Date(StartDate) – @Date(Period.EndDate)</span></div>
                     <div class="row-line"><span>Monthly rent</span><span>@Dkk(Unit.MonthlyRent)</span></div>
                     <div class="row-line"><span>Utilities</span><span>@Dkk(Unit.FixedUtilities)</span></div>
                     <div class="row-line"><span>Deposit</span><span>@Dkk(Unit.Deposit)</span></div>
@@ -167,6 +171,7 @@
     private RentOption Option => options.First(o => o.PeriodId == selectedPeriodId);
     private ListingUnit Unit => UnitOf(Option);
     private ListingPeriod Period => PeriodOf(Option);
+    private string StartDate => Option.StartDates.GetValueOrDefault(apartmentNumber, Period.StartDate);
 
     protected override async Task OnInitializedAsync()
     {

@@ -35,7 +35,7 @@ public class LeaseServiceImpl implements LeaseService {
         try {
             return leaseClient.getRentOptions(listingId).stream()
                     .map(option -> new RentOptionDto(option.getUnitId(), option.getPeriodId(),
-                            option.getApartmentNumbersList()))
+                            option.getApartmentNumbersList(), option.getStartDatesMap()))
                     .toList();
         } catch (StatusRuntimeException e) {
             switch (e.getStatus().getCode()) {

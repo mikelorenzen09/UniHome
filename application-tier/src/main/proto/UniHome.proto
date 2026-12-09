@@ -256,6 +256,7 @@ message RentOption {
   int32 unit_id = 1;
   int32 period_id = 2;
   repeated string apartment_numbers = 3;
+  map<string, string> start_dates = 4;  // apartment number -> first day it can be rented (yyyy-MM-dd)
 }
 
 message Lease {

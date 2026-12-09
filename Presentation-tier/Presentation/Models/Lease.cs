@@ -1,6 +1,9 @@
 namespace Presentation.Models;
 
-public record RentOption(int UnitId, int PeriodId, List<string> ApartmentNumbers);
+// StartDates: apartment number -> first day it can be rented, later than the period start
+// when the last tenant cancelled and moves out during the period
+public record RentOption(int UnitId, int PeriodId, List<string> ApartmentNumbers,
+    Dictionary<string, string> StartDates);
 
 public record RentRequest(int PeriodId, string ApartmentNumber, bool ContractAccepted);
 

@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -383,7 +384,9 @@ class LeaseServiceTest {
     assertThrows(CancelLeaseException.class, () -> leaseService.cancel(tenantId, leaseId));
 
     assertEquals("AVAILABLE", status());
-    assertEquals(List.of("1"), leaseService.getRentOptions(listing.id()).get(0).apartmentNumbers());
+    var option = leaseService.getRentOptions(listing.id()).get(0);
+    assertEquals(List.of("1"), option.apartmentNumbers());
+    assertEquals(cancelled.endDate(), option.startDates().get("1"));
     var next = leaseService.rent(tenantId, listing.id(), periodId, "1");
     assertEquals(cancelled.endDate(), next.startDate());
   }
@@ -398,7 +401,10 @@ class LeaseServiceTest {
     assertTrue(cancelled.beforeStart());
     assertEquals(1550000, cancelled.refundOre());
     assertTrue(leaseRepository.findById(leaseId).isEmpty());
-    assertEquals(List.of("1", "2"), leaseService.getRentOptions(listing.id()).get(0).apartmentNumbers());
+    var option = leaseService.getRentOptions(listing.id()).get(0);
+    assertEquals(List.of("1", "2"), option.apartmentNumbers());
+    var periodStart = listing.units().get(0).periods().get(0).startDate();
+    assertEquals(Map.of("1", periodStart, "2", periodStart), option.startDates());
   }
 
   @Test
