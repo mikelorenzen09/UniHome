@@ -177,16 +177,6 @@ public class LeaseService {
   }
 
   @Transactional(readOnly = true)
-  public List<LeaseRecord> getListingLeases(int landlordId, int listingId) {
-    listingRepository.findById(listingId)
-        .filter(listing -> listing.getLandlordId() == landlordId)
-        .orElseThrow(() -> new ListingNotFoundException(listingId));
-    return leaseRepository.findByListingId(listingId).stream()
-        .map(this::toLeaseRecord)
-        .toList();
-  }
-
-  @Transactional(readOnly = true)
   public LeaseCancellationRecord previewCancel(int tenantId, int leaseId) {
     var lease = findLeaseToCancel(tenantId, leaseId);
     var today = LocalDate.now(DENMARK);

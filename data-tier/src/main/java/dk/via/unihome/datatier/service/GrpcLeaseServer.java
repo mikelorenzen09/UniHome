@@ -9,7 +9,6 @@ import dk.via.unihome.datatier.model.RentOptionRecord;
 import dk.via.unihome.datatier.model.RentedApartmentRecord;
 import dk.via.unihome.generated.CancelLeaseRequest;
 import dk.via.unihome.generated.GetLeasesResponse;
-import dk.via.unihome.generated.GetListingLeasesRequest;
 import dk.via.unihome.generated.GetRentOptionsRequest;
 import dk.via.unihome.generated.GetRentOptionsResponse;
 import dk.via.unihome.generated.GetRentedApartmentsRequest;
@@ -96,19 +95,6 @@ public class GrpcLeaseServer extends LeaseServiceGrpc.LeaseServiceImplBase {
   @Override
   public void getTenantLeases(GetTenantLeasesRequest request, StreamObserver<GetLeasesResponse> responseObserver) {
     var leases = leaseService.getTenantLeases(request.getTenantId());
-    responseObserver.onNext(toProto(leases));
-    responseObserver.onCompleted();
-  }
-
-  @Override
-  public void getListingLeases(GetListingLeasesRequest request, StreamObserver<GetLeasesResponse> responseObserver) {
-    List<LeaseRecord> leases;
-    try {
-      leases = leaseService.getListingLeases(request.getLandlordId(), request.getListingId());
-    } catch (ListingNotFoundException e) {
-      responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
-      return;
-    }
     responseObserver.onNext(toProto(leases));
     responseObserver.onCompleted();
   }

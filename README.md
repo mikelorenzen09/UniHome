@@ -111,9 +111,8 @@ Defined in `UniHome.proto`, service `ListingService`:
 | `SaveListing` | `SavedListingRequest { tenant_id, listing_id }` | `SavedListingResponse {}`, `PERMISSION_DENIED` if not a tenant, or `NOT_FOUND` |
 | `UnsaveListing` | `SavedListingRequest { tenant_id, listing_id }` | `SavedListingResponse {}` |
 | `GetSavedListings` | `GetSavedListingsRequest { tenant_id }` | `GetListingsResponse`, or `PERMISSION_DENIED` if not a tenant |
-| `GetLandlordListings` | `GetLandlordListingsRequest { landlord_id }` | `GetListingsResponse` (published only), or `PERMISSION_DENIED` if not a landlord |
 | `UpdateListing` | `UpdateListingRequest { landlord_id, Listing listing }` (`listing.id` = listing to change) | `UpdateListingResponse { Listing listing, repeated int32 notified_tenant_ids }` (the tenants told that a rented listing is available again); `PERMISSION_DENIED` if not a landlord; `NOT_FOUND` if withdrawn or another landlord's; `INVALID_ARGUMENT` if the type changes or a unit/period id isn't part of the listing |
-| `DeleteListing` | `DeleteListingRequest { landlord_id, listing_id }` | `DeleteListingResponse {}` (listing withdrawn); `PERMISSION_DENIED` or `NOT_FOUND` as above |
+| `DeleteListing` | `DeleteListingRequest { landlord_id, listing_id }` | `DeleteListingResponse {}` (the listing, its images, saves, notifications and announcements are deleted); `PERMISSION_DENIED` or `NOT_FOUND` as above |
 | `GetLandlordListings` | `GetLandlordListingsRequest { landlord_id }` | `GetListingsResponse` (newest first), or `PERMISSION_DENIED` if not a landlord |
 | `GetListingsPage` | `GetListingsPageRequest { page, page_size, city, max_price_ore, move_in_date }` | `GetListingsPageResponse { repeated Listing listings, page, page_size, total_count, total_pages }`, or `INVALID_ARGUMENT` if page < 1, page size is not 1-100 or city is longer than 100 characters. `city` "" means all cities, `max_price_ore` 0 any price and `move_in_date` "" any date |
 | `GetCities` | `GetCitiesRequest {}` | `GetCitiesResponse { repeated string cities }`: each city once (letter case merged), sorted |
@@ -124,7 +123,7 @@ Service `LeaseService` (tenants and their payments, simulated):
 
 | RPC | Request | Response |
 | --- | --- | --- |
-| `GetRentedApartments` | `GetRentedApartmentsRequest { landlord_id }` | `GetRentedApartmentsResponse { repeated RentedApartment apartments }` (leases that haven't ended), or `PERMISSION_DENIED` if not a landlord |
+| `GetRentedApartments` | `GetRentedApartmentsRequest { landlord_id }` | `GetRentedApartmentsResponse { repeated RentedApartment apartments }` (leases that haven't ended, with `start_date` and `end_date`, by apartment number; after a cancellation one apartment can have the tenant moving out and the next one), or `PERMISSION_DENIED` if not a landlord |
 | `GetLeasePayments` | `LeasePaymentsRequest { tenant_id, lease_id }` | `LeasePayments { repeated Invoice invoices, Invoice next_payment, next_payment_payable }`; `next_payment` is unset when every month is paid; `NOT_FOUND` if the lease is not the tenant's |
 | `PayNextMonth` | `LeasePaymentsRequest { tenant_id, lease_id }` | the paid `Invoice`; `NOT_FOUND` as above; `FAILED_PRECONDITION` if all months are paid, the month is already paid, or it is more than one month before its due date |
 
@@ -161,7 +160,8 @@ Note: the data-tier tests (`ListingServiceTest`) use the real database and the e
 | --- | --- |
 | Connection refused on 9090 / `UNAVAILABLE` | Data tier is not running, or wrong gRPC port |
 | Connection refused on 8080 / Blazor shows "Cannot load listings" | Application tier is not running |
-| REST returns `500` | Usually the data tier is down: check the application tier console |
+| REST returns `503` | The data tier is down or did not answer within 5 seconds: check the data tier console |
+| REST returns `500` | An unexpected error: check the application tier console |
 | Password authentication failed | `DB_PASSWORD` is not set, or differs from your local PostgreSQL password |
 | `relation "listing" does not exist` (or `listing_image`) | `database/unihome-eer.sql` has not been run (again) on the `postgres` database |
 | Generated gRPC classes not found | Project not rebuilt after changing the `.proto` file |

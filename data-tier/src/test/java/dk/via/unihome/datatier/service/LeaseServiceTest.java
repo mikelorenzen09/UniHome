@@ -124,7 +124,7 @@ class LeaseServiceTest {
     assertEquals(period.startDate().plusMonths(1), invoices.get(0).getPeriodEnd());
     assertEquals(List.of("2"), leaseService.getRentOptions(listing.id()).get(0).apartmentNumbers());
     assertTrue(leaseService.getTenantLeases(tenantId).stream().anyMatch(l -> l.id() == lease.id()));
-    assertEquals(1, leaseService.getListingLeases(landlordId, listing.id()).size());
+    assertEquals(1, rentedIn(period.id()).size());
   }
 
   @Test
