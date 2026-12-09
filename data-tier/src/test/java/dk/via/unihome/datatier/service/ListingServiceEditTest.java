@@ -51,7 +51,7 @@ class ListingServiceEditTest {
   private final RentalPeriodRepository periods = mock(RentalPeriodRepository.class);
   private final NotificationRepository notifications = mock(NotificationRepository.class);
   private final ListingService service = new ListingService(listings, accounts, saved, images, leases, messages,
-      invoices, announcements, units, periods, notifications);
+      invoices, announcements, units, periods, notifications, new NotificationService(notifications, units, saved));
 
   private ListingEntity building;
   private UnitEntity twoRoom;

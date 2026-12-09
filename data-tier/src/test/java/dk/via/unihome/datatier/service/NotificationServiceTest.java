@@ -5,6 +5,7 @@ import dk.via.unihome.datatier.model.NotificationEntity;
 import dk.via.unihome.datatier.model.NotificationRecord;
 import dk.via.unihome.datatier.model.UnitEntity;
 import dk.via.unihome.datatier.repository.NotificationRepository;
+import dk.via.unihome.datatier.repository.SavedListingRepository;
 import dk.via.unihome.datatier.repository.UnitRepository;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +20,8 @@ import static org.mockito.Mockito.*;
 class NotificationServiceTest {
     private final NotificationRepository notifications = mock(NotificationRepository.class);
     private final UnitRepository units = mock(UnitRepository.class);
-    private final NotificationService service = new NotificationService(notifications, units);
+    private final NotificationService service = new NotificationService(notifications, units,
+            mock(SavedListingRepository.class));
 
     @Test
     void notificationPointsAtTheListingOfItsUnit() {

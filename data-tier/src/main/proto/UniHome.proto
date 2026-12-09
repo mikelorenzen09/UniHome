@@ -321,6 +321,8 @@ message LeaseCancellation {
   int64 deposit_ore = 4;
   int64 unpaid_ore = 5;
   int64 refund_ore = 6;
+  int32 listing_id = 7;                     // the listing the lease is in
+  repeated int32 notified_tenant_ids = 8;   // only when cancelling: tenants told the listing is available again (FR17)
 }
 
 service BuildingAnnouncementService {

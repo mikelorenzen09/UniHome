@@ -7,7 +7,6 @@ import dk.via.unihome.datatier.model.ListingImageEntity;
 import dk.via.unihome.datatier.model.ListingImageRecord;
 import dk.via.unihome.datatier.model.ListingRecord;
 import dk.via.unihome.datatier.model.ListingUpdateRecord;
-import dk.via.unihome.datatier.model.NotificationEntity;
 import dk.via.unihome.datatier.model.RentalPeriodEntity;
 import dk.via.unihome.datatier.model.RentalPeriodRecord;
 import dk.via.unihome.datatier.model.SavedListingEntity;
@@ -33,7 +32,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -66,13 +64,14 @@ public class ListingService {
   private final UnitRepository unitRepository;
   private final RentalPeriodRepository rentalPeriodRepository;
   private final NotificationRepository notificationRepository;
+  private final NotificationService notificationService;
 
   public ListingService(ListingRepository listingRepository, AccountRepository accountRepository,
                         SavedListingRepository savedListingRepository, ListingImageRepository listingImageRepository,
                         LeaseRepository leaseRepository, MessageRepository messageRepository,
                         InvoiceRepository invoiceRepository, AnnouncementRepository announcementRepository,
                         UnitRepository unitRepository, RentalPeriodRepository rentalPeriodRepository,
-                        NotificationRepository notificationRepository) {
+                        NotificationRepository notificationRepository, NotificationService notificationService) {
     this.listingRepository = listingRepository;
     this.accountRepository = accountRepository;
     this.savedListingRepository = savedListingRepository;
@@ -84,6 +83,7 @@ public class ListingService {
     this.unitRepository = unitRepository;
     this.rentalPeriodRepository = rentalPeriodRepository;
     this.notificationRepository = notificationRepository;
+    this.notificationService = notificationService;
   }
 
   public ListingRecord createListing(int landlordId, ListingRecord draft) {
@@ -299,7 +299,7 @@ public class ListingService {
     unitRepository.deleteAll(removedUnits);
 
     var saved = listingRepository.saveAndFlush(listing);
-    var notified = wasRented ? notifySavers(saved) : List.<Integer>of();
+    var notified = wasRented ? notificationService.notifySavers(saved) : List.<Integer>of();
     return new ListingUpdateRecord(toRecord(saved), notified);
   }
 
@@ -351,25 +351,6 @@ public class ListingService {
     return listingRepository.findByIdAndStatusNot(listingId, WITHDRAWN)
         .filter(listing -> listing.getLandlordId() == landlordId)
         .orElseThrow(() -> new ListingNotFoundException(listingId));
-  }
-
-  private List<Integer> notifySavers(ListingEntity listing) {
-    var savers = savedListingRepository.findByListingIdAndUnitIdIsNull(listing.getId());
-    if (savers.isEmpty()) return List.of();
-
-    var unitId = listing.getUnits().stream()
-        .filter(unit -> PUBLISHED.equals(unit.getStatus()))
-        .findFirst()
-        .orElseThrow()
-        .getId();
-
-    var now = Instant.now();
-    var content = "Your saved apartment in " + listing.getTitle() + " is available to rent again.";
-
-    for (var saver : savers) {
-      notificationRepository.save(new NotificationEntity(saver.getTenantId(), unitId, content, now));
-    }
-    return savers.stream().map(SavedListingEntity::getTenantId).toList();
   }
 
   private static List<RentalPeriodEntity> updatePeriods(UnitEntity unit, List<RentalPeriodRecord> drafts) {

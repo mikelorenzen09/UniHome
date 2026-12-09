@@ -136,7 +136,7 @@ Service `NotificationService` (`UniHome.proto`, FR17):
 | `GetUnreadNotificationCount` | `GetNotificationsRequest { tenant_id }` | `UnreadNotificationCount { count }` |
 | `MarkNotificationsRead` | `GetNotificationsRequest { tenant_id }` | `MarkNotificationsReadResponse {}` |
 
-When a landlord edits a rented listing whose leases have ended, every tenant who saved it gets a notification. The application tier then publishes a `NotificationsCreated` event (`{ listingId, tenantIds }`, AMQP message type `NotificationsCreated`) on the chat exchange, and the chat widget shows it at once in its **System** row. Chat events have no message type.
+When a rented listing becomes available again, every tenant who saved it gets a notification: when the landlord edits it after its leases have ended, or when a tenant cancels a lease and frees an apartment (`CancelLease` then returns `listing_id` and `notified_tenant_ids`). The application tier then publishes a `NotificationsCreated` event (`{ listingId, tenantIds }`, AMQP message type `NotificationsCreated`) on the chat exchange, and the chat widget shows it at once in its **System** row. Chat events have no message type.
 
 Only paid months are stored as `invoice` rows. The next month starts where the last paid month ends (capped at the lease end), is due on its first day, and costs the full monthly rent + fixed utilities.
 

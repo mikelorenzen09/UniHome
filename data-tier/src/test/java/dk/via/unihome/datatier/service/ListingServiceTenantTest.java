@@ -32,7 +32,8 @@ class ListingServiceTenantTest {
   private final NotificationRepository notifications = mock(NotificationRepository.class);
   private final ListingService service = new ListingService(listings, accounts, saved, images,
       mock(LeaseRepository.class), mock(MessageRepository.class), mock(InvoiceRepository.class),
-      mock(AnnouncementRepository.class), mock(UnitRepository.class), mock(RentalPeriodRepository.class), notifications);
+      mock(AnnouncementRepository.class), mock(UnitRepository.class), mock(RentalPeriodRepository.class), notifications,
+      new NotificationService(notifications, mock(UnitRepository.class), saved));
 
   private void account(int id, String role) {
     var account = new AccountEntity();

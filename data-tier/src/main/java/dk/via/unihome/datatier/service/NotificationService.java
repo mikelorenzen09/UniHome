@@ -1,13 +1,17 @@
 package dk.via.unihome.datatier.service;
 
+import dk.via.unihome.datatier.model.ListingEntity;
 import dk.via.unihome.datatier.model.NotificationEntity;
 import dk.via.unihome.datatier.model.NotificationRecord;
+import dk.via.unihome.datatier.model.SavedListingEntity;
 import dk.via.unihome.datatier.repository.NotificationRepository;
+import dk.via.unihome.datatier.repository.SavedListingRepository;
 import dk.via.unihome.datatier.repository.UnitRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -15,6 +19,7 @@ import java.util.List;
 public class NotificationService {
     private final NotificationRepository notifications;
     private final UnitRepository units;
+    private final SavedListingRepository savedListings;
 
     @Transactional(readOnly = true)
     public List<NotificationRecord> getForTenant(int tenantId) {
@@ -33,6 +38,26 @@ public class NotificationService {
         var unread = notifications.findByTenantIdAndReadFalse(tenantId);
         unread.forEach(notification -> notification.setRead(true));
         notifications.saveAll(unread);
+    }
+
+    @Transactional
+    public List<Integer> notifySavers(ListingEntity listing) {
+        var savers = savedListings.findByListingIdAndUnitIdIsNull(listing.getId());
+        if (savers.isEmpty()) return List.of();
+
+        var unitId = listing.getUnits().stream()
+                .filter(unit -> "PUBLISHED".equals(unit.getStatus()))
+                .findFirst()
+                .orElseThrow()
+                .getId();
+
+        var now = Instant.now();
+        var content = "Your saved apartment in " + listing.getTitle() + " is available to rent again.";
+
+        for (var saver : savers) {
+            notifications.save(new NotificationEntity(saver.getTenantId(), unitId, content, now));
+        }
+        return savers.stream().map(SavedListingEntity::getTenantId).toList();
     }
 
     private NotificationRecord toRecord(NotificationEntity notification) {
