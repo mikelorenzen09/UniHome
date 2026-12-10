@@ -1,0 +1,2 @@
+# Demo listing photos are stored byte for byte, exactly as they are uploaded (no line-ending conversion)
+database/demo-photos/** binary

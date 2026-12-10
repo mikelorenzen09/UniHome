@@ -1,6 +1,7 @@
 -- Development only: replaces ALL listing data with the same demo listings for everyone on the team.
 -- Accounts are kept. Deleted: listings, apartments, rental periods, leases, invoices, chat messages,
 -- saved listings, notifications, announcements and images, also those of your own accounts.
+-- Afterwards all 24 demo listings get their photos from the database/demo-photos folder in the repository (see the end).
 -- Run after unihome-eer.sql, and again after running the data-tier tests (they add "Test ..." listings):
 -- psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f database/demo-data.sql
 -- the file is UTF-8; without this, psql in a Windows terminal reads it as WIN1250 and breaks letters like ø
@@ -128,5 +129,193 @@ SELECT t.account_id, l.listing_id, NULL
 FROM unihome_eer.account t JOIN unihome_eer.listing l
   ON l.title IN ('Shared student flat in the Latin Quarter', 'Student apartment on Nørrebro')
 WHERE t.email = 'tenant@example.test';
+
+-- Photos, read from the database/demo-photos folder in the repository.
+-- \lo_import reads a file on your own computer, relative to the folder psql is started in (the project directory).
+-- Saved like adding photos in the app: unchanged, in this order, the first photo of each listing is its main photo.
+\set QUIET on
+CREATE TEMP TABLE demo_photo(seq serial, oid oid, title text) ON COMMIT DROP;
+\lo_import 'database/demo-photos/bright-2-room-apartment-near-the-centre/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Bright 2-room apartment near the centre');
+\lo_import 'database/demo-photos/bright-2-room-apartment-near-the-centre/02.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Bright 2-room apartment near the centre');
+\lo_import 'database/demo-photos/bright-2-room-apartment-near-the-centre/03.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Bright 2-room apartment near the centre');
+\lo_import 'database/demo-photos/bright-2-room-apartment-near-the-centre/04.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Bright 2-room apartment near the centre');
+\lo_import 'database/demo-photos/cosy-studio-close-to-campus/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Cosy studio close to campus');
+\lo_import 'database/demo-photos/cosy-studio-close-to-campus/02.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Cosy studio close to campus');
+\lo_import 'database/demo-photos/cosy-studio-close-to-campus/03.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Cosy studio close to campus');
+\lo_import 'database/demo-photos/cosy-studio-close-to-campus/04.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Cosy studio close to campus');
+\lo_import 'database/demo-photos/studio-in-orestad/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Studio in Ørestad');
+\lo_import 'database/demo-photos/studio-in-orestad/02.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Studio in Ørestad');
+\lo_import 'database/demo-photos/studio-in-orestad/03.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Studio in Ørestad');
+\lo_import 'database/demo-photos/modern-2-room-apartment-in-aarhus-n/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Modern 2-room apartment in Aarhus N');
+\lo_import 'database/demo-photos/modern-2-room-apartment-in-aarhus-n/02.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Modern 2-room apartment in Aarhus N');
+\lo_import 'database/demo-photos/modern-2-room-apartment-in-aarhus-n/03.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Modern 2-room apartment in Aarhus N');
+\lo_import 'database/demo-photos/modern-2-room-apartment-in-aarhus-n/04.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Modern 2-room apartment in Aarhus N');
+\lo_import 'database/demo-photos/modern-2-room-apartment-in-aarhus-n/05.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Modern 2-room apartment in Aarhus N');
+\lo_import 'database/demo-photos/modern-2-room-apartment-in-aarhus-n/06.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Modern 2-room apartment in Aarhus N');
+\lo_import 'database/demo-photos/two-room-flat-near-sdu/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Two-room flat near SDU');
+\lo_import 'database/demo-photos/two-room-flat-near-sdu/02.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Two-room flat near SDU');
+\lo_import 'database/demo-photos/two-room-flat-near-sdu/03.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Two-room flat near SDU');
+\lo_import 'database/demo-photos/two-room-flat-near-sdu/04.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Two-room flat near SDU');
+\lo_import 'database/demo-photos/two-room-flat-near-sdu/05.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Two-room flat near SDU');
+\lo_import 'database/demo-photos/two-room-flat-near-sdu/06.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Two-room flat near SDU');
+\lo_import 'database/demo-photos/apartment-on-frederiksberg/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment on Frederiksberg');
+\lo_import 'database/demo-photos/apartment-on-frederiksberg/02.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment on Frederiksberg');
+\lo_import 'database/demo-photos/apartment-on-frederiksberg/03.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment on Frederiksberg');
+\lo_import 'database/demo-photos/apartment-on-frederiksberg/04.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment on Frederiksberg');
+\lo_import 'database/demo-photos/apartment-on-frederiksberg/05.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment on Frederiksberg');
+\lo_import 'database/demo-photos/student-apartment-on-norrebro/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Student apartment on Nørrebro');
+\lo_import 'database/demo-photos/student-apartment-on-norrebro/02.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Student apartment on Nørrebro');
+\lo_import 'database/demo-photos/student-apartment-on-norrebro/03.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Student apartment on Nørrebro');
+\lo_import 'database/demo-photos/student-apartment-on-norrebro/04.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Student apartment on Nørrebro');
+\lo_import 'database/demo-photos/student-apartment-on-norrebro/05.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Student apartment on Nørrebro');
+\lo_import 'database/demo-photos/studio-by-the-lake-in-viborg/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Studio by the lake in Viborg');
+\lo_import 'database/demo-photos/studio-by-the-lake-in-viborg/02.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Studio by the lake in Viborg');
+\lo_import 'database/demo-photos/studio-by-the-lake-in-viborg/03.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Studio by the lake in Viborg');
+\lo_import 'database/demo-photos/studio-by-the-lake-in-viborg/04.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Studio by the lake in Viborg');
+\lo_import 'database/demo-photos/studio-by-the-lake-in-viborg/05.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Studio by the lake in Viborg');
+\lo_import 'database/demo-photos/studio-by-the-lake-in-viborg/06.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Studio by the lake in Viborg');
+\lo_import 'database/demo-photos/apartment-with-an-easy-commute-to-aarhus/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment with an easy commute to Aarhus');
+\lo_import 'database/demo-photos/apartment-with-an-easy-commute-to-aarhus/02.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment with an easy commute to Aarhus');
+\lo_import 'database/demo-photos/apartment-with-an-easy-commute-to-aarhus/03.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment with an easy commute to Aarhus');
+\lo_import 'database/demo-photos/apartment-with-an-easy-commute-to-aarhus/04.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment with an easy commute to Aarhus');
+\lo_import 'database/demo-photos/apartment-with-an-easy-commute-to-aarhus/05.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment with an easy commute to Aarhus');
+\lo_import 'database/demo-photos/apartment-with-an-easy-commute-to-aarhus/06.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment with an easy commute to Aarhus');
+\lo_import 'database/demo-photos/rooms-in-a-collective-in-aarhus-c/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Rooms in a collective in Aarhus C');
+\lo_import 'database/demo-photos/rooms-in-a-collective-in-aarhus-c/02.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Rooms in a collective in Aarhus C');
+\lo_import 'database/demo-photos/rooms-in-a-collective-in-aarhus-c/03.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Rooms in a collective in Aarhus C');
+\lo_import 'database/demo-photos/rooms-in-a-collective-in-aarhus-c/04.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Rooms in a collective in Aarhus C');
+\lo_import 'database/demo-photos/rooms-in-a-collective-in-aarhus-c/05.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Rooms in a collective in Aarhus C');
+\lo_import 'database/demo-photos/rooms-in-a-collective-in-aarhus-c/06.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Rooms in a collective in Aarhus C');
+\lo_import 'database/demo-photos/apartment-by-the-harbour-in-esbjerg/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment by the harbour in Esbjerg');
+\lo_import 'database/demo-photos/apartment-by-the-harbour-in-esbjerg/02.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment by the harbour in Esbjerg');
+\lo_import 'database/demo-photos/apartment-by-the-harbour-in-esbjerg/03.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment by the harbour in Esbjerg');
+\lo_import 'database/demo-photos/apartment-by-the-harbour-in-esbjerg/04.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment by the harbour in Esbjerg');
+\lo_import 'database/demo-photos/apartment-by-the-harbour-in-esbjerg/05.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment by the harbour in Esbjerg');
+\lo_import 'database/demo-photos/apartment-by-the-harbour-in-esbjerg/06.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Apartment by the harbour in Esbjerg');
+\lo_import 'database/demo-photos/student-hall-near-roskilde-university/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Student hall near Roskilde University');
+\lo_import 'database/demo-photos/student-hall-near-roskilde-university/02.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Student hall near Roskilde University');
+\lo_import 'database/demo-photos/student-hall-near-roskilde-university/03.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Student hall near Roskilde University');
+\lo_import 'database/demo-photos/student-hall-near-roskilde-university/04.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Student hall near Roskilde University');
+\lo_import 'database/demo-photos/student-hall-near-roskilde-university/05.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Student hall near Roskilde University');
+\lo_import 'database/demo-photos/student-hall-near-roskilde-university/06.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Student hall near Roskilde University');
+\lo_import 'database/demo-photos/student-hall-near-roskilde-university/07.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Student hall near Roskilde University');
+\lo_import 'database/demo-photos/room-near-the-campus-in-herning/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Room near the campus in Herning');
+\lo_import 'database/demo-photos/room-near-the-campus-in-herning/02.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Room near the campus in Herning');
+\lo_import 'database/demo-photos/room-near-the-campus-in-herning/03.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Room near the campus in Herning');
+\lo_import 'database/demo-photos/room-near-the-campus-in-herning/04.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Room near the campus in Herning');
+\lo_import 'database/demo-photos/room-near-the-campus-in-herning/05.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Room near the campus in Herning');
+\lo_import 'database/demo-photos/room-near-the-campus-in-herning/06.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Room near the campus in Herning');
+\lo_import 'database/demo-photos/room-near-the-campus-in-herning/07.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Room near the campus in Herning');
+\lo_import 'database/demo-photos/room-near-the-campus-in-herning/08.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Room near the campus in Herning');
+\lo_import 'database/demo-photos/room-near-the-campus-in-herning/09.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Room near the campus in Herning');
+\lo_import 'database/demo-photos/cheap-room-in-the-countryside-near-aalborg/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Cheap room in the countryside near Aalborg');
+\lo_import 'database/demo-photos/loft-apartment-in-the-old-town/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Loft apartment in the old town');
+\lo_import 'database/demo-photos/room-in-a-farmhouse-outside-town/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Room in a farmhouse outside town');
+\lo_import 'database/demo-photos/room-in-a-house-in-kolding/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Room in a house in Kolding');
+\lo_import 'database/demo-photos/room-in-a-villa-in-viby/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Room in a villa in Viby');
+\lo_import 'database/demo-photos/room-near-the-dtu-campus/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Room near the DTU campus');
+\lo_import 'database/demo-photos/shared-apartment-in-odense-c/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Shared apartment in Odense C');
+\lo_import 'database/demo-photos/shared-student-flat-in-the-latin-quarter/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Shared student flat in the Latin Quarter');
+\lo_import 'database/demo-photos/student-building-in-aalborg-ost/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Student building in Aalborg Øst');
+\lo_import 'database/demo-photos/student-house-by-the-harbour/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Student house by the harbour');
+\lo_import 'database/demo-photos/terraced-house-for-two-students/01.jpg'
+INSERT INTO demo_photo(oid, title) VALUES (:LASTOID, 'Terraced house for two students');
+
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM demo_photo p WHERE NOT EXISTS (SELECT 1 FROM unihome_eer.listing l WHERE l.title = p.title)) THEN
+    RAISE EXCEPTION 'demo photos: a listing title above does not match a demo listing';
+  END IF;
+END $$;
+
+INSERT INTO unihome_eer.listing_image(listing_id, content_type, data, is_main)
+SELECT l.listing_id, 'image/jpeg', lo_get(p.oid), p.seq = min(p.seq) OVER (PARTITION BY p.title)
+FROM demo_photo p JOIN unihome_eer.listing l ON l.title = p.title
+ORDER BY p.seq;
+
+SELECT count(lo_unlink(oid)) AS removed FROM demo_photo \gset
+\set QUIET off
 
 COMMIT;

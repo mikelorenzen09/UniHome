@@ -11,7 +11,7 @@ The proof of concept covers one use case end to end: **listings** (create, list 
 | `Presentation-tier/` | Blazor Server app: listings page, calls the REST API | Rider / Visual Studio |
 | `application-tier/` | Spring Boot: REST controller, application service, gRPC client | IntelliJ |
 | `data-tier/` | Spring Boot: gRPC server, service, JPA repository | IntelliJ |
-| `database/` | `unihome-eer.sql` (database setup and examples) | PostgreSQL (`psql`) |
+| `database/` | `unihome-eer.sql` (database setup and examples), `demo-data.sql` (demo listings), `demo-photos/` (their photos) | PostgreSQL (`psql`) |
 
 ## Ports and settings
 
@@ -43,6 +43,7 @@ psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f database/demo-data.sql
 
 Replaces all listing data with the same 24 demo listings for the whole team.
 Accounts are kept, but your own listings, leases, chats and saved listings are deleted.
+All demo listings also get photos (84 in all), from `database/demo-photos` (one folder per listing). `demo-data.sql` reads them from there, so run it from the project directory. They are saved the same way as adding photos in the app: unchanged, JPEG, at most 2 MB each, the first photo of each listing as its main photo and at most 10 others. Which photo belongs to which listing is listed at the end of `demo-data.sql`. To change the photos, change that folder and that list together.
 
 ## How to run (in this order)
 
