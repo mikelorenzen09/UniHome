@@ -60,19 +60,34 @@ class AuthServiceImplTest {
   }
 
   @Test
-  void phoneOf40CharactersIsAccepted() {
+  void danishAndInternationalPhonesAreAccepted() {
     accountIsCreated();
 
-    authService.register(landlord("anna" + DOMAIN, "secret1", "1".repeat(40)));
+    authService.register(landlord("anna" + DOMAIN, "secret1", "+45 12 34 56 78"));
+    authService.register(landlord("anna" + DOMAIN, "secret1", "12345678"));
+    authService.register(landlord("anna" + DOMAIN, "secret1", "0045 12345678"));
+    authService.register(landlord("anna" + DOMAIN, "secret1", "+4670123456"));
 
-    verify(accountClient).createAccount(anyString(), anyString(), anyString(), anyString(), eq("1".repeat(40)),
+    verify(accountClient).createAccount(anyString(), anyString(), anyString(), anyString(), eq("+45 12 34 56 78"),
         anyString());
   }
 
   @Test
-  void phoneOf41CharactersIsRejected() {
-    assertThrows(InvalidAccountException.class,
-        () -> authService.register(landlord("anna" + DOMAIN, "secret1", "1".repeat(41))));
+  void emptyPhoneIsAccepted() {
+    accountIsCreated();
+
+    authService.register(landlord("anna" + DOMAIN, "secret1", ""));
+
+    verify(accountClient).createAccount("anna" + DOMAIN, "secret1", "Anna", "Hansen", "", "LANDLORD");
+  }
+
+  @Test
+  void invalidPhonesAreRejected() {
+    for (var phone : new String[] {"1", "1234567", "12ab5678", "+45 1234", "123456789", "+" + "1".repeat(16)}) {
+      assertThrows(InvalidAccountException.class,
+          () -> authService.register(landlord("anna" + DOMAIN, "secret1", phone)));
+    }
+    verifyNoInteractions(accountClient);
   }
 
   @Test

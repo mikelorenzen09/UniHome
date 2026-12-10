@@ -58,8 +58,14 @@ public class AuthServiceImpl implements AuthService {
                 && isFilled(request.password())
                 && isFilled(request.firstName())
                 && isFilled(request.lastName())
-                && (request.phone() == null || request.phone().length() <= 40)
+                && isValidPhone(request.phone())
                 && ("TENANT".equals(request.role()) || "LANDLORD".equals(request.role()));
+    }
+
+    private static boolean isValidPhone(String phone) {
+        if (phone == null || phone.isBlank()) return true;
+        var digits = phone.trim().replace(" ", "");
+        return digits.matches("^(\\+45|0045)?[0-9]{8}$") || digits.matches("^\\+[0-9]{8,15}$");
     }
 
     private static boolean isFilled(String value) {
