@@ -20,9 +20,12 @@ DELETE FROM unihome_eer.listing_image;
 DELETE FROM unihome_eer.listing;
 
 INSERT INTO unihome_eer.account(email,password,first_name,last_name,role) VALUES
- ('landlord@example.test','!NO_LOGIN!','Example','Landlord','LANDLORD'),
- ('tenant@example.test','!NO_LOGIN!','Example','Tenant','TENANT')
+ ('landlord@example.test','landlord1234','Example','Landlord','LANDLORD'),
+ ('tenant@example.test','tenant1234','Example','Tenant','TENANT')
 ON CONFLICT (email) DO NOTHING;
+
+UPDATE unihome_eer.account SET password = 'landlord1234' WHERE email = 'landlord@example.test' AND password = '!NO_LOGIN!';
+UPDATE unihome_eer.account SET password = 'tenant1234' WHERE email = 'tenant@example.test' AND password = '!NO_LOGIN!';
 
 INSERT INTO unihome_eer.listing(landlord_id,title,description,english_description,street,postal_code,city,listing_type,status,university_name,university_distance_km)
 SELECT a.account_id, v.title, v.description, v.description, v.street, v.postal_code, v.city, v.listing_type, 'AVAILABLE', v.university, v.km

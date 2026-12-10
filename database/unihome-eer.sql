@@ -210,10 +210,10 @@ FOR EACH ROW EXECUTE FUNCTION unihome_eer.check_message_sender();
 DO $seed$
 BEGIN
  IF (SELECT fresh FROM unihome_setup_state) THEN
--- Synthetic examples only. Passwords are deliberately invalid; these are not login accounts.
+-- Synthetic examples only.
 INSERT INTO unihome_eer.account(email,password,first_name,last_name,role) VALUES
- ('landlord@example.test','!NO_LOGIN!','Example','Landlord','LANDLORD'),
- ('tenant@example.test','!NO_LOGIN!','Example','Tenant','TENANT');
+ ('landlord@example.test','landlord1234','Example','Landlord','LANDLORD'),
+ ('tenant@example.test','tenant1234','Example','Tenant','TENANT');
 INSERT INTO unihome_eer.listing(landlord_id,title,description,english_description,street,postal_code,city,listing_type,status,university_name,university_distance_km) VALUES
  (1,'Student house by the harbour','Rooms in a renovated house by the harbour.','Rooms in a renovated house by the harbour.','Havnegade 12','8700','Horsens','BUILDING','AVAILABLE','VIA University College',0.9),
  (1,'Bright 2-room apartment near the centre','Furnished apartment close to the centre.','Furnished apartment close to the centre.','Søndergade 30','8700','Horsens','APARTMENT','AVAILABLE','VIA University College',1.6);
@@ -236,5 +236,8 @@ INSERT INTO unihome_eer.announcement(listing_id,landlord_id,title,content) VALUE
  END IF;
 END;
 $seed$;
+
+UPDATE unihome_eer.account SET password = 'landlord1234' WHERE email = 'landlord@example.test' AND password = '!NO_LOGIN!';
+UPDATE unihome_eer.account SET password = 'tenant1234' WHERE email = 'tenant@example.test' AND password = '!NO_LOGIN!';
 
 COMMIT;
