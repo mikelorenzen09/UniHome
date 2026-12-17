@@ -286,7 +286,6 @@
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
-    // FR10 ALT2: without payment data the deposit status is unknown, not paid or unpaid
     private string DepositStatus =>
         payments == null ? "status unknown"
         : payments.Payments.Any(p => p.Deposit > 0) ? "paid"

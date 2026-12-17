@@ -4,7 +4,6 @@
 <div class="chat-body">
     @if (Notifications.Count > 0)
     {
-        @* System notifications come first, as one row; there is nobody to reply to. *@
         <button type="button" class="chat-contact chat-system" @onclick="OnSelectSystem">
             <span class="chat-name">System</span>
             @if (NotificationUnread > 0)

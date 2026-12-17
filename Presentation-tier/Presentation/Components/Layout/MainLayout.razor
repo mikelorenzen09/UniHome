@@ -1,7 +1,6 @@
 @inherits LayoutComponentBase
 @inject NavigationManager Navigation
 
-@* the full current URL is needed because <base href="/"> would turn "#main" into "/#main" *@
 <a href="@(Navigation.Uri.Split('#')[0])#main" class="site-skip" data-enhance-nav="false">Skip to content</a>
 <header class="site-header">
     <div class="site-header-inner">
@@ -19,7 +18,6 @@
     </article>
 </main>
 
-@* Chat icon (bottom right), only for signed-in users. Interactive so new messages appear live. *@
 <AuthorizeView>
     <Authorized>
         <ChatWidget @rendermode="new InteractiveServerRenderMode(prerender: false)" />

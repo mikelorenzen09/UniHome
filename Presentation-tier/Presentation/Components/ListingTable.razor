@@ -1,7 +1,6 @@
 @using System.Globalization
 @using Presentation.Models
 
-@* The listings table used by Browse homes and Saved listings. Action renders an extra cell per row. *@
 <table class="table">
     <thead>
     <tr>
@@ -50,7 +49,6 @@
     [Parameter, EditorRequired] public List<Listing> Listings { get; set; } = [];
     [Parameter] public RenderFragment<Listing>? Action { get; set; }
 
-    // from cheapest unit, or "–" if no units
     private static string FromPrice(Listing listing) =>
         listing.Units.Count == 0 ? "–" : listing.Units.Min(u => u.MonthlyTotal).ToString("N2", Danish) + " kr.";
 

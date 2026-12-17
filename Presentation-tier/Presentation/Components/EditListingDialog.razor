@@ -3,8 +3,6 @@
 @using Presentation.Services
 @inject ListingService ListingService
 
-@* Edit a listing / Delete a listing*@
-
 <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="edit-listing-title"
      @onkeydown="CloseOnEscape">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -259,7 +257,6 @@
 
 @if (confirmingDelete)
 {
-    @* Second pop-up on top of the edit pop-up *@
     <div class="modal d-block stacked-modal" tabindex="-1" role="alertdialog" aria-modal="true"
          aria-labelledby="delete-listing-title" aria-describedby="delete-listing-text">
         <div class="modal-dialog modal-dialog-centered">
@@ -291,7 +288,6 @@
 
 @if (changes != null)
 {
-    @* Review pop-up on top of the edit pop-up: what changes compared with the saved listing *@
     <div class="modal d-block stacked-modal" tabindex="-1" role="dialog" aria-modal="true"
          aria-labelledby="review-changes-title" @onkeydown="CloseOnEscape">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -384,14 +380,13 @@
     private bool confirmingDelete;
     private bool deleting;
     private string? deleteError;
-    private List<ChangeGroup>? changes; // not null while the review pop-up is open
+    private List<ChangeGroup>? changes;
     private bool keepMainImage;
     private ImageUpload? newMainImage;
     private List<int> keptImageIds = [];
     private List<ImageUpload> newImages = [];
     private string? imageError;
 
-    // One line in the review: Before only = removed, After only = added, both = changed
     private record Change(string What, string? Before = null, string? After = null);
     private record ChangeGroup(string Heading, List<Change> Changes);
     private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
@@ -406,7 +401,6 @@
         keptImageIds = Listing.OtherImageIds;
     }
 
-    // a standalone apartment has exactly one unit
     private IEnumerable<UnitDraft> VisibleUnits() => IsBuilding ? draft.Units : draft.Units.Take(1);
 
     private void StartReview()
@@ -439,7 +433,6 @@
                     await OnSaved.InvokeAsync(await SavePhotosAsync(saved.Listing));
                     break;
                 case CreateListingResult.Invalid invalid:
-                    // back to the form, which shows what must be corrected
                     errors = invalid.Errors.Count > 0 ? invalid.Errors : [new FieldError("", invalid.Message)];
                     changes = null;
                     break;
@@ -447,7 +440,7 @@
                     refusedMessage = refused.Message;
                     break;
                 default:
-                    notConfirmed = true; // don't claim it was saved
+                    notConfirmed = true;
                     break;
             }
         }
@@ -586,7 +579,6 @@
         }).ToList()
     };
 
-    // "Number them": fills in the next free numbers, continuing after the highest number used elsewhere
     private void FillNumbers(UnitDraft unit)
     {
         var used = draft.Units.Where(other => other != unit)
@@ -601,7 +593,6 @@
     private static List<string> SplitNumbers(string text) =>
         text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 
-    // Everything the landlord changed compared with the listing as it is saved now
     private List<ChangeGroup> CompareWithSaved(CreateListingRequest edited)
     {
         var groups = new List<ChangeGroup>();
@@ -644,7 +635,6 @@
             }
         }
 
-        // whatever is left was removed from the form
         foreach (var removed in saved.Values)
         {
             var count = removed.Quantity;
@@ -669,7 +659,6 @@
             lines.Add(new Change("Removed rental period", Before: Range(ParseDate(old.StartDate), ParseDate(old.EndDate))));
     }
 
-    // "3 apartments (1, 2, 3) · 2 rooms, 45 m² · rent ... · 1 Jan 2027 – 1 Jul 2027"
     private string DescribeUnit(UnitDraft unit)
     {
         var count = unit.Quantity ?? 1;
@@ -718,7 +707,6 @@
     private string UnitName(UnitDraft unit, int index) =>
         !string.IsNullOrWhiteSpace(unit.Name) ? unit.Name.Trim() : IsBuilding ? $"Apartment type {index + 1}" : "Entire apartment";
 
-    // "units[1].periods[0].endDate" -> "Apartment type 2, period 1: "
     private string Describe(string field)
     {
         var match = System.Text.RegularExpressions.Regex.Match(field, @"^units\[(\d+)\](?:\.periods\[(\d+)\])?");

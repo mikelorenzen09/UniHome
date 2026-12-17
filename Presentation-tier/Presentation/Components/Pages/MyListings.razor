@@ -72,7 +72,6 @@ else
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private List<Listing>? listings;
-    // null when they could not be loaded; the listings are still shown then
     private List<RentedApartment>? rentedApartments;
     private string? errorMessage;
     private string? landlordName;
@@ -96,7 +95,6 @@ else
         }
         catch (HttpRequestException)
         {
-            // the page shows a warning
         }
 
         try

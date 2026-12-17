@@ -1,7 +1,7 @@
 syntax = "proto3";
 
 option java_multiple_files = true;
-package dk.via.unihome.generated; // generated code, ignored by git
+package dk.via.unihome.generated;
 
 service ListingService {
   rpc CreateListing(CreateListingRequest) returns (Listing);
@@ -22,51 +22,50 @@ service ListingService {
 
 enum ListingType {
   LISTING_TYPE_UNSPECIFIED = 0;
-  APARTMENT = 1;   // exactly one unit with quantity 1
-  BUILDING = 2;    // one or more apartment types, each rented as whole apartments
+  APARTMENT = 1;
+  BUILDING = 2;
 }
 
 message RentalPeriod {
-  int32 id = 1;              // 0 when creating
-  string start_date = 2;     // "YYYY-MM-DD"
-  string end_date = 3;       // "YYYY-MM-DD", after start_date
+  int32 id = 1;
+  string start_date = 2;
+  string end_date = 3;
 }
 
-// One apartment type: "quantity" identical apartments sharing the same details and periods
 message Unit {
-  int32 id = 1;              // 0 when creating
+  int32 id = 1;
   string name = 2;
   int32 size_m2 = 3;
   bool furnished = 4;
   int32 number_of_rooms = 5;
-  int64 monthly_rent_ore = 6;        // amounts in øre: 3500.00 DKK = 350000
+  int64 monthly_rent_ore = 6;
   int64 fixed_utilities_ore = 7;
   int64 deposit_ore = 8;
   repeated RentalPeriod periods = 9;
-  int32 quantity = 10;                       // how many identical apartments
-  repeated string apartment_numbers = 11;    // one per apartment, e.g. "1", "2", "st. tv"
+  int32 quantity = 10;
+  repeated string apartment_numbers = 11;
 }
 
 message Listing {
-  int32 id = 1;              // 0 when creating
+  int32 id = 1;
   int32 landlord_id = 2;
   ListingType type = 3;
   string title = 4;
   string description = 5;
-  reserved 6;                // was english_description (removed)
+  reserved 6;
   string street = 7;
   string postal_code = 8;
   string city = 9;
   repeated Unit units = 10;
-  repeated int32 image_ids = 11;   // main photo first
-  int32 main_image_id = 12;        // 0 when there is no main photo
-  string university_name = 13;     // nearest university, as the landlord wrote it
-  double university_distance_km = 14;  // to that university, one decimal
+  repeated int32 image_ids = 11;
+  int32 main_image_id = 12;
+  string university_name = 13;
+  double university_distance_km = 14;
 }
 
 message CreateListingRequest {
-  int32 landlord_id = 1;     // the signed-in landlord
-  Listing listing = 2;       // ids are ignored; the database assigns them
+  int32 landlord_id = 1;
+  Listing listing = 2;
 }
 
 message GetListingsRequest {}
@@ -90,7 +89,6 @@ message GetSavedListingsRequest {
   int32 tenant_id = 1;
 }
 
-// The listings a landlord has posted (newest first)
 message GetLandlordListingsRequest {
   int32 landlord_id = 1;
 }
@@ -124,19 +122,16 @@ message ListingImage {
   bool is_main = 5;
 }
 
-// Changes a published listing of the landlord. The type cannot change, and a rented listing cannot change at all.
-// Units and periods with an id are changed, id 0 adds a new one, and any that are left out are deleted.
 message UpdateListingRequest {
-  int32 landlord_id = 1;     // the signed-in landlord, must own the listing
-  Listing listing = 2;       // listing.id = the listing to change
+  int32 landlord_id = 1;
+  Listing listing = 2;
 }
 
 message UpdateListingResponse {
-  Listing listing = 1;                      // the changed listing
-  repeated int32 notified_tenant_ids = 2;   // tenants told it is available again (FR17), empty if it wasn't rented
+  Listing listing = 1;
+  repeated int32 notified_tenant_ids = 2;
 }
 
-// Deletes a listing from the database, with its units, periods, photos and old leases. A rented listing cannot be deleted.
 message DeleteListingRequest {
   int32 landlord_id = 1;
   int32 listing_id = 2;
@@ -144,28 +139,26 @@ message DeleteListingRequest {
 
 message DeleteListingResponse {}
 
-// One page of published listings, newest first. Pages start at 1.
 message GetListingsPageRequest {
   int32 page = 1;
   int32 page_size = 2;
-  string city = 3;           // part of a city name, any letter case; "" = all cities
-  int64 max_price_ore = 4;   // highest monthly total (rent + utilities); 0 = any price
-  string move_in_date = 5;   // "YYYY-MM-DD", a day the home must be free to live in; "" = any date
+  string city = 3;
+  int64 max_price_ore = 4;
+  string move_in_date = 5;
 }
 
 message GetListingsPageResponse {
   repeated Listing listings = 1;
   int32 page = 2;
   int32 page_size = 3;
-  int64 total_count = 4;     // published listings in total (in the city, when one is given)
+  int64 total_count = 4;
   int32 total_pages = 5;
 }
 
-// The cities that have published listings, for search suggestions
 message GetCitiesRequest {}
 
 message GetCitiesResponse {
-  repeated string cities = 1;  // sorted, each city once
+  repeated string cities = 1;
 }
 
 service AccountService {
@@ -200,18 +193,17 @@ service ChatService {
   rpc MarkConversationRead(MarkConversationReadRequest) returns (MarkConversationReadResponse);
 }
 
-// One conversation per lease, between the tenant and the landlord of the leased unit.
 message ChatContact {
-  int32 lease_id = 1;          // conversation id
-  int32 contact_id = 2;        // the other participant's account id
+  int32 lease_id = 1;
+  int32 contact_id = 2;
   string first_name = 3;
   string last_name = 4;
-  string role = 5;             // TENANT or LANDLORD
+  string role = 5;
   string listing_title = 6;
   string unit_name = 7;
   int32 unread_count = 8;
-  string last_message = 9;     // "" when the conversation is empty
-  string last_message_at = 10; // ISO-8601 UTC, "" when empty
+  string last_message = 9;
+  string last_message_at = 10;
 }
 
 message ChatMessage {
@@ -220,7 +212,7 @@ message ChatMessage {
   int32 sender_id = 3;
   int32 recipient_id = 4;
   string content = 5;
-  string sent_at = 6;          // ISO-8601 UTC
+  string sent_at = 6;
   bool read = 7;
 }
 
@@ -229,24 +221,18 @@ message GetContactsResponse { repeated ChatContact contacts = 1; }
 message GetUnreadCountRequest { int32 user_id = 1; }
 message GetUnreadCountResponse { int32 count = 1; }
 message GetMessagesRequest { int32 lease_id = 1; int32 user_id = 2; int32 limit = 3; int32 before_id = 4; }
-message GetMessagesResponse { repeated ChatMessage messages = 1; } // oldest first
+message GetMessagesResponse { repeated ChatMessage messages = 1; }
 message SendMessageRequest { int32 lease_id = 1; int32 sender_id = 2; string content = 3; }
 message MarkConversationReadRequest { int32 lease_id = 1; int32 user_id = 2; }
 message MarkConversationReadResponse { int32 marked = 1; }
 
-// renting
 service LeaseService {
   rpc GetRentOptions(GetRentOptionsRequest) returns (GetRentOptionsResponse);
   rpc RentUnit(RentUnitRequest) returns (Lease);
   rpc GetTenantLeases(GetTenantLeasesRequest) returns (GetLeasesResponse);
-  // Who rents what in all the landlord's listings (leases that haven't ended). PERMISSION_DENIED if not a landlord
   rpc GetRentedApartments(GetRentedApartmentsRequest) returns (GetRentedApartmentsResponse);
-  // NOT_FOUND if the lease is not the tenant's
   rpc GetLeasePayments(LeasePaymentsRequest) returns (LeasePayments);
-  // Pays the next unpaid month. NOT_FOUND as above; FAILED_PRECONDITION if every month is paid,
-  // the next month is not due yet, or it was paid meanwhile
   rpc PayNextMonth(LeasePaymentsRequest) returns (Invoice);
-  // nothing is saved
   rpc PreviewCancelLease(CancelLeaseRequest) returns (LeaseCancellation);
   rpc CancelLease(CancelLeaseRequest) returns (LeaseCancellation);
 }
@@ -255,12 +241,12 @@ message RentOption {
   int32 unit_id = 1;
   int32 period_id = 2;
   repeated string apartment_numbers = 3;
-  repeated ApartmentStartDate start_dates = 4;  // one for each free apartment number
+  repeated ApartmentStartDate start_dates = 4;
 }
 
 message ApartmentStartDate {
   string apartment_number = 1;
-  string start_date = 2;  // first day it can be rented (yyyy-MM-dd)
+  string start_date = 2;
 }
 
 message Lease {
@@ -268,68 +254,67 @@ message Lease {
   int32 period_id = 2;
   int32 tenant_id = 3;
   string apartment_number = 4;
-  string start_date = 5;     // "YYYY-MM-DD"
-  string end_date = 6;       // "YYYY-MM-DD"
+  string start_date = 5;
+  string end_date = 6;
   int64 monthly_rent_ore = 7;
   int64 fixed_utilities_ore = 8;
   int64 deposit_ore = 9;
   string contract_text = 10;
   int32 listing_id = 11;
   string listing_title = 12;
-  string address = 13;            // "street, postal code city"
+  string address = 13;
   string unit_name = 14;
-  string original_end_date = 15;  // "YYYY-MM-DD", the end date before a cancellation
-  string cancelled_on = 16;       // "YYYY-MM-DD", "" when not cancelled
+  string original_end_date = 15;
+  string cancelled_on = 16;
 }
 
 message GetRentOptionsRequest { int32 listing_id = 1; }
 message GetRentOptionsResponse { repeated RentOption options = 1; }
 message RentUnitRequest { int32 tenant_id = 1; int32 listing_id = 2; int32 period_id = 3; string apartment_number = 4; }
 message GetTenantLeasesRequest { int32 tenant_id = 1; }
-message GetListingLeasesRequest { int32 landlord_id = 1; int32 listing_id = 2; }  // no longer used, kept so old generated classes still compile
+message GetListingLeasesRequest { int32 landlord_id = 1; int32 listing_id = 2; }
 message GetLeasesResponse { repeated Lease leases = 1; }
 
 message RentedApartment {
   int32 period_id = 1;
-  string apartment_number = 2;  // "" when the apartment has no number
-  string tenant_name = 3;       // first and last name
-  string start_date = 4;        // yyyy-MM-dd
-  string end_date = 5;          // yyyy-MM-dd, earlier than the period end when the tenant cancelled
+  string apartment_number = 2;
+  string tenant_name = 3;
+  string start_date = 4;
+  string end_date = 5;
 }
 
 message GetRentedApartmentsRequest { int32 landlord_id = 1; }
 message GetRentedApartmentsResponse { repeated RentedApartment apartments = 1; }
 
-// One month of a lease. The first one also holds the deposit.
 message Invoice {
-  int32 id = 1;              // 0 for the next payment, which is not recorded yet
+  int32 id = 1;
   int32 lease_id = 2;
-  string period_start = 3;   // "YYYY-MM-DD"
-  string period_end = 4;     // "YYYY-MM-DD", exclusive
-  string due_date = 5;       // "YYYY-MM-DD"
+  string period_start = 3;
+  string period_end = 4;
+  string due_date = 5;
   int64 rent_ore = 6;
   int64 utilities_ore = 7;
   int64 deposit_ore = 8;
-  string paid_at = 9;        // ISO date-time, "" while unpaid
+  string paid_at = 9;
 }
 
 message LeasePaymentsRequest { int32 tenant_id = 1; int32 lease_id = 2; }
 message LeasePayments {
-  repeated Invoice invoices = 1;     // paid months, oldest first
-  Invoice next_payment = 2;          // not set when every month of the lease is paid
-  bool next_payment_payable = 3;     // false while the next month is more than one month away
+  repeated Invoice invoices = 1;
+  Invoice next_payment = 2;
+  bool next_payment_payable = 3;
 }
 
 message CancelLeaseRequest { int32 tenant_id = 1; int32 lease_id = 2; }
 message LeaseCancellation {
   int32 lease_id = 1;
   bool before_start = 2;
-  string end_date = 3;     // "YYYY-MM-DD"
+  string end_date = 3;
   int64 deposit_ore = 4;
   int64 unpaid_ore = 5;
   int64 refund_ore = 6;
-  int32 listing_id = 7;                     // the listing the lease is in
-  repeated int32 notified_tenant_ids = 8;   // only when cancelling: tenants told the listing is available again (FR17)
+  int32 listing_id = 7;
+  repeated int32 notified_tenant_ids = 8;
 }
 
 service BuildingAnnouncementService {
@@ -388,7 +373,7 @@ message Notification {
   int32 id = 1;
   int32 listing_id = 2;
   string content = 3;
-  string created_at = 4;   // ISO-8601 UTC
+  string created_at = 4;
   bool read = 5;
 }
 

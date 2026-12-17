@@ -5,7 +5,6 @@
     System
 </header>
 <div class="chat-body chat-thread">
-    @* newest-first from the backend, in a column-reverse container, so the view starts at the latest one. *@
     @foreach (var notification in Notifications)
     {
         <div class="chat-bubble theirs @(notification.Read ? "" : "unread")">
