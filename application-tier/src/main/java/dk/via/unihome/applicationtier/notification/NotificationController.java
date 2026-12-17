@@ -11,6 +11,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
+/**
+ * A tenant's notifications, the unread count and marking them read. The user comes from the
+ * X-User-Id header. Errors: 503 data tier unavailable.
+ */
 @RestController
 @RequestMapping("/api/notifications")
 public class NotificationController {

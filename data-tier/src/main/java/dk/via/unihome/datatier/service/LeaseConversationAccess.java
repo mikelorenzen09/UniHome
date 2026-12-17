@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import static dk.via.unihome.datatier.service.ChatException.Reason.LEASE_NOT_FOUND;
 import static dk.via.unihome.datatier.service.ChatException.Reason.NOT_PARTICIPANT;
 
+/** One conversation per lease, open only to its tenant and landlord. */
 @Component
 public class LeaseConversationAccess implements ConversationAccess {
     private final ConversationRepository conversations;

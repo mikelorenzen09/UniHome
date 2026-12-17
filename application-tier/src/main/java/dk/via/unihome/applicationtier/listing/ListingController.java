@@ -23,6 +23,10 @@ import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * Browsing and creating listings, and listing images. The user comes from the X-User-Id header.
+ * Errors: 400 invalid listing, 403 not a landlord, 404 not found, 503 data tier unavailable.
+ */
 @RestController
 @RequestMapping("/api/listings")
 @RequiredArgsConstructor

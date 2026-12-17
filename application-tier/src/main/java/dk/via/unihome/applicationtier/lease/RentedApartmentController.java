@@ -13,6 +13,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * Shows a landlord which tenant rents which apartment. The user comes from the X-User-Id header.
+ * Errors: 403 not a landlord, 503 data tier unavailable.
+ */
 @RestController
 @RequestMapping("/api/my-listings/rented-apartments")
 @RequiredArgsConstructor

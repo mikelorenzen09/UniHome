@@ -2,6 +2,7 @@ package dk.via.unihome.datatier.service;
 
 import dk.via.unihome.datatier.model.Participants;
 
+/** Decides who may read and write a conversation. */
 public interface ConversationAccess {
 
     /**

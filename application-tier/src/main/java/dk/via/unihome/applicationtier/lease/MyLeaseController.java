@@ -15,6 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * A tenant's leases, payments and cancellation. The user comes from the X-User-Id header.
+ * Errors: 400 payment or cancel not allowed, 403 not your lease, 404 lease not found,
+ * 409 conflict, 503 data tier unavailable.
+ */
 @RestController
 @RequestMapping("/api/my-leases")
 @RequiredArgsConstructor

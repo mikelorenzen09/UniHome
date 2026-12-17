@@ -17,6 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * Rent options for a listing and renting an apartment. The user comes from the X-User-Id header.
+ * Errors: 400 cannot rent, 403 not a tenant, 404 listing not found, 409 already rented,
+ * 503 data tier unavailable.
+ */
 @RestController
 @RequestMapping("/api/listings/{listingId}")
 @RequiredArgsConstructor

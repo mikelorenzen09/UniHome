@@ -35,6 +35,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Renting, paying and cancelling leases. Money goes out over gRPC as whole øre (long),
+ * while the database and entities use DKK as BigDecimal.
+ */
 @Service
 public class LeaseService {
 
@@ -86,6 +90,13 @@ public class LeaseService {
     return options;
   }
 
+  /**
+   * Creates a lease for one apartment in an offered period. The listing row is locked so two
+   * tenants cannot take the same apartment. The deposit and the first month are paid right away
+   * (simulated). The listing becomes RENTED when nothing is left to rent.
+   *
+   * @throws RentException if the period is gone or ended, or the apartment is already taken
+   */
   @Transactional
   public LeaseRecord rent(int tenantId, int listingId, int periodId, String apartmentNumber) {
     accountRepository.findById(tenantId)
@@ -164,6 +175,7 @@ public class LeaseService {
         next == null ? null : toRecord(next), next != null && isPayable(next));
   }
 
+  /** Pays the next unpaid month. A month can be paid from one month before its due date. */
   @Transactional
   public InvoiceRecord payNextMonth(int tenantId, int leaseId) {
     var lease = findTenantLease(tenantId, leaseId);
@@ -184,6 +196,14 @@ public class LeaseService {
     return cancellation(lease, invoices, monthsPaidByDeposit(lease, invoices, today), today);
   }
 
+  /**
+   * Cancels a lease. A lease that has not started is deleted with its invoices and messages and
+   * everything paid is refunded. Otherwise the notice is 2 months and the lease ends on the last
+   * day of that month. The deposit first covers the months that are due but unpaid, and the rest
+   * is refunded. If the listing becomes rentable again, the tenants who saved it are notified.
+   *
+   * @throws CancelLeaseException if the lease is already cancelled or ended, or has under 2 months left
+   */
   @Transactional
   public LeaseCancelledRecord cancel(int tenantId, int leaseId) {
     var lease = findLeaseToCancel(tenantId, leaseId);
@@ -331,6 +351,13 @@ public class LeaseService {
         .orElseThrow(() -> new LeaseNotFoundException(leaseId));
   }
 
+  /**
+   * Builds the next monthly invoice. Invoices are not stored until they are paid, so the next
+   * one is worked out from the lease and the invoices that already exist. The deposit is only
+   * added to the first one.
+   *
+   * @return the invoice, or null when the whole lease is covered
+   */
   private static InvoiceEntity nextMonth(LeaseEntity lease, List<InvoiceEntity> invoices) {
     var start = invoices.isEmpty() ? lease.getStartDate() : invoices.get(invoices.size() - 1).getPeriodEnd();
     if (!start.isBefore(lease.getEndDate())) return null;

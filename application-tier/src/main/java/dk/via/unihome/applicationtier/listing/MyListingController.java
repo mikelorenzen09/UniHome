@@ -15,6 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * A landlord's own listings: list, edit and delete. The user comes from the X-User-Id header.
+ * Errors: 400 invalid listing, 403 not a landlord, 404 not found, 409 listing is rented,
+ * 503 data tier unavailable.
+ */
 @RestController
 @RequestMapping("/api/my-listings")
 @RequiredArgsConstructor

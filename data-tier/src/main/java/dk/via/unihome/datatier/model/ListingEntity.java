@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+/** A listing owned by a landlord. Saving it cascades to its units, which are loaded eagerly. */
 @Entity
 @Table(name = "listing", schema = "unihome_eer")
 @Getter

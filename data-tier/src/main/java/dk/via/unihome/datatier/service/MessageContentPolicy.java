@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 
 import static dk.via.unihome.datatier.service.ChatException.Reason.INVALID_CONTENT;
 
+/** Rules for message text: 1 to 2000 characters after trimming. */
 @Component
 public class MessageContentPolicy {
     public static final int MAX_LENGTH = 2000;

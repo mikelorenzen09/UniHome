@@ -10,6 +10,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * Checks a listing before it is sent to the data tier. Each method returns a list of field
+ * errors, which is empty when everything is fine. Rules: Danish postal code (4 digits, 1000-9999),
+ * country Denmark, distance to the university 0.1-100 km with one decimal, rent above 0 and
+ * utilities and deposit not negative (at most 1,000,000 DKK, 2 decimals), apartment numbers
+ * unique, one per apartment and without commas, at least one rental period with the end after
+ * the start and no overlap, and images only JPEG or PNG up to 2 MB.
+ */
 @Component
 public class ListingValidator {
 
@@ -34,6 +42,7 @@ public class ListingValidator {
     return validate(listing, today, false);
   }
 
+  /** Same rules as {@link #validate}, but an existing period may keep a start date in the past. */
   public List<FieldErrorDto> validateEdit(CreateListingDto listing, LocalDate today) {
     return validate(listing, today, true);
   }

@@ -7,6 +7,10 @@ import org.springframework.amqp.core.FanoutExchange;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Component;
 
+/**
+ * Sends the "notifications created" event to the same fanout exchange as the chat, with the
+ * message type set to NotificationsCreated. A failure is logged, never thrown.
+ */
 @Component
 public class RabbitNotificationEventPublisher implements NotificationEventPublisher {
     public static final String TYPE = "NotificationsCreated";

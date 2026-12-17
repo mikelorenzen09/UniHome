@@ -9,6 +9,11 @@ import java.math.BigDecimal;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+/**
+ * One apartment type in a listing. The rental periods cascade and are loaded eagerly.
+ * apartmentNumbers is a comma-separated list with one number per apartment of this type,
+ * and rent, utilities and deposit are in DKK.
+ */
 @Entity
 @Table(name = "unit", schema = "unihome_eer")
 @Getter

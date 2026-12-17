@@ -10,6 +10,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * gRPC calls to the data tier for listings. Every call has a 5 second deadline. The
+ * StatusRuntimeException is left to the service layer, which turns UNAVAILABLE and
+ * DEADLINE_EXCEEDED into a DataTierUnavailableException.
+ */
 @Service
 public class ListingClient
 {

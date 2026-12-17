@@ -8,6 +8,7 @@ import org.springframework.amqp.core.FanoutExchange;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Component;
 
+/** Sends new messages to the RabbitMQ fanout exchange. A failure is logged, never thrown. */
 @Component
 public class RabbitChatEventPublisher implements ChatEventPublisher {
   private static final Logger LOG = LoggerFactory.getLogger(RabbitChatEventPublisher.class);

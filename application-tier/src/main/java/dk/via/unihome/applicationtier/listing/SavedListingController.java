@@ -14,6 +14,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * The listings a tenant has saved. The user comes from the X-User-Id header.
+ * Errors: 403 not a tenant, 404 listing not found, 503 data tier unavailable.
+ */
 @RestController
 @RequestMapping("/api/saved-listings")
 @RequiredArgsConstructor

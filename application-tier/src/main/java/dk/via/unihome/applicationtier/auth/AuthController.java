@@ -9,6 +9,11 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Register and log in. These are the only endpoints that do not need the X-User-Id header.
+ * Errors: 400 invalid details, 401 wrong email or password, 409 email already used,
+ * 503 data tier unavailable.
+ */
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {

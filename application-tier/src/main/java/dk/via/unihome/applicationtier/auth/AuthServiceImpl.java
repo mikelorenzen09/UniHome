@@ -9,6 +9,10 @@ import org.springframework.stereotype.Service;
 
 import java.util.Locale;
 
+/**
+ * Registration and login. A tenant must be a student. The phone number is optional, and the
+ * email must look like an email. A password of !NO_LOGIN! marks an account that cannot log in.
+ */
 @Service
 public class AuthServiceImpl implements AuthService {
 
@@ -62,6 +66,7 @@ public class AuthServiceImpl implements AuthService {
                 && ("TENANT".equals(request.role()) || "LANDLORD".equals(request.role()));
     }
 
+    /** Accepts Danish numbers (8 digits, optional +45 or 0045) or an international +number. */
     private static boolean isValidPhone(String phone) {
         if (phone == null || phone.isBlank()) return true;
         var digits = phone.trim().replace(" ", "");

@@ -42,6 +42,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.TreeMap;
 
+/**
+ * Listings, their apartment types and rental periods, saved listings and images.
+ * Prices come in as øre (long) over gRPC and are stored as DKK BigDecimal.
+ */
 @Service
 public class ListingService {
 
@@ -240,6 +244,14 @@ public class ListingService {
         image.isMain());
   }
 
+  /**
+   * Updates a listing and its apartment types and periods. Units and periods that are missing
+   * from the draft are removed, together with the ended leases (and their messages and invoices),
+   * saved listings and notifications that point to them. If the listing was RENTED it becomes
+   * AVAILABLE again and the savers are notified.
+   *
+   * @throws AlreadyRentedException if a lease on the listing is still running
+   */
   @Transactional
   public ListingUpdateRecord updateListing(int landlordId, ListingRecord draft) {
     requireLandlord(landlordId);
@@ -303,6 +315,12 @@ public class ListingService {
     return new ListingUpdateRecord(toRecord(saved), notified);
   }
 
+  /**
+   * Deletes a listing. The listing row is locked first so nobody can rent it while it is being
+   * deleted. Ended leases are removed with it, and a running lease blocks the delete.
+   *
+   * @throws AlreadyRentedException if a lease on the listing is still running
+   */
   @Transactional
   public void deleteListing(int landlordId, int listingId) {
     requireLandlord(landlordId);

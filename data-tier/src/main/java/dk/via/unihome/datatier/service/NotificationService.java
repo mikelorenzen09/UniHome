@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 
+/** Notifications for tenants, for example when a saved listing can be rented again. */
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
@@ -40,6 +41,11 @@ public class NotificationService {
         notifications.saveAll(unread);
     }
 
+    /**
+     * Creates a notification for every tenant who saved the listing.
+     *
+     * @return the ids of the tenants that were notified
+     */
     @Transactional
     public List<Integer> notifySavers(ListingEntity listing) {
         var savers = savedListings.findByListingIdAndUnitIdIsNull(listing.getId());

@@ -9,6 +9,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
+/**
+ * The chat of a lease, open to its tenant and landlord. The user comes from the X-User-Id header.
+ * Errors (see ChatErrorHandler): 400 invalid message, 403 not a participant, 404 lease not found,
+ * 503 data tier unavailable, 504 timeout.
+ */
 @RestController
 @RequestMapping("/api/chat")
 @RequiredArgsConstructor

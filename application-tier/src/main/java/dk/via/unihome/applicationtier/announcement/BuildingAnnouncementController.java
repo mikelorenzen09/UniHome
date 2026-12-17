@@ -16,6 +16,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
+/**
+ * Announcements for the tenants of a building. The user comes from the X-User-Id header.
+ * Errors: 400 invalid announcement, 403 not allowed, 404 not found, 503 data tier unavailable.
+ */
 @RestController
 @RequestMapping("/api/building-announcements")
 public class BuildingAnnouncementController {
