@@ -95,23 +95,16 @@ CREATE TABLE IF NOT EXISTS unihome_eer.listing_image (
  data bytea NOT NULL, is_main boolean NOT NULL DEFAULT false
 );
 
--- For an existing local prototype database made with the older schema.
 ALTER TABLE unihome_eer.account ADD COLUMN IF NOT EXISTS password varchar(255);
 
--- FR06: a unit is one apartment type; quantity = how many identical apartments,
--- apartment_numbers = their numbers, e.g. '1, 2, 3, 4' (one per apartment).
 ALTER TABLE unihome_eer.unit ADD COLUMN IF NOT EXISTS quantity integer NOT NULL DEFAULT 1 CHECK(quantity > 0);
 ALTER TABLE unihome_eer.unit ADD COLUMN IF NOT EXISTS apartment_numbers varchar(1000) NOT NULL DEFAULT '';
 
--- renting
 ALTER TABLE unihome_eer.lease ADD COLUMN IF NOT EXISTS apartment_number varchar(20) NOT NULL DEFAULT '';
--- an apartment can be rented again once its lease is cancelled, so only leases that are not cancelled must be unique
 DROP INDEX IF EXISTS unihome_eer.lease_period_apartment_unique;
 CREATE UNIQUE INDEX IF NOT EXISTS lease_period_apartment_active_unique
     ON unihome_eer.lease (period_id, apartment_number) WHERE cancellation_notice_date IS NULL;
 
--- SP-102: a listing is AVAILABLE, or RENTED when nothing in it is free. WITHDRAWN = deleted before deletes were real.
--- Older databases still have PUBLISHED: rented with no apartment left becomes RENTED, the rest AVAILABLE.
 ALTER TABLE unihome_eer.listing DROP CONSTRAINT IF EXISTS listing_status_check;
 UPDATE unihome_eer.listing l SET status = 'RENTED'
 WHERE l.status = 'PUBLISHED'
@@ -119,7 +112,6 @@ WHERE l.status = 'PUBLISHED'
               JOIN unihome_eer.rental_period p ON p.unit_id = u.unit_id
               JOIN unihome_eer.lease le ON le.period_id = p.period_id
               WHERE u.listing_id = l.listing_id AND le.end_date > current_date)
-  -- no period with fewer leases than apartments (no apartment numbers = one apartment)
   AND NOT EXISTS (SELECT 1 FROM unihome_eer.unit u
                   JOIN unihome_eer.rental_period p ON p.unit_id = u.unit_id
                   WHERE u.listing_id = l.listing_id AND u.status = 'PUBLISHED'
@@ -129,14 +121,12 @@ WHERE l.status = 'PUBLISHED'
 UPDATE unihome_eer.listing SET status = 'AVAILABLE' WHERE status = 'PUBLISHED';
 ALTER TABLE unihome_eer.listing ADD CONSTRAINT listing_status_check CHECK (status IN ('AVAILABLE','RENTED','WITHDRAWN'));
 
--- the landlord gives the nearest university and the distance to it; older listings get a placeholder
 ALTER TABLE unihome_eer.listing ADD COLUMN IF NOT EXISTS university_name varchar(255) NOT NULL DEFAULT 'VIA';
 ALTER TABLE unihome_eer.listing ADD COLUMN IF NOT EXISTS university_distance_km numeric(4,1) NOT NULL DEFAULT 1.0
     CONSTRAINT listing_university_distance_check CHECK (university_distance_km BETWEEN 0.1 AND 100);
 ALTER TABLE unihome_eer.listing ALTER COLUMN university_name DROP DEFAULT;
 ALTER TABLE unihome_eer.listing ALTER COLUMN university_distance_km DROP DEFAULT;
 
--- Keep the old column and its data; this prototype used it for plain text.
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.columns
@@ -149,11 +139,9 @@ END;
 $$;
 
 
--- Run after unihome-eer.sql. Keep email matching consistent for login.
 CREATE UNIQUE INDEX IF NOT EXISTS account_email_case_insensitive
     ON unihome_eer.account (lower(email));
 
--- An account keeps the role it was created with.
 CREATE OR REPLACE FUNCTION unihome_eer.keep_account_role()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -168,13 +156,11 @@ CREATE TRIGGER keep_account_role
 BEFORE UPDATE OF role ON unihome_eer.account
 FOR EACH ROW EXECUTE FUNCTION unihome_eer.keep_account_role();
 
--- Chat: fast history paging and unread counts.
 CREATE INDEX IF NOT EXISTS message_lease_sent_idx ON unihome_eer.message (lease_id, sent_at, message_id);
 CREATE INDEX IF NOT EXISTS message_unread_idx ON unihome_eer.message (lease_id, sender_id) WHERE NOT is_read;
 CREATE INDEX IF NOT EXISTS lease_tenant_idx ON unihome_eer.lease (tenant_id);
 CREATE INDEX IF NOT EXISTS listing_landlord_idx ON unihome_eer.listing (landlord_id);
 
--- Chat: keep messages a reasonable size.
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'message_content_length') THEN
@@ -184,7 +170,6 @@ BEGIN
 END;
 $$;
 
--- Chat: only the lease's tenant or the landlord of the leased unit may send.
 CREATE OR REPLACE FUNCTION unihome_eer.check_message_sender()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -206,11 +191,9 @@ CREATE TRIGGER check_message_sender
 BEFORE INSERT OR UPDATE OF lease_id, sender_id ON unihome_eer.message
 FOR EACH ROW EXECUTE FUNCTION unihome_eer.check_message_sender();
 
--- Examples are added only when the EER schema is newly created.
 DO $seed$
 BEGIN
  IF (SELECT fresh FROM unihome_setup_state) THEN
--- Synthetic examples only.
 INSERT INTO unihome_eer.account(email,password,first_name,last_name,role) VALUES
  ('landlord@example.test','landlord1234','Example','Landlord','LANDLORD'),
  ('tenant@example.test','tenant1234','Example','Tenant','TENANT');

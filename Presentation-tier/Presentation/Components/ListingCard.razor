@@ -1,10 +1,8 @@
 @using System.Globalization
 @using Presentation.Models
 
-@* One listing as a card with a picture, used by the front page and Browse homes. Styles are in home.css. *@
 <article class="home-property">
     <a class="home-property-link" href="listings/@Listing.Id">
-        @* the main photo, or images/no-photo.svg when the listing has none *@
         <img class="home-photo" src="@Listing.MainImage" alt="@Listing.Title"/>
         <div class="home-property-copy">
             <p class="home-location">@Listing.City <span aria-hidden="true">/</span> @TypeLabel</p>
@@ -34,11 +32,9 @@
 
     [Parameter, EditorRequired] public Listing Listing { get; set; } = default!;
 
-    // whether the signed-in tenant has saved this listing
     [Parameter] public bool Saved { get; set; }
 
     private string TypeLabel => Listing.Type == "BUILDING" ? "Building" : "Apartment";
 
-    // the cheapest monthly total (rent + utilities) of the listing's units
     private string LowestMonthlyTotal => Listing.Units.Min(u => u.MonthlyTotal).ToString("#,0.##", DisplayNumbers);
 }

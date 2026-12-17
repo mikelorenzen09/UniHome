@@ -1,10 +1,3 @@
--- Development only: replaces ALL listing data with the same demo listings for everyone on the team.
--- Accounts are kept. Deleted: listings, apartments, rental periods, leases, invoices, chat messages,
--- saved listings, notifications, announcements and images, also those of your own accounts.
--- Afterwards all 24 demo listings get their photos from the database/demo-photos folder in the repository (see the end).
--- Run after unihome-eer.sql, and again after running the data-tier tests (they add "Test ..." listings):
--- psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f database/demo-data.sql
--- the file is UTF-8; without this, psql in a Windows terminal reads it as WIN1250 and breaks letters like ø
 SET client_encoding = 'UTF8';
 BEGIN;
 
@@ -101,7 +94,6 @@ FROM demo_unit d
 JOIN unihome_eer.listing l ON l.title = d.title
 JOIN unihome_eer.unit u ON u.listing_id = l.listing_id AND u.name = d.name;
 
--- the example tenant rents room 3 of the harbour house, so the landlord has a tenant to chat with and announce to
 INSERT INTO unihome_eer.lease(period_id,tenant_id,start_date,end_date,original_end_date,monthly_rent,fixed_utilities,deposit,contract_text,accepted_at,apartment_number)
 SELECT p.period_id, t.account_id, p.start_date, p.end_date, p.end_date, u.monthly_rent, u.fixed_utilities, u.deposit,
        'Synthetic example contract; not legally binding.', TIMESTAMPTZ '2026-12-01 12:00:00+01', '3'
@@ -133,9 +125,6 @@ FROM unihome_eer.account t JOIN unihome_eer.listing l
   ON l.title IN ('Shared student flat in the Latin Quarter', 'Student apartment on Nørrebro')
 WHERE t.email = 'tenant@example.test';
 
--- Photos, read from the database/demo-photos folder in the repository.
--- \lo_import reads a file on your own computer, relative to the folder psql is started in (the project directory).
--- Saved like adding photos in the app: unchanged, in this order, the first photo of each listing is its main photo.
 \set QUIET on
 CREATE TEMP TABLE demo_photo(seq serial, oid oid, title text) ON COMMIT DROP;
 \lo_import 'database/demo-photos/bright-2-room-apartment-near-the-centre/01.jpg'

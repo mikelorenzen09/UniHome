@@ -2,7 +2,6 @@
 @using Presentation.Services
 @inject ChatSession Chat
 
-@* Chat icon with unread badge, and the panel with either the contact list or one conversation. *@
 @if (ready)
 {
     <button type="button" class="chat-fab" @onclick="Chat.ToggleAsync" aria-label="Chat" title="Chat">
@@ -47,7 +46,6 @@
         ready = await Chat.StartAsync();
     }
 
-    // ChatSession can change from other threads (live events), so render through the component's dispatcher.
     private Task OnChatChanged() => InvokeAsync(StateHasChanged);
 
     public void Dispose() => Chat.Changed -= OnChatChanged;

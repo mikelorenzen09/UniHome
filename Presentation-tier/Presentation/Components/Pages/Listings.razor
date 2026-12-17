@@ -8,9 +8,6 @@
 
 <PageTitle>Browse homes</PageTitle>
 
-@* Available listings as cards, 12 per page, optionally filtered by city, monthly price and move-in date.
-   It is all in the URL: /listings?city=aarhus&maxPrice=5000&moveIn=2027-02-01&page=2
-   (the front page's search sends ?city= too). *@
 <div class="home-landing">
     <section class="home-inner home-listings" aria-labelledby="browse-title">
         <div class="home-section-heading">
@@ -27,7 +24,6 @@
             </span>
         </div>
 
-        @* the front page's search box with two filters added; a plain GET form, so it also works before Blazor is interactive *@
         <form class="hero-search browse-search" action="/listings" method="get" role="search" aria-label="Search homes by city, price and move-in date">
             <label class="hero-search-field" for="browse-city">
                 <span class="map-pin" aria-hidden="true"></span>
@@ -71,7 +67,6 @@
         }
         else if (result.Listings.Count == 0)
         {
-            @* e.g. /listings?page=99 *@
             <p class="home-state">There are no homes on this page. <a href="@PageUrl(1)">Go to the first page</a></p>
         }
         else
@@ -84,7 +79,6 @@
             </div>
         }
 
-        @* only when this page has homes, so ?page=99 doesn't offer "Previous" to another empty page *@
         @if (result != null && result.TotalPages > 1 && result.Listings.Count > 0)
         {
             <nav class="home-pagination" aria-label="Pages">
@@ -125,13 +119,10 @@
 @code {
     private const int PageSize = 12;
 
-    // ?page=2 in the URL; missing or invalid means page 1
     [SupplyParameterFromQuery(Name = "page")] public int? RequestedPage { get; set; }
 
-    // ?city=aarhus in the URL; missing or empty means all cities
     [SupplyParameterFromQuery(Name = "city")] public string? City { get; set; }
 
-    // text, not int and DateOnly: an empty field sends ?maxPrice=&moveIn=, and a value that can't be read is ignored
     [SupplyParameterFromQuery(Name = "maxPrice")] public string? RequestedMaxPrice { get; set; }
     [SupplyParameterFromQuery(Name = "moveIn")] public string? RequestedMoveIn { get; set; }
 
@@ -146,7 +137,6 @@
     private DateOnly? MoveIn => DateOnly.TryParseExact(RequestedMoveIn, "yyyy-MM-dd", out var date) ? date : null;
     private bool Searching => Search.Length > 0 || MaxPrice != null || MoveIn != null;
 
-    // runs again when only the part after ? in the URL changes
     protected override async Task OnParametersSetAsync()
     {
         try
@@ -160,7 +150,6 @@
             return;
         }
 
-        // the filled hearts and the city suggestions are extra: if they can't be loaded, the homes are still shown
         try
         {
             savedIds = await SavedListings.GetSavedIdsAsync();
@@ -179,7 +168,6 @@
         }
     }
 
-    // page links keep the search: listings?city=aarhus&maxPrice=5000&page=2
     private string PageUrl(int page)
     {
         var query = new List<string>();
@@ -190,8 +178,6 @@
         return query.Count == 0 ? "listings" : "listings?" + string.Join("&", query);
     }
 
-    // the first, the last and the pages around the current one; 0 marks a gap ("…"),
-    // e.g. 1 … 4 5 6 … 10
     private List<int> PageNumbers()
     {
         var total = result!.TotalPages;

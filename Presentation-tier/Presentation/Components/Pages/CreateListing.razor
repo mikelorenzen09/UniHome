@@ -8,8 +8,6 @@
 
 <PageTitle>Create listing</PageTitle>
 
-@* FR06 Create a Listing: edit -> review -> publish. Cancel at any point publishes nothing (ALT*0). *@
-
 @if (step == Step.Published && published != null)
 {
     var count = published.Units.Sum(u => u.Quantity);
@@ -377,7 +375,6 @@ else if (step == Step.Review)
 
     private bool IsBuilding => listing.Type == "BUILDING";
 
-    // a standalone apartment uses only the first unit, even if types were added before switching
     private IEnumerable<UnitDraft> VisibleUnits() => IsBuilding ? listing.Units : listing.Units.Take(1);
 
     private void GoToReview()
@@ -407,15 +404,14 @@ else if (step == Step.Review)
                     step = Step.Published;
                     break;
                 case CreateListingResult.Invalid invalid:
-                    // ALT*1: go back to the form and show what must be corrected
                     errors = invalid.Errors.Count > 0 ? invalid.Errors : [new FieldError("", invalid.Message)];
                     step = Step.Edit;
                     break;
                 case CreateListingResult.Refused refused:
-                    refusedMessage = refused.Message; // ALT*2
+                    refusedMessage = refused.Message;
                     break;
                 default:
-                    notConfirmed = true; // ALT*3: don't claim it was published
+                    notConfirmed = true;
                     break;
             }
         }
@@ -469,7 +465,6 @@ else if (step == Step.Review)
         }
     }
 
-    // the landlord is not part of the form: ListingService sends the signed-in user from the login cookie
     private CreateListingRequest BuildRequest()
     {
         var units = VisibleUnits().Select((unit, u) => new UnitDraft
@@ -501,7 +496,6 @@ else if (step == Step.Review)
         };
     }
 
-    // "Number them": fills in the next free numbers, continuing after the highest number used elsewhere
     private void FillNumbers(UnitDraft unit)
     {
         var used = listing.Units.Where(other => other != unit)
@@ -548,7 +542,6 @@ else if (step == Step.Review)
     private string UnitName(UnitDraft unit, int index) =>
         !string.IsNullOrWhiteSpace(unit.Name) ? unit.Name.Trim() : IsBuilding ? $"Apartment type {index + 1}" : "Entire apartment";
 
-    // "units[1].periods[0].endDate" -> "Apartment type 2, period 1: "
     private string Describe(string field)
     {
         var match = System.Text.RegularExpressions.Regex.Match(field, @"^units\[(\d+)\](?:\.periods\[(\d+)\])?");

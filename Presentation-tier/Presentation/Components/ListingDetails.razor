@@ -1,7 +1,6 @@
 @using System.Globalization
 @using Presentation.Models
 
-@* One listing with all its information: address, description and every apartment type. *@
 <article class="card mb-4">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-baseline gap-2">
         <h2 class="fs-5 mb-0">@Listing.Title</h2>
@@ -120,14 +119,11 @@
     private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
 
     [Parameter, EditorRequired] public Listing Listing { get; set; } = default!;
-    // shows the "Edit listing" button (the landlord's My listings page)
     [Parameter] public EventCallback OnEdit { get; set; }
-    // shows for each rental period which apartments are rented, and by whom (the landlord's My listings page)
     [Parameter] public List<RentedApartment>? RentedApartments { get; set; }
 
     private int ApartmentCount => Listing.Units.Sum(u => u.Quantity);
 
-    // a period can't be rented from its end date on, the same rule as when a tenant rents
     private static bool IsFuture(string isoDate) =>
         DateOnly.TryParse(isoDate, CultureInfo.InvariantCulture, out var date)
         && date > DateOnly.FromDateTime(DateTime.Today);
@@ -138,7 +134,6 @@
 
     private static string Dkk(decimal amount) => amount.ToString("N2", Danish) + " kr.";
 
-    // "2027-02-01" -> "1 Feb 2027"
     private static string Date(string isoDate) =>
         DateOnly.TryParse(isoDate, CultureInfo.InvariantCulture, out var date)
             ? date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)

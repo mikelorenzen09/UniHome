@@ -5,7 +5,6 @@
     @Contact.FirstName @Contact.LastName
 </header>
 <div class="chat-body chat-thread">
-    @* Rendered newest-first in a column-reverse container, so the view starts at the latest message. *@
     @foreach (var message in Enumerable.Reverse(Messages))
     {
         <div class="chat-bubble @(message.SenderId == CurrentUserId ? "mine" : "theirs")"><span class="chat-text">@message.Content</span><time>@message.SentAt.ToLocalTime().ToString("dd/MM HH:mm")</time></div>
@@ -37,7 +36,6 @@
     [Parameter] public string? Error { get; set; }
     [Parameter] public EventCallback OnBack { get; set; }
 
-    // Returns true when the message was stored; otherwise the text is put back in the box.
     [Parameter, EditorRequired] public Func<string, Task<bool>> Send { get; set; } = default!;
 
     private string draft = "";
