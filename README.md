@@ -36,6 +36,7 @@ psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f database/unihome-eer.sql
 
 Creates or updates the `unihome_eer` schema and its tables in the default `postgres` database.
 It can be rerun after every schema change and keeps your data.
+If the data tier stops with `Schema validation: missing column` (or `missing table`), your database is older than the code: run this script again.
 Example logins: `landlord@example.test` / `landlord1234` and `tenant@example.test` / `tenant1234`.
 
 ```powershell
